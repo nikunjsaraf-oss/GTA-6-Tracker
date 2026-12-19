@@ -1,0 +1,327 @@
+export type TrophyGrade = 'platinum' | 'gold' | 'silver' | 'bronze';
+
+export type TrophyCategory =
+  | 'Platinum'
+  | 'Story'
+  | 'Side Missions'
+  | 'Activities'
+  | 'Collectibles'
+  | 'Miscellaneous';
+
+export type TrophyStatus = 'not_started' | 'in_progress' | 'completed';
+
+export type ChecklistCategory =
+  | 'Main Story'
+  | 'Optional Missions & Tasks'
+  | 'Strangers & Freaks'
+  | 'Robberies'
+  | 'Fencing & Laundering'
+  | 'Collectibles'
+  | 'Exploration'
+  | 'Challenges'
+  | 'Races'
+  | 'Shooting Activities'
+  | 'Sports & Recreation'
+  | 'Wildlife & Animal Research'
+  | 'Discoveries'
+  | 'Character-Specific';
+
+export type MissableRisk =
+  | 'confirmed_missable'
+  | 'disputed_potential'
+  | 'story_decision'
+  | 'time_sensitive'
+  | 'safe_post_game';
+
+export type ConfidenceLabel =
+  | 'confirmed'
+  | 'community_reported'
+  | 'disputed'
+  | 'unconfirmed';
+
+export type ChapterId = 0 | 1 | 2 | 3 | 4 | 5 | 6;
+// 0 = Prologue/Any, 1-5 = Story Chapters 1-5, 6 = Post-Game Free Roam
+
+export type PriorityLevel = 'critical' | 'high' | 'medium' | 'low';
+
+export type ThemeMode = 'system' | 'light' | 'dark';
+
+export type NavSection =
+  | 'dashboard'
+  | 'checklist'
+  | 'trophies'
+  | 'map'
+  | 'planner'
+  | 'guides'
+  | 'missables'
+  | 'journal'
+  | 'settings';
+
+export type MapPinCategory =
+  | 'vault'
+  | 'small_bank'
+  | 'drone'
+  | 'garage'
+  | 'shooting'
+  | 'gang'
+  | 'secret'
+  | 'custom';
+
+export interface MapPin {
+  id: string;
+  title: string;
+  category: MapPinCategory;
+  region?: string;
+  x: number; // Normalized 0..1600 X on map canvas
+  y: number; // Normalized 0..1200 Y on map canvas (top-down, converted to Leaflet CRS.Simple lat)
+  notes?: string;
+  checklistId?: string;
+  subItemId?: string;
+  trophyId?: string;
+  droneVanId?: string;
+  isApprox?: boolean;
+  isCustom?: boolean;
+}
+
+export type RegionTag =
+  | 'Leonida Keys'
+  | 'Port Gellhorn'
+  | 'Vice City'
+  | 'Kelly County'
+  | 'Balsero'
+  | 'Ambrosia'
+  | 'Moreau'
+  | 'Statewide';
+
+export interface ResearchSource {
+  id: string;
+  name: string;
+  platform: 'Guide Site' | 'Database' | 'Reddit' | 'News' | 'YouTube' | 'Official';
+  title: string;
+  url: string;
+  summary: string;
+  accessNote?: string;
+}
+
+export interface TrophyItem {
+  id: string;
+  name: string;
+  grade: TrophyGrade;
+  officialDescription: string;
+  hidden: boolean;
+  category: TrophyCategory;
+  unlockExplanation: string;
+  walkthrough: string[];
+  prerequisites: string[];
+  relatedMissions: string[];
+  relatedChecklistIds: string[];
+  recommendedStage: string;
+  chapter: ChapterId;
+  contributesTo100: boolean;
+  postGameAvailable: boolean;
+  missableRisk: MissableRisk;
+  missableNote?: string;
+  priority: PriorityLevel;
+  order: number;
+  estimatedMinutes?: number;
+  targetCount?: number;
+  unitLabel?: string;
+  confidence: ConfidenceLabel;
+  disputedNote?: string;
+  knownBugs?: string;
+  tips: string[];
+  subItems?: ChecklistSubItem[];
+  sourceIds: string[];
+}
+
+export interface ChecklistSubItem {
+  id: string;
+  label: string;
+  detail?: string;
+  badge?: string;
+  group?: string;
+}
+
+export interface ChecklistItem {
+  id: string;
+  name: string;
+  oneLiner: string;
+  category: ChecklistCategory;
+  officialGroup: 'Story & Tasks' | 'Exploration & Activities' | 'Discovery';
+  requiredCount: number;
+  totalAvailable: number;
+  unit: string;
+  stepSize?: number;
+  isCurrency?: boolean;
+  isNumerical: boolean;
+  weightPercent: number; // Main story = 50, remaining 34 items share 50%
+  instructions: string[];
+  prerequisites: string[];
+  missableRisk: MissableRisk;
+  missableNote?: string;
+  recommendedStage: string;
+  chapter: ChapterId;
+  priority: PriorityLevel;
+  order: number;
+  officialOrder: number;
+  regions: RegionTag[];
+  estimatedMinutes?: number;
+  relatedTrophyIds: string[];
+  subItems?: ChecklistSubItem[];
+  confidence: ConfidenceLabel;
+  disputedNote?: string;
+  tips: string[];
+  sourceIds: string[];
+}
+
+export interface MissableEntry {
+  id: string;
+  title: string;
+  classification: MissableRisk;
+  whatCanBeMissed: string;
+  whenUnavailable: string;
+  howToPrevent: string;
+  manualSaveRecommended: boolean;
+  saveRecommendation?: string;
+  postGameRecoverable: boolean;
+  chapter: ChapterId;
+  relatedTrophyIds: string[];
+  relatedChecklistIds: string[];
+  sourceIds: string[];
+  confidence: ConfidenceLabel;
+  disputeExplanation?: string;
+}
+
+export interface ManualSaveSlotPlan {
+  slotRange: string;
+  label: string;
+  whenToSave: string;
+  whyImportant: string;
+  chapter: ChapterId;
+}
+
+export interface GuideSection {
+  id: string;
+  track: 'story_100' | 'platinum';
+  phaseLabel: string;
+  title: string;
+  chapter: ChapterId;
+  summary: string;
+  estimatedHours?: string;
+  steps: string[];
+  warnings?: string[];
+  tips?: string[];
+  relatedTrophyIds?: string[];
+  relatedChecklistIds?: string[];
+  sourceIds: string[];
+}
+
+export interface CommunityDiscovery {
+  id: string;
+  title: string;
+  category: 'Bug & Workaround' | 'Hidden Mechanic' | 'Efficiency' | 'Disputed Fact' | 'Save Strategy';
+  summary: string;
+  details: string;
+  confidence: ConfidenceLabel;
+  sourceIds: string[];
+}
+
+export interface ChapterMeta {
+  id: ChapterId;
+  name: string;
+  subtitle: string;
+  location: string;
+  missionCountLabel: string;
+  saveAdvice: string;
+}
+
+export interface TrophyProgressState {
+  status: TrophyStatus;
+  unlocked: boolean;
+  currentCount?: number;
+  subChecked?: string[];
+  unlockedAt?: string;
+  note: string;
+  spoilerRevealed: boolean;
+}
+
+export interface ChecklistProgressState {
+  current: number;
+  completed: boolean;
+  subChecked: string[];
+  customStatus?: 'default' | 'pinned' | 'deferred';
+  note: string;
+  updatedAt?: string;
+}
+
+export interface HistoryEntry {
+  id: string;
+  timestamp: string;
+  type: 'trophy' | 'checklist' | 'journal' | 'milestone';
+  targetId?: string;
+  title: string;
+  detail: string;
+}
+
+export interface JournalEntry {
+  id: string;
+  createdAt: string;
+  chapter: ChapterId;
+  title: string;
+  body: string;
+  tags: string[];
+}
+
+export interface SnapshotEntry {
+  id: string;
+  name: string;
+  createdAt: string;
+  storyPercent: number;
+  trophiesUnlocked: number;
+  stateJson: string;
+}
+
+export interface TrackerSettings {
+  theme: ThemeMode;
+  spoilerFree: boolean;
+  compactMode: boolean;
+  currentChapter: ChapterId;
+  manualSavesCreated: string[];
+  celebrationsEnabled: boolean;
+  autoSyncEnabled: boolean;
+  lastExportedAt?: string;
+}
+
+export interface ProgressPoint {
+  timestamp: string;
+  storyPercent: number;
+  trophiesUnlocked: number;
+}
+
+export interface SessionState {
+  activeStartedAt?: string;
+  startStoryPercent?: number;
+  startTrophiesUnlocked?: number;
+  focusChecklistIds: string[];
+}
+
+export interface TrackerState {
+  schemaVersion: number;
+  lastSavedAt: string;
+  settings: TrackerSettings;
+  trophies: Record<string, TrophyProgressState>;
+  checklist: Record<string, ChecklistProgressState>;
+  bookmarkedGuideIds: string[];
+  history: HistoryEntry[];
+  journal: JournalEntry[];
+  snapshots: SnapshotEntry[];
+  droneMatrix: Record<string, boolean>; // key: `${vanIndex}-${raceNum}` (raceNum 1..3)
+  shootingMatrix: Record<string, boolean>; // key: `${courseId}-${tier}`
+  wainkCounts: Record<string, number>; // key: landmarks|curiosities|sculptures|billboards|tags
+  progressHistory: ProgressPoint[];
+  completedRegions: string[];
+  session: SessionState;
+  customPins: MapPin[];
+  pinOverrides: Record<string, { x: number; y: number }>;
+  hiddenPinIds: string[];
+}
