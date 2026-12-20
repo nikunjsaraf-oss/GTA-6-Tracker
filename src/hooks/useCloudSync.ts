@@ -8,10 +8,8 @@ import {
   signOutGoogle,
   subscribeCloudState,
   watchAuthState,
-  type CloudSavePayload,
 } from '../lib/firebase';
 import type { TrackerState } from '../types';
-import { computeAnalytics } from '../utils/progress';
 
 export type CloudSyncStatus =
   | 'signed_out'
@@ -19,35 +17,7 @@ export type CloudSyncStatus =
   | 'syncing'
   | 'synced'
   | 'offline'
-  | 'conflict'
   | 'error';
-
-export interface SyncConflictInfo {
-  cloud: CloudSavePayload;
-  localSummary: {
-    trophies: number;
-    checklist: number;
-    journal: number;
-    storyPercent: number;
-    savedAt: string;
-  };
-}
-
-function summarizeLocal(state: TrackerState) {
-  const a = computeAnalytics(state);
-  return {
-    trophies: a.trophiesUnlocked,
-    checklist: Object.values(state.checklist).filter((c) => c.completed).length,
-    journal: state.journal.length,
-    storyPercent: a.story100WeightedPercent,
-    savedAt: state.lastSavedAt,
-  };
-}
-
-function isBlankState(state: TrackerState): boolean {
-  const s = summarizeLocal(state);
-  return s.trophies === 0 && s.checklist === 0 && s.journal === 0 && s.storyPercent === 0 && state.customPins.length === 0;
-}
 
 function friendlyAuthError(err: unknown): string {
   const code = (err as { code?: string })?.code ?? '';
@@ -61,17 +31,18 @@ function friendlyAuthError(err: unknown): string {
 export function useCloudSync({
   state,
   onApplyCloudState,
+  onResetSessionState,
   onNotify,
 }: {
   state: TrackerState;
   onApplyCloudState: (incoming: TrackerState) => void;
+  onResetSessionState: () => void;
   onNotify: (title: string, detail?: string, tone?: 'info' | 'success' | 'warning') => void;
 }) {
   const [user, setUser] = useState<User | null>(null);
   const [status, setStatus] = useState<CloudSyncStatus>('signed_out');
   const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [conflict, setConflict] = useState<SyncConflictInfo | null>(null);
   const [isOnline, setIsOnline] = useState(() =>
     typeof navigator !== 'undefined' ? navigator.onLine : true
   );
@@ -82,13 +53,21 @@ export function useCloudSync({
   const initialHydratedRef = useRef(false);
   const lastPushedSavedAtRef = useRef<string | null>(null);
   const lastAppliedCloudSavedAtRef = useRef<string | null>(null);
-  const pushTimerRef = useRef<number | null>(null);
+  const pushInFlightRef = useRef(false);
+  const queuedPushStateRef = useRef<TrackerState | null>(null);
   const userRef = useRef<User | null>(null);
   userRef.current = user;
+  const lastUidRef = useRef<string | null>(null);
 
   // Track online/offline transitions
   useEffect(() => {
-    const onOnline = () => setIsOnline(true);
+    const onOnline = () => {
+      setIsOnline(true);
+      const u = userRef.current;
+      if (u && initialHydratedRef.current) {
+        setStatus('syncing');
+      }
+    };
     const onOffline = () => {
       setIsOnline(false);
       if (userRef.current) setStatus('offline');
@@ -106,12 +85,19 @@ export function useCloudSync({
     let unsub: (() => void) | undefined;
     try {
       unsub = watchAuthState((u) => {
+        const prevUid = lastUidRef.current;
+        const nextUid = u?.uid ?? null;
+        if (prevUid !== null && prevUid !== nextUid) {
+          // Wipe previous user's in-memory progress/notes on sign-out or account switch
+          onResetSessionState();
+        }
+        lastUidRef.current = nextUid;
         setUser(u);
         if (!u) {
           initialHydratedRef.current = false;
           lastPushedSavedAtRef.current = null;
           lastAppliedCloudSavedAtRef.current = null;
-          setConflict(null);
+          queuedPushStateRef.current = null;
           setErrorMsg(null);
           setStatus('signed_out');
         } else {
@@ -123,28 +109,41 @@ export function useCloudSync({
       setStatus('error');
     }
     return () => unsub?.();
-  }, []);
+  }, [onResetSessionState]);
 
-  // Safe cloud push helper
+  // Instant queued cloud push helper (serializes rapid clicks so nothing is dropped or out-of-order)
   const doPush = useCallback(async (u: User, targetState: TrackerState) => {
     if (!navigator.onLine) {
       setStatus('offline');
       return;
     }
+    if (pushInFlightRef.current) {
+      queuedPushStateRef.current = targetState;
+      return;
+    }
+    pushInFlightRef.current = true;
     setStatus('syncing');
     setErrorMsg(null);
+
+    let current: TrackerState | null = targetState;
     try {
-      const savedAt = await pushCloudState(u.uid, targetState);
-      lastPushedSavedAtRef.current = savedAt;
+      while (current) {
+        queuedPushStateRef.current = null;
+        const savedAt = await pushCloudState(u.uid, current);
+        lastPushedSavedAtRef.current = savedAt;
+        current = queuedPushStateRef.current;
+      }
       setLastSyncedAt(new Date().toISOString());
       setStatus('synced');
     } catch (err) {
       setErrorMsg(friendlyAuthError(err));
       setStatus('error');
+    } finally {
+      pushInFlightRef.current = false;
     }
   }, []);
 
-  // Subscribe to real-time updates when signed in
+  // Subscribe to real-time cloud updates when signed in (Cloud is always the source of truth)
   useEffect(() => {
     if (!user) return;
     initialHydratedRef.current = false;
@@ -154,51 +153,19 @@ export function useCloudSync({
       (cloud) => {
         const local = stateRef.current;
 
-        // First snapshot after sign-in: handle empty cloud, blank local, or divergence safely!
+        // First snapshot after sign-in: always hydrate from cloud if a cloud save exists
         if (!initialHydratedRef.current) {
           initialHydratedRef.current = true;
           if (!cloud) {
             void doPush(user, local);
             return;
           }
-          if (cloud.summary.savedAt === local.lastSavedAt) {
-            lastAppliedCloudSavedAtRef.current = cloud.summary.savedAt;
-            setLastSyncedAt(new Date().toISOString());
-            setStatus('synced');
-            return;
-          }
-          // Fresh device with zero local progress: silently pull cloud progress!
-          if (isBlankState(local)) {
-            lastAppliedCloudSavedAtRef.current = cloud.summary.savedAt;
+          lastAppliedCloudSavedAtRef.current = cloud.summary.savedAt;
+          if (cloud.summary.savedAt !== local.lastSavedAt) {
             onApplyCloudState(cloud.state);
-            setLastSyncedAt(new Date().toISOString());
-            setStatus('synced');
-            onNotify(
-              'Cloud progress synced',
-              `Restored ${cloud.summary.storyPercent.toFixed(1)}% Story · ${cloud.summary.trophies}/55 Trophies.`,
-              'success'
-            );
-            return;
           }
-          // Cloud is blank, local has real progress: push local automatically!
-          if (isBlankState(cloud.state)) {
-            void doPush(user, local);
-            return;
-          }
-          // Both have real progress with different timestamps: ask user cleanly (never silently overwrite!)
-          const localTime = new Date(local.lastSavedAt).getTime();
-          const cloudTime = new Date(cloud.summary.savedAt).getTime();
-          if (Math.abs(localTime - cloudTime) <= 2000) {
-            lastAppliedCloudSavedAtRef.current = cloud.summary.savedAt;
-            setLastSyncedAt(new Date().toISOString());
-            setStatus('synced');
-            return;
-          }
-          setConflict({
-            cloud,
-            localSummary: summarizeLocal(local),
-          });
-          setStatus('conflict');
+          setLastSyncedAt(new Date().toISOString());
+          setStatus('synced');
           return;
         }
 
@@ -234,9 +201,9 @@ export function useCloudSync({
     return () => unsub();
   }, [user, doPush, onApplyCloudState, onNotify]);
 
-  // Debounced auto-push whenever local state changes while signed in & hydrated
+  // Instant cloud sync whenever state changes while signed in & hydrated
   useEffect(() => {
-    if (!user || !initialHydratedRef.current || conflict) return;
+    if (!user || !initialHydratedRef.current) return;
     if (state.lastSavedAt === lastAppliedCloudSavedAtRef.current) return;
     if (state.lastSavedAt === lastPushedSavedAtRef.current) return;
 
@@ -245,16 +212,8 @@ export function useCloudSync({
       return;
     }
 
-    if (pushTimerRef.current) window.clearTimeout(pushTimerRef.current);
-    setStatus('syncing');
-    pushTimerRef.current = window.setTimeout(() => {
-      void doPush(user, stateRef.current);
-    }, 1200);
-
-    return () => {
-      if (pushTimerRef.current) window.clearTimeout(pushTimerRef.current);
-    };
-  }, [state.lastSavedAt, user, isOnline, conflict, doPush]);
+    void doPush(user, stateRef.current);
+  }, [state.lastSavedAt, user, isOnline, doPush]);
 
   const signIn = useCallback(async () => {
     setErrorMsg(null);
@@ -275,11 +234,12 @@ export function useCloudSync({
   const signOut = useCallback(async () => {
     try {
       await signOutGoogle();
-      onNotify('Signed out', 'Your progress remains saved locally on this device.', 'info');
+      onResetSessionState();
+      onNotify('Signed out', 'Session cleared. Sign back in with Google to resume cloud sync.', 'info');
     } catch (err) {
       onNotify('Sign-out failed', friendlyAuthError(err), 'warning');
     }
-  }, [onNotify]);
+  }, [onNotify, onResetSessionState]);
 
   const syncNow = useCallback(async () => {
     const u = userRef.current;
@@ -306,7 +266,7 @@ export function useCloudSync({
         }
       }
       await doPush(u, local);
-      onNotify('Cloud save synced', 'All devices will update automatically.', 'success');
+      onNotify('Cloud save synced', 'All devices are up to date.', 'success');
     } catch (err) {
       const msg = friendlyAuthError(err);
       setErrorMsg(msg);
@@ -315,26 +275,6 @@ export function useCloudSync({
     }
   }, [doPush, onApplyCloudState, onNotify]);
 
-  const resolveConflict = useCallback(
-    async (choice: 'cloud' | 'local') => {
-      const u = userRef.current;
-      const cur = conflict;
-      if (!u || !cur) return;
-      setConflict(null);
-      if (choice === 'cloud') {
-        lastAppliedCloudSavedAtRef.current = cur.cloud.summary.savedAt;
-        onApplyCloudState(cur.cloud.state);
-        setLastSyncedAt(new Date().toISOString());
-        setStatus('synced');
-        onNotify('Applied cloud save', 'This device now matches your Google account.', 'success');
-      } else {
-        await doPush(u, stateRef.current);
-        onNotify('Kept this device', 'Cloud save updated with your local progress.', 'success');
-      }
-    },
-    [conflict, doPush, onApplyCloudState, onNotify]
-  );
-
   const deleteCloudCopy = useCallback(async () => {
     const u = userRef.current;
     if (!u) return;
@@ -342,7 +282,7 @@ export function useCloudSync({
       await deleteCloudState(u.uid);
       lastPushedSavedAtRef.current = null;
       lastAppliedCloudSavedAtRef.current = null;
-      onNotify('Cloud save deleted', 'Local progress on this device was kept.', 'info');
+      onNotify('Cloud save deleted', 'Your cloud save has been removed from Firebase.', 'info');
       setStatus('synced');
     } catch (err) {
       onNotify('Delete failed', friendlyAuthError(err), 'warning');
@@ -354,12 +294,10 @@ export function useCloudSync({
     status,
     lastSyncedAt,
     errorMsg,
-    conflict,
     isOnline,
     signIn,
     signOut,
     syncNow,
-    resolveConflict,
     deleteCloudCopy,
   };
 }
