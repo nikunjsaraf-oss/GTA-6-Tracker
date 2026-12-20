@@ -1,3 +1,13 @@
+/*
+ * ============================================================================
+ * FILE: src/data/missables.ts — 15-Slot Manual Save Plan & Safeguard Notes
+ * ============================================================================
+ * In plain English:
+ *   Stores the recommended manual save milestones (Slots 1–15) plus notes on
+ *   story decisions, early safeguards, time-sensitive moments, and activities
+ *   confirmed safe to finish after beating the story.
+ * ============================================================================
+ */
 import type { ManualSaveSlotPlan, MissableEntry } from '../types';
 
 export const MANUAL_SAVE_PLAN: ManualSaveSlotPlan[] = [

@@ -1,3 +1,13 @@
+/*
+ * ============================================================================
+ * FILE: src/components/common/ConfirmModal.tsx — Safety "Are You Sure?" Popup
+ * ============================================================================
+ * In plain English:
+ *   A reusable confirmation dialog shown before risky actions like resetting
+ *   your checklist, clearing your journal, restoring a snapshot, or overwriting
+ *   progress with an imported backup file.
+ * ============================================================================
+ */
 import { AlertTriangle, X } from 'lucide-react';
 
 interface ConfirmModalProps {

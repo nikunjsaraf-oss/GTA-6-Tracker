@@ -1,3 +1,12 @@
+/*
+ * ============================================================================
+ * FILE: src/components/common/ProgressRing.tsx — Circular Completion Meter
+ * ============================================================================
+ * In plain English:
+ *   Draws the smooth circular progress rings used on the Dashboard cards,
+ *   showing a percentage or trophy count inside a glowing colored ring.
+ * ============================================================================
+ */
 interface ProgressRingProps {
   percent: number;
   size?: number;

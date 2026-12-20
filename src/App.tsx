@@ -1,3 +1,20 @@
+/*
+ * ============================================================================
+ * FILE: src/App.tsx — The Traffic Controller of the Whole Website
+ * ============================================================================
+ * In plain English:
+ *   Think of this file as the main menu manager. It remembers which screen
+ *   you are looking at (Dashboard, Story 100%, Trophies, Map, Guides, Journal,
+ *   Settings, etc.), listens for keyboard shortcuts (like Cmd+K to search),
+ *   connects your tracker progress to Google Cloud Sync, keeps the web address
+ *   (?tab=...) updated when you switch screens, and shows a friendly recovery
+ *   screen ("Reload App") if a screen ever hits an unexpected error.
+ *
+ *   All core screens are bundled directly so switching tabs is instant and
+ *   never breaks on an outdated browser cache. Only the large interactive map
+ *   loads on demand when you open the Map tab.
+ * ============================================================================
+ */
 import { Component, lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { CelebrationModal, ToastStack } from './components/common/OverlayFeedback';
 import { AppShell } from './components/layout/AppShell';

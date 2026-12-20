@@ -1,3 +1,14 @@
+/*
+ * ============================================================================
+ * FILE: src/components/layout/SearchModal.tsx — Instant Global Search (Cmd+K)
+ * ============================================================================
+ * In plain English:
+ *   When you press Cmd+K (or tap the magnifying glass icon), this popup lets
+ *   you search across the entire app at once — PS5 trophies, Story 100% tasks,
+ *   Leonida map pins (like "Lombank" or "VCIA"), walkthrough guides, save notes,
+ *   and research sources. Clicking a result jumps straight to it.
+ * ============================================================================
+ */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { BookOpen, CheckSquare, ExternalLink, MapPin, Search, ShieldAlert, Trophy, X } from 'lucide-react';
 import { CHECKLIST_ITEMS } from '../../data/checklist';

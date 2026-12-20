@@ -1,3 +1,26 @@
+/*
+ * ============================================================================
+ * FILE: src/lib/firebase.ts — The Bridge to Google Sign-In & Cloud Storage
+ * ============================================================================
+ * In plain English:
+ *   This file connects the app to Google's Firebase service so you can sign in
+ *   with your Google account and keep your GTA VI progress synced across your
+ *   phone, tablet, and computer in real time.
+ *
+ *   What it handles:
+ *     1. Signing in with Google (tries a popup first, or a redirect on phones).
+ *     2. Signing out cleanly.
+ *     3. Reading your saved progress from the cloud ("pull").
+ *     4. Listening live for updates made on another device ("subscribe").
+ *     5. Sending your latest progress to the cloud ("push"), while verifying
+ *        the save size fits safely under Firestore's 1 MB document limit.
+ *     6. Deleting your cloud save if you choose to wipe it.
+ *
+ *   Note: The Firebase config values below are public website identifiers (not
+ *   passwords). Your actual data is protected by strict owner-only rules in
+ *   firestore.rules so only your signed-in Google account can read or edit it.
+ * ============================================================================
+ */
 import { initializeApp, getApps, type FirebaseApp } from 'firebase/app';
 import {
   getAuth,

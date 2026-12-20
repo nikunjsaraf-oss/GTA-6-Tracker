@@ -1,3 +1,20 @@
+/*
+ * ============================================================================
+ * FILE: src/hooks/useCloudSync.ts — Automatic Instant Cloud Sync Manager
+ * ============================================================================
+ * In plain English:
+ *   Whenever you are signed in with Google, this background helper keeps your
+ *   device and your cloud save matching automatically:
+ *     - As soon as you sign in, it loads your cloud save immediately (cloud is
+ *       always the single source of truth — no confusing conflict popups).
+ *     - Every time you check off a task, unlock a trophy, or write a note, it
+ *       sends the update to Firebase right away (and queues rapid clicks in
+ *       order so nothing gets dropped or saved out of sequence).
+ *     - If you sign out or switch to a different Google account, it clears the
+ *       previous person's progress from memory right away so data never leaks
+ *       into another account.
+ * ============================================================================
+ */
 import type { User } from 'firebase/auth';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {

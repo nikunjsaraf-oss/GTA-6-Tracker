@@ -1,3 +1,13 @@
+// =============================================================================
+// PLAIN-ENGLISH SUMMARY: Who Can Access Your Cloud Save?
+//   Think of this file as the locked door guard on Google's database:
+//     - ONLY you (signed into your exact Google account) can read, update, or
+//       delete your own saved tracker document.
+//     - Nobody can browse a list of other users' accounts.
+//     - Every save must contain only the exact 7 expected fields with sensible
+//       size and number limits (0–100% story, 0–55 trophies, valid timestamp).
+//     - Everything else in the database is locked down (denied) by default.
+// =============================================================================
 rules_version = '2';
 
 // ===============================================================

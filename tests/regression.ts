@@ -1,3 +1,18 @@
+/*
+ * ============================================================================
+ * FILE: tests/regression.ts — Automated Health, Math & Security Checks
+ * ============================================================================
+ * In plain English:
+ *   Runs 27 fast self-tests automatically before every deploy to catch mistakes:
+ *     - No duplicate checklist items, trophies, or map pins.
+ *     - Story 100% weights still add up to exactly 100.0%.
+ *     - Trophy grade totals match the PS5 list (1P / 2G / 6S / 46B = 55).
+ *     - All cross-links and https:// guide URLs work properly.
+ *     - Progress math, Platinum auto-unlock, and auto-sync rules are accurate.
+ *     - Broken, oversized, or malicious backup files are safely rejected.
+ *     - Performance stays blazingly fast under repeated stress calculations.
+ * ============================================================================
+ */
 import { CHECKLIST_ITEMS, CHECKLIST_MAP } from '../src/data/checklist';
 import { PLATINUM_GUIDE, STORY_100_GUIDE } from '../src/data/guides';
 import {

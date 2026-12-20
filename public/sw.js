@@ -1,3 +1,15 @@
+/*
+ * ============================================================================
+ * FILE: public/sw.js — Offline Speed Helper (Service Worker)
+ * ============================================================================
+ * In plain English:
+ *   Runs quietly in the background of your browser so previously viewed map
+ *   tiles load instantaneously without re-downloading them, and cleans out old
+ *   cached versions whenever we bump CACHE_NAME. For safety, it only caches
+ *   valid same-site responses, checks that map tiles are real images, and
+ *   never interferes with Google Sign-In pages.
+ * ============================================================================
+ */
 const CACHE_NAME = 'gta6-tracker-v24';
 const APP_SHELL = ['./', './index.html', './manifest.webmanifest', './icon.svg'];
 

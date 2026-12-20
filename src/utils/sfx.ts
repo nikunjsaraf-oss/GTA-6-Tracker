@@ -1,3 +1,15 @@
+/*
+ * ============================================================================
+ * FILE: src/utils/sfx.ts — Synthesized Cyberpunk 2077 HUD Sound Effects
+ * ============================================================================
+ * In plain English:
+ *   Instead of downloading heavy MP3 audio files from the internet, this file
+ *   uses your browser's built-in sound synthesizer (Web Audio API) to create
+ *   crisp, futuristic Cyberpunk-style beeps, chimes, and completion chords on
+ *   the fly. That means instant sound, tiny app size, and 100% offline support.
+ *   It also respects the Mute button in the top bar and Settings.
+ * ============================================================================
+ */
 export type SfxName =
   | 'nav'
   | 'click'

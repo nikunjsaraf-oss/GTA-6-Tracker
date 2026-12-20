@@ -1,3 +1,15 @@
+/*
+ * ============================================================================
+ * FILE: src/data/companion.ts — Extra Helper Lists (Drone Vans, WAiNK, Maps)
+ * ============================================================================
+ * In plain English:
+ *   Stores supporting reference lists used by the granular mini-trackers:
+ *     - External interactive map links
+ *     - The 14 Drone Race van locations
+ *     - WAiNK photo collectible categories
+ *     - Quick-reference cards shown in the "Codes" / Reference popup
+ * ============================================================================
+ */
 export interface MapLink {
   label: string;
   url: string;

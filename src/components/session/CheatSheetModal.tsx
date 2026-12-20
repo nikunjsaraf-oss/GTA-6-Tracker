@@ -1,3 +1,13 @@
+/*
+ * ============================================================================
+ * FILE: src/components/session/CheatSheetModal.tsx — Quick-Reference Popup
+ * ============================================================================
+ * In plain English:
+ *   A fast popup card (opened via the "Codes" / Quick-Reference button in the
+ *   top bar) summarizing handy GTA VI mechanics, thresholds, and completion
+ *   reminders so you don't have to leave your current screen to check them.
+ * ============================================================================
+ */
 import { KeyRound, X } from 'lucide-react';
 import { CHEAT_SHEET_CARDS } from '../../data/companion';
 import { GlassBadge } from '../common/GlassBadge';

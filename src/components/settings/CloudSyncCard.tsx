@@ -1,3 +1,14 @@
+/*
+ * ============================================================================
+ * FILE: src/components/settings/CloudSyncCard.tsx — Google Cloud Sync Status Box
+ * ============================================================================
+ * In plain English:
+ *   Displays your Google sign-in button when logged out, or your profile photo,
+ *   email, live sync badge ("Synced instantly", "Syncing...", "Offline", etc.),
+ *   "Sync Now" button, "Sign out" button, and an optional "Delete cloud save"
+ *   control with confirmation when logged in.
+ * ============================================================================
+ */
 import { useState } from 'react';
 import {
   AlertTriangle,

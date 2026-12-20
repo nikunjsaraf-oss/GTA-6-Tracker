@@ -1,3 +1,14 @@
+/*
+ * ============================================================================
+ * FILE: src/components/session/SessionDrawer.tsx — Play Session Timer & Focus Queue
+ * ============================================================================
+ * In plain English:
+ *   A slide-over drawer you can keep open while actually playing GTA VI.
+ *   Tracks how long your current gaming session has lasted, lets you pin up to
+ *   a handful of focus tasks for tonight, adjust counters fast, and auto-logs
+ *   your progress summary into your Journal when you end the session.
+ * ============================================================================
+ */
 import { useEffect, useState } from 'react';
 import {
   Check,

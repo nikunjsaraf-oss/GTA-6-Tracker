@@ -1,3 +1,14 @@
+/*
+ * ============================================================================
+ * FILE: src/components/map/MapSidebar.tsx — The Map's Left Category Control Panel
+ * ============================================================================
+ * In plain English:
+ *   The collapsible left panel attached to the Interactive Map. Lets you search
+ *   pins, switch between Explore and Routes modes, show or hide individual
+ *   category layers (Vaults, Banks, Drones, Stunts, etc.), hide completed pins,
+ *   and right-click any category for quick actions.
+ * ============================================================================
+ */
 import { useEffect, useState } from 'react';
 import {
   Bookmark,

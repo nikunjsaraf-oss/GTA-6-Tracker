@@ -1,3 +1,14 @@
+/*
+ * ============================================================================
+ * FILE: src/components/missables/MissablesView.tsx — 15-Slot Manual Save Plan
+ * ============================================================================
+ * In plain English:
+ *   Since GTA VI has no mission replay, keeping smart manual saves protects
+ *   your playthrough. This screen lays out the recommended 15-slot save plan
+ *   (letting you check off each milestone save you create) along with notes
+ *   about story decisions, early safeguards, and what is safe post-game.
+ * ============================================================================
+ */
 import { useMemo, useState } from 'react';
 import {
   Check,

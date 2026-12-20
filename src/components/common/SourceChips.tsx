@@ -1,3 +1,12 @@
+/*
+ * ============================================================================
+ * FILE: src/components/common/SourceChips.tsx — Clickable Guide Source Links
+ * ============================================================================
+ * In plain English:
+ *   Displays small clickable links under checklist items and trophies that open
+ *   the exact external GTA VI guide or community reference in a safe new tab.
+ * ============================================================================
+ */
 import { ExternalLink } from 'lucide-react';
 import { SOURCE_MAP } from '../../data/sources';
 

@@ -1,3 +1,14 @@
+/*
+ * ============================================================================
+ * FILE: src/components/common/ScrollReveal.tsx — Smooth Scroll-In Animations
+ * ============================================================================
+ * In plain English:
+ *   Watches as you scroll down a page and smoothly slides cards into view
+ *   (similar to modern showcase websites). Also reports how far down the page
+ *   you have scrolled so the top laser progress bar and hero card parallax
+ *   stay silky smooth. Respects your device's "Reduce Motion" setting.
+ * ============================================================================
+ */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 /**

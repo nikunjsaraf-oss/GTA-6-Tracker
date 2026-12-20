@@ -1,3 +1,15 @@
+/*
+ * ============================================================================
+ * FILE: src/components/common/OverlayFeedback.tsx — Pop-up Notifications & Fanfare
+ * ============================================================================
+ * In plain English:
+ *   Provides two feedback popups:
+ *     1. Toast notifications (small temporary banners confirming saves, syncs,
+ *        undo buttons, or warnings).
+ *     2. Celebration modal (the big celebratory banner when you reach 100%
+ *        Story Completion or earn the Platinum trophy).
+ * ============================================================================
+ */
 import { Award, CheckCircle2, Info, Sparkles, TriangleAlert, X } from 'lucide-react';
 import type { ToastNotice } from '../../hooks/useTrackerState';
 

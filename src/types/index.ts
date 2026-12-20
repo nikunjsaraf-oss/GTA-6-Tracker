@@ -1,3 +1,18 @@
+/*
+ * ============================================================================
+ * FILE: src/types/index.ts — The Blueprint of Every Piece of Data
+ * ============================================================================
+ * In plain English:
+ *   Before saving or displaying anything, the app needs a strict "dictionary"
+ *   describing what every item looks like. For example:
+ *     - What information a Trophy has (name, grade, description, hidden status)
+ *     - What a Story 100% Checklist item has (how many are needed, weight %)
+ *     - What a Map Pin looks like (name, coordinates on Leonida, category icon)
+ *     - What a user's saved progress, notes, journal entries, and settings look like
+ *   This file contains NO screen layout and NO logic — only the agreed shapes
+ *   that keep every other file consistent and error-free.
+ * ============================================================================
+ */
 export type TrophyGrade = 'platinum' | 'gold' | 'silver' | 'bronze';
 
 export type TrophyCategory =

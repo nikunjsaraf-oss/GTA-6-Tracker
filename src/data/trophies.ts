@@ -1,3 +1,14 @@
+/*
+ * ============================================================================
+ * FILE: src/data/trophies.ts — Master Database of All 55 PS5 Trophies
+ * ============================================================================
+ * In plain English:
+ *   The complete GTA VI PlayStation 5 trophy list (1 Platinum, 2 Gold, 6 Silver,
+ *   46 Bronze). Each entry records the exact trophy name, grade, hidden/spoiler
+ *   status, official description, plain-English unlock guide, prerequisites,
+ *   bug notes, whether it helps Story 100%, and source references.
+ * ============================================================================
+ */
 import type { TrophyItem } from '../types';
 
 // COMPLETE GTA VI PS5 Trophy List: 55 Trophies

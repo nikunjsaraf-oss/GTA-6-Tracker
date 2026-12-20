@@ -1,3 +1,13 @@
+/*
+ * ============================================================================
+ * FILE: src/data/chapters.ts — GTA VI Story Chapters Reference List
+ * ============================================================================
+ * In plain English:
+ *   Lists each main chapter of GTA VI (name, subtitle, main location, and
+ *   recommended manual save advice) so the Dashboard and filters can match
+ *   tasks to the part of the story you are currently playing.
+ * ============================================================================
+ */
 import type { ChapterMeta } from '../types';
 
 export const CHAPTERS: ChapterMeta[] = [

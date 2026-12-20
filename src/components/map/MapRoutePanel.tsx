@@ -1,3 +1,13 @@
+/*
+ * ============================================================================
+ * FILE: src/components/map/MapRoutePanel.tsx — Step-by-Step Map Route Guide
+ * ============================================================================
+ * In plain English:
+ *   When you activate a route (like Vault Loop or a custom category route),
+ *   this panel shows the ordered list of stops, total estimated miles, and lets
+ *   you check off each stop as you finish it in the game.
+ * ============================================================================
+ */
 import { Check, MapPin, Navigation, Route, Trash2, X } from 'lucide-react';
 import { PIN_CATEGORY_META, type RouteStrategy } from '../../data/mapPins';
 import type { MapPin as MapPinType, MapPinCategory } from '../../types';

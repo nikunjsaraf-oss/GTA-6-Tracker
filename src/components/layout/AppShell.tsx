@@ -1,3 +1,19 @@
+/*
+ * ============================================================================
+ * FILE: src/components/layout/AppShell.tsx — The App's Frame & Navigation Bar
+ * ============================================================================
+ * In plain English:
+ *   This file draws the permanent outer frame you see on every screen:
+ *     - On desktop: the left navigation rail with live Story 100% / Platinum
+ *       bars and your Google Cloud Sync badge.
+ *     - At the top: the sticky command header with Search, Quick-Reference,
+ *       Session timer, Spoiler-Free, Compact Mode, Sound Mute, and Theme switch.
+ *     - On phones and tablets: a floating bottom dock plus a clean "More" menu
+ *       so the top header stays uncluttered on smaller screens.
+ *     - Along the very top edge: a thin scroll-progress laser line showing how
+ *       far down the page you have scrolled.
+ * ============================================================================
+ */
 import { useEffect, useState, type ReactNode } from 'react';
 import {
   BookOpen,

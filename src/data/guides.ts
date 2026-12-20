@@ -1,3 +1,14 @@
+/*
+ * ============================================================================
+ * FILE: src/data/guides.ts — Story 100% & Platinum Walkthrough Content
+ * ============================================================================
+ * In plain English:
+ *   Stores all written guide sections displayed on the "Complete Guides" tab:
+ *     - STORY_100_GUIDE: step-by-step path to 100% Story Completion.
+ *     - PLATINUM_GUIDE: trophy-hunting roadmap and strategy notes.
+ *     - COMMUNITY_DISCOVERIES: helpful tips and workarounds shared by players.
+ * ============================================================================
+ */
 import type { CommunityDiscovery, GuideSection } from '../types';
 
 export const STORY_100_GUIDE: GuideSection[] = [

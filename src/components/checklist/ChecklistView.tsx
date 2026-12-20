@@ -1,3 +1,15 @@
+/*
+ * ============================================================================
+ * FILE: src/components/checklist/ChecklistView.tsx — Story 100% Checklist Screen
+ * ============================================================================
+ * In plain English:
+ *   Lists all 35 requirements needed to reach 100% Story Completion in GTA VI.
+ *   Gives you search, category/region/chapter filters, sorting (including the
+ *   game's exact official menu order), interactive +/- counters that auto-complete
+ *   at the target, expandable step-by-step instructions, personal notes, links
+ *   to matching trophies and map pins, and a quick Matrix/Table view.
+ * ============================================================================
+ */
 import { useEffect, useMemo, useState } from 'react';
 import {
   Check,

@@ -1,3 +1,18 @@
+/*
+ * ============================================================================
+ * FILE: src/utils/progress.ts — The Calculator Behind All Percentages & Stats
+ * ============================================================================
+ * In plain English:
+ *   This file turns your raw checkmarks and counters into the numbers you see
+ *   on the Dashboard and sidebars:
+ *     1. Story 100% progress (weighted to match the actual GTA VI game menu:
+ *        Story & Tasks 77%, Exploration 20%, Discovery 3%).
+ *     2. Platinum Trophy progress (counts unlocked trophies out of 55 and
+ *        knows Platinum unlocks only after the other 54 are done).
+ *     3. Overall Tracker Index (a simple combined count across both lists).
+ *     4. Grade breakdowns, save-strategy stats, and "Recommended Next Up" tips.
+ * ============================================================================
+ */
 import { CHECKLIST_ITEMS } from '../data/checklist';
 import { MISSABLE_ENTRIES } from '../data/missables';
 import { TROPHIES } from '../data/trophies';

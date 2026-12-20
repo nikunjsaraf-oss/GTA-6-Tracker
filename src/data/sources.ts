@@ -1,3 +1,13 @@
+/*
+ * ============================================================================
+ * FILE: src/data/sources.ts — Attributed GTA VI Guide & Community Sources
+ * ============================================================================
+ * In plain English:
+ *   A central directory of every website, guide, database, and community
+ *   source referenced in the tracker — linking straight to the specific GTA VI
+ *   guide page rather than generic homepages.
+ * ============================================================================
+ */
 import type { ResearchSource } from '../types';
 
 export const RESEARCH_SOURCES: ResearchSource[] = [

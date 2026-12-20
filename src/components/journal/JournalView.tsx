@@ -1,3 +1,15 @@
+/*
+ * ============================================================================
+ * FILE: src/components/journal/JournalView.tsx — Gaming Journal, History & Dual Items
+ * ============================================================================
+ * In plain English:
+ *   Gives you three helpful tabs in one place:
+ *     - Journal: Write timestamped notes about each play session or discovery.
+ *     - History: Automatic log of everything you checked off or unlocked.
+ *     - Bookmarks / Dual Items: Saved guides and tasks that count toward BOTH
+ *       Story 100% and a PS5 trophy simultaneously.
+ * ============================================================================
+ */
 import { useState } from 'react';
 import {
   Bookmark,
