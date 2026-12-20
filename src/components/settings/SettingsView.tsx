@@ -86,6 +86,11 @@ export function SettingsView({
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (file.size > 2 * 1024 * 1024) {
+      onNotify('File too large', 'Backup JSON must be 2 MB or smaller.', 'warning');
+      e.target.value = '';
+      return;
+    }
     try {
       const text = await file.text();
       const result = validateBackupJson(text);
@@ -100,6 +105,14 @@ export function SettingsView({
       e.target.value = '';
     }
   };
+
+  const escapeHtml = (str: string) =>
+    str
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
 
   const handlePrintRemaining = () => {
     const remainingChecklist = [...CHECKLIST_ITEMS]
@@ -125,7 +138,7 @@ export function SettingsView({
 ${remainingChecklist
   .map(
     (c) =>
-      `<tr><td><span class="box"></span></td><td>${c.officialOrder}</td><td>${c.name}</td><td>${formatNumber(state.checklist[c.id]?.current ?? 0, c.isCurrency)} / ${formatNumber(c.requiredCount, c.isCurrency)}</td><td>${c.weightPercent}%</td></tr>`
+      `<tr><td><span class="box"></span></td><td>${c.officialOrder}</td><td>${escapeHtml(c.name)}</td><td>${formatNumber(state.checklist[c.id]?.current ?? 0, c.isCurrency)} / ${formatNumber(c.requiredCount, c.isCurrency)}</td><td>${c.weightPercent}%</td></tr>`
   )
   .join('')}
 </tbody></table>
@@ -134,7 +147,7 @@ ${remainingChecklist
 ${remainingTrophies
   .map(
     (t) =>
-      `<tr><td><span class="box"></span></td><td style="text-transform:uppercase;font-weight:600">${t.grade}</td><td><strong>${t.name}</strong></td><td>${t.unlockExplanation}</td></tr>`
+      `<tr><td><span class="box"></span></td><td style="text-transform:uppercase;font-weight:600">${escapeHtml(t.grade)}</td><td><strong>${escapeHtml(t.name)}</strong></td><td>${escapeHtml(t.unlockExplanation)}</td></tr>`
   )
   .join('')}
 </tbody></table>
@@ -145,6 +158,7 @@ ${remainingTrophies
       onNotify('Popup blocked', 'Allow popups to open the printable PDF summary.', 'warning');
       return;
     }
+    win.opener = null;
     win.document.open();
     win.document.write(html);
     win.document.close();
@@ -175,7 +189,7 @@ ${remainingTrophies
           <div>
             <h2 className="text-lg font-bold tracking-tight">Appearance &amp; Preferences</h2>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              All preferences are saved locally on this device.
+              All preferences sync instantly with your Google Cloud save.
             </p>
           </div>
           {canUndo && (
@@ -261,9 +275,9 @@ ${remainingTrophies
           <div className="flex items-center gap-2.5">
             <HardDrive className="h-5 w-5 text-sky-500" />
             <div>
-              <h2 className="text-base font-bold tracking-tight">Local Storage, Backups &amp; Sync Code</h2>
+              <h2 className="text-base font-bold tracking-tight">Cloud Backups, Print &amp; Reset</h2>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                No login, no server. Export JSON or copy a portable Sync Code to move progress across devices.
+                Progress is synced instantly with Firebase Cloud. Export JSON backups or print your remaining checklist anytime.
               </p>
             </div>
           </div>
@@ -275,7 +289,7 @@ ${remainingTrophies
         {unsavedChangesSinceExport && state.history.length > 0 && (
           <div className="rounded-2xl border border-amber-500/25 bg-amber-500/10 px-3.5 py-2 text-xs text-amber-800 dark:text-amber-200 flex flex-wrap items-center justify-between gap-2">
             <span>
-              You have local changes since your last backup{state.settings.lastExportedAt ? ` (${formatDateTime(state.settings.lastExportedAt)})` : ''}.
+              You have changes since your last JSON export{state.settings.lastExportedAt ? ` (${formatDateTime(state.settings.lastExportedAt)})` : ''}.
             </span>
             <button
               onClick={() => {
@@ -367,7 +381,7 @@ ${remainingTrophies
           <div>
             <h2 className="text-base font-bold tracking-tight">Milestone Snapshots</h2>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Save up to 10 local checkpoints before big cleanup sessions or edits.
+              Save up to 10 session checkpoints before big cleanup sessions or edits.
             </p>
           </div>
         </div>
@@ -383,6 +397,7 @@ ${remainingTrophies
           <input
             value={snapshotName}
             onChange={(e) => setSnapshotName(e.target.value)}
+            aria-label="Snapshot label"
             placeholder="Snapshot label (e.g., 70.6% Post-Story Start)"
             className="glass-subtle flex-1 rounded-2xl px-3 py-2 text-xs outline-none placeholder:text-slate-400"
           />
@@ -432,8 +447,8 @@ ${remainingTrophies
         )}
       </section>
 
-      <div className="text-center text-[11px] text-slate-400 dark:text-slate-500 py-1">
-        GTA VI Tracker · Build v1.0.14 · Cache <code className="font-mono">gta6-tracker-v14</code>
+      <div className="text-center text-[11px] font-mono text-zinc-400 dark:text-[#00f0ff]/60 py-1">
+        GTA VI // OS · Build v1.0.22 · Cache <code>gta6-tracker-v22</code>
       </div>
 
       {/* Confirm Reset Modal */}
@@ -446,8 +461,8 @@ ${remainingTrophies
         }
         message={
           resetTarget === 'all'
-            ? 'This will clear all Story 100% progress, Trophy unlocks, notes, bookmarks, history, and journal entries on this device. Your saved Milestone Snapshots stay intact, and you can also click Undo right after.'
-            : `This will clear all saved progress in your ${resetTarget} section on this device. You can click Undo right after if needed.`
+            ? 'This will clear all Story 100% progress, Trophy unlocks, notes, bookmarks, history, and journal entries and sync the reset to your cloud save. You can click Undo right after.'
+            : `This will clear all progress in your ${resetTarget} section and sync the reset to your cloud save. You can click Undo right after if needed.`
         }
         confirmLabel="Yes, Reset"
         onConfirm={() => {
@@ -477,7 +492,7 @@ ${remainingTrophies
         title="Overwrite current progress?"
         message={
           pendingImport
-            ? `This valid backup (saved ${formatDateTime(pendingImport.summary.savedAt)}) contains ${pendingImport.summary.trophies}/55 unlocked trophies, ${pendingImport.summary.checklist}/35 completed Story 100% requirements, and ${pendingImport.summary.journal} journal entries. Importing will replace your current local progress.`
+            ? `This valid backup (saved ${formatDateTime(pendingImport.summary.savedAt)}) contains ${pendingImport.summary.trophies}/55 unlocked trophies, ${pendingImport.summary.checklist}/35 completed Story 100% requirements, and ${pendingImport.summary.journal} journal entries. Importing will replace your current cloud-synced progress.`
             : ''
         }
         confirmLabel="Restore Backup"
@@ -512,6 +527,7 @@ function ToggleRow({
       <button
         type="button"
         role="switch"
+        aria-label={label}
         aria-checked={checked}
         onClick={() => onChange(!checked)}
         className={`relative inline-flex h-6 w-11 shrink-0 rounded-full border-2 border-transparent transition-colors duration-200 ${

@@ -103,6 +103,8 @@ export function JournalView({
             <input
               value={title}
               onChange={(e) => setTitle(e.target.value)}
+              maxLength={140}
+              aria-label="Journal entry title"
               placeholder="Entry title (e.g., Cleared Kingpin Bowling)"
               className="glass-subtle w-full rounded-2xl px-3 py-2 text-sm outline-none placeholder:text-slate-400"
               required
@@ -122,6 +124,8 @@ export function JournalView({
               <input
                 value={tagInput}
                 onChange={(e) => setTagInput(e.target.value)}
+                maxLength={120}
+                aria-label="Journal entry tags"
                 placeholder="Tags (comma separated)"
                 className="glass-subtle rounded-2xl px-3 py-2 text-xs outline-none placeholder:text-slate-400"
               />
@@ -129,6 +133,8 @@ export function JournalView({
             <textarea
               value={body}
               onChange={(e) => setBody(e.target.value)}
+              maxLength={4000}
+              aria-label="Journal entry notes"
               rows={4}
               placeholder="Note manual save slots, missing unmarked gang ops, cool discoveries, or goals for next session…"
               className="glass-subtle w-full rounded-2xl p-3 text-xs outline-none resize-none placeholder:text-slate-400"

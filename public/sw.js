@@ -1,5 +1,5 @@
-const CACHE_NAME = 'gta6-tracker-v14';
-const APP_SHELL = ['./', './index.html', './manifest.webmanifest', './icon.svg', './map/leonida-map.jpg'];
+const CACHE_NAME = 'gta6-tracker-v22';
+const APP_SHELL = ['./', './index.html', './manifest.webmanifest', './icon.svg'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -21,18 +21,20 @@ self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
+  // Never intercept Firebase Auth handlers or tokenized requests
+  if (url.pathname.startsWith('/__/auth/') || url.search.includes('token=')) return;
 
   const isMapTile = url.pathname.includes('/map/gtadb/');
 
-  // Cache-first for immutable map tiles: 0ms instant zoom/pan after first view,
-  // and NEVER fall back to index.html for failed image/tile requests!
+  // Cache-first for immutable same-origin map image tiles (verify content-type to prevent poisoning)
   if (isMapTile) {
     event.respondWith(
       caches.open(CACHE_NAME).then((cache) =>
         cache.match(event.request).then((cached) => {
           if (cached) return cached;
           return fetch(event.request).then((response) => {
-            if (response && response.status === 200) {
+            const ct = response.headers.get('content-type') || '';
+            if (response && response.status === 200 && response.type === 'basic' && ct.startsWith('image/')) {
               cache.put(event.request, response.clone());
             }
             return response;
@@ -43,11 +45,11 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Network-first for app shell & assets; only fall back to index.html for navigation requests.
+  // Network-first for app shell & assets; only cache valid basic 200 responses.
   event.respondWith(
     fetch(event.request)
       .then((response) => {
-        if (response && response.status === 200) {
+        if (response && response.status === 200 && response.type === 'basic') {
           const copy = response.clone();
           caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
         }
