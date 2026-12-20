@@ -238,6 +238,7 @@ export function TrophiesView({
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
+              aria-label="Search trophies"
               placeholder="Search trophy names, unlock guides, missions, bugs…"
               className="w-full bg-transparent text-sm outline-none placeholder:text-slate-400"
             />
@@ -456,7 +457,7 @@ function TrophyCard({
       id={`trp-${trophy.id}`}
       className={`glass-panel rounded-[24px] transition ${compact ? 'p-3' : 'p-4 sm:p-5'} ${
         highlighted ? 'ring-2 ring-sky-500/70' : ''
-      } ${unlocked ? 'opacity-92' : ''}`}
+      } ${unlocked ? 'border-l-2 border-l-emerald-500' : ''}`}
     >
       <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
         <div className="flex items-start gap-3 min-w-0 flex-1">
@@ -488,7 +489,7 @@ function TrophyCard({
 
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-1.5">
-              <h3 className={`text-sm sm:text-[15px] font-semibold leading-snug ${unlocked ? 'text-slate-600 dark:text-slate-300' : ''}`}>
+              <h3 className={`text-sm sm:text-[15px] font-semibold leading-snug ${unlocked ? 'text-slate-800 dark:text-slate-200' : ''}`}>
                 {trophy.name}
               </h3>
               <span className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${gradeMeta.bg} ${gradeMeta.color}`}>
@@ -757,6 +758,7 @@ function TrophyCard({
                 <textarea
                   value={progress.note}
                   onChange={(e) => onSetNote(e.target.value)}
+                  aria-label={`Personal notes for ${trophy.name}`}
                   rows={2}
                   placeholder="Jot down your progress, manual save slot, or location reminder…"
                   className="glass-subtle w-full rounded-2xl p-2.5 text-xs outline-none resize-none placeholder:text-slate-400 focus:ring-1 focus:ring-sky-500/40"

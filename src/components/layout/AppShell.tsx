@@ -434,45 +434,8 @@ export function AppShell({
                   <ThemeIcon className="h-3.5 w-3.5" />
                 </button>
 
-                {/* Tablet-only inline quick links (sm..lg) */}
-                <button
-                  onClick={() => onNavigate('guides')}
-                  className="glass-pill hidden sm:flex lg:hidden h-8 w-8 items-center justify-center rounded-xl text-slate-600 dark:text-slate-300"
-                  aria-label="Complete Guides"
-                  title="Complete Guides"
-                >
-                  <BookOpen className="h-3.5 w-3.5" />
-                </button>
-
-                <button
-                  onClick={() => onNavigate('missables')}
-                  className="glass-pill hidden sm:flex lg:hidden h-8 w-8 items-center justify-center rounded-xl text-slate-600 dark:text-slate-300"
-                  aria-label="Save Strategy"
-                  title="Manual Save Strategy"
-                >
-                  <Save className="h-3.5 w-3.5" />
-                </button>
-
-                <button
-                  onClick={() => onNavigate('journal')}
-                  className="glass-pill hidden sm:flex lg:hidden h-8 w-8 items-center justify-center rounded-xl text-slate-600 dark:text-slate-300"
-                  aria-label="Journal"
-                  title="Journal & History"
-                >
-                  <NotebookPen className="h-3.5 w-3.5" />
-                </button>
-
-                <button
-                  onClick={() => onNavigate('settings')}
-                  className="glass-pill hidden sm:flex lg:hidden h-8 w-8 items-center justify-center rounded-xl text-slate-600 dark:text-slate-300"
-                  aria-label="Settings"
-                  title="Settings"
-                >
-                  <Settings className="h-3.5 w-3.5" />
-                </button>
-
-                {/* Mobile-only clean overflow menu */}
-                <div className="relative sm:hidden">
+                {/* Clean overflow menu on mobile & tablet (< lg) so headers never truncate at 768px */}
+                <div className="relative lg:hidden">
                   <button
                     onClick={() => setMoreMenuOpen((v) => !v)}
                     className="glass-pill flex h-8 w-8 items-center justify-center rounded-xl text-slate-600 dark:text-slate-300"

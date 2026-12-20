@@ -340,6 +340,7 @@ export function ChecklistView({
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
+              aria-label="Filter Story 100% checklist"
               placeholder="Filter 100% tasks, collectibles, gangs, drone vans…"
               className="w-full bg-transparent text-sm outline-none placeholder:text-slate-400"
             />
@@ -937,6 +938,7 @@ function ChecklistCard({
               <textarea
                 value={progress.note}
                 onChange={(e) => onSetNote(e.target.value)}
+                aria-label={`Personal notes for ${item.name}`}
                 rows={2}
                 placeholder="Track specific missing regions, unmarked gang ops, or tips…"
                 className="glass-subtle w-full rounded-2xl p-2.5 text-xs outline-none resize-none placeholder:text-slate-400 focus:ring-1 focus:ring-sky-500/40"
