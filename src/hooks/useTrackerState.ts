@@ -22,6 +22,7 @@ import {
   STORAGE_KEY,
 } from '../utils/storage';
 import { applyChecklistToTrophySync } from '../utils/sync';
+import { playSfx, setSfxEnabled } from '../utils/sfx';
 
 export interface ToastNotice {
   id: string;
@@ -81,6 +82,7 @@ export function useTrackerState() {
 
   const triggerCelebration = useCallback(
     (title: string, subtitle: string) => {
+      playSfx('platinum');
       setCelebration((prev) => {
         if (!state.settings.celebrationsEnabled) return prev;
         return { title, subtitle };
@@ -111,6 +113,11 @@ export function useTrackerState() {
     }
     return { ...draft, progressHistory: [...draft.progressHistory, nextPoint].slice(-60) };
   };
+
+  // Sync Cyberpunk SFX mute preference
+  useEffect(() => {
+    setSfxEnabled(state.settings.soundEnabled !== false);
+  }, [state.settings.soundEnabled]);
 
   // Clear any legacy local save key so cloud remains the single source of truth
   useEffect(() => {
@@ -195,11 +202,13 @@ export function useTrackerState() {
   const setTrophyUnlocked = useCallback(
     (trophyId: string, unlocked: boolean) => {
       if (trophyId === PLATINUM_TROPHY_ID) {
+        playSfx('warn');
         notify('Platinum unlocks automatically', 'Unlock all other 54 trophies to earn Vice Got a Price!.', 'warning');
         return;
       }
       const meta = TROPHY_MAP[trophyId];
       if (!meta) return;
+      playSfx(unlocked ? 'complete' : 'toggleOff');
 
       let platPopped = false;
       setState((prev) => {
@@ -388,6 +397,7 @@ export function useTrackerState() {
         const current = prev.checklist[itemId];
         const wasComplete = current.completed;
         becameComplete = nowComplete && !wasComplete;
+        playSfx(becameComplete ? 'complete' : clamped === 0 && wasComplete ? 'toggleOff' : 'increment');
         const now = new Date().toISOString();
 
         const nextChecklist = {

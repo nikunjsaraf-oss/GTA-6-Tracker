@@ -12,7 +12,9 @@ import {
   Trash2,
   Undo2,
   Upload,
+  Volume2,
 } from 'lucide-react';
+import { playSfx } from '../../utils/sfx';
 import { CHECKLIST_ITEMS } from '../../data/checklist';
 import { TROPHIES } from '../../data/trophies';
 import type { ThemeMode, TrackerState } from '../../types';
@@ -256,9 +258,25 @@ ${remainingTrophies
             checked={state.settings.celebrationsEnabled}
             onChange={(val) => onUpdateSettings({ celebrationsEnabled: val })}
           />
+          <ToggleRow
+            label="Cyberpunk HUD Sound Effects"
+            description="Synthesized Web Audio UI feedback for tabs, counters, trophy unlocks, and contract completions (zero external downloads)."
+            checked={state.settings.soundEnabled !== false}
+            onChange={(val) => {
+              onUpdateSettings({ soundEnabled: val });
+              if (val) playSfx('toggleOn', true);
+            }}
+          />
         </div>
 
-        <div className="pt-1">
+        <div className="pt-1 flex flex-wrap gap-2">
+          <button
+            onClick={() => playSfx('complete', true)}
+            className="glass-pill inline-flex items-center gap-2 rounded-full px-3.5 py-2 text-xs font-semibold text-[#008ca3] dark:text-[#00f0ff]"
+          >
+            <Volume2 className="h-3.5 w-3.5" />
+            Test Cyberpunk SFX
+          </button>
           <button
             onClick={onRunAutoSync}
             className="glass-pill inline-flex items-center gap-2 rounded-full px-3.5 py-2 text-xs font-semibold text-sky-600 dark:text-sky-300"
@@ -448,7 +466,7 @@ ${remainingTrophies
       </section>
 
       <div className="text-center text-[11px] font-mono text-zinc-400 dark:text-[#00f0ff]/60 py-1">
-        GTA VI // OS · Build v1.0.23 · Cache <code>gta6-tracker-v23</code>
+        GTA VI // OS · Build v1.0.24 · Cache <code>gta6-tracker-v24</code>
       </div>
 
       {/* Confirm Reset Modal */}

@@ -23,8 +23,11 @@ import {
   Timer,
   TrendingUp,
   Trophy,
+  Volume2,
+  VolumeX,
   Monitor,
 } from 'lucide-react';
+import { playSfx } from '../../utils/sfx';
 import type { NavSection, ThemeMode } from '../../types';
 import type { TrackerAnalytics } from '../../utils/progress';
 import type { CloudSyncStatus } from '../../hooks/useCloudSync';
@@ -44,6 +47,8 @@ interface AppShellProps {
   onToggleCompact: () => void;
   theme: ThemeMode;
   onCycleTheme: () => void;
+  soundEnabled: boolean;
+  onToggleSound: () => void;
   analytics: TrackerAnalytics;
   storageError: string | null;
   cloudUser: User | null;
@@ -88,6 +93,8 @@ export function AppShell({
   onToggleCompact,
   theme,
   onCycleTheme,
+  soundEnabled,
+  onToggleSound,
   analytics,
   storageError,
   cloudUser,
@@ -130,7 +137,10 @@ export function AppShell({
           return (
             <button
               key={item.id}
-              onClick={() => onNavigate(item.id)}
+              onClick={() => {
+                playSfx('nav');
+                onNavigate(item.id);
+              }}
               className={`group relative w-full flex items-center justify-between gap-2 px-3 py-2 text-[13px] font-medium transition-all duration-150 cp-cut-sm ${
                 active
                   ? 'bg-[#fcee0a]/12 text-zinc-950 dark:bg-[#fcee0a]/12 dark:text-[#fcee0a] border border-[#c7a800]/50 dark:border-[#fcee0a]/45'
@@ -426,6 +436,23 @@ export function AppShell({
                 </button>
 
                 <button
+                  onClick={() => {
+                    const next = !soundEnabled;
+                    onToggleSound();
+                    if (next) playSfx('toggleOn', true);
+                  }}
+                  className={`glass-pill flex h-8 w-8 items-center justify-center rounded-xl transition ${
+                    soundEnabled
+                      ? 'text-[#008ca3] dark:text-[#00f0ff]'
+                      : 'text-slate-400 dark:text-slate-600'
+                  }`}
+                  aria-label={soundEnabled ? 'Mute sound effects' : 'Enable sound effects'}
+                  title={soundEnabled ? 'Cyberpunk SFX: ON' : 'Cyberpunk SFX: OFF'}
+                >
+                  {soundEnabled ? <Volume2 className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5" />}
+                </button>
+
+                <button
                   onClick={onCycleTheme}
                   className="glass-pill flex h-8 w-8 items-center justify-center rounded-xl text-slate-600 dark:text-slate-300"
                   aria-label={`Theme: ${theme}`}
@@ -504,7 +531,10 @@ export function AppShell({
             return (
               <button
                 key={id}
-                onClick={() => onNavigate(id)}
+                onClick={() => {
+                  playSfx('nav');
+                  onNavigate(id);
+                }}
                 className={`relative flex flex-col items-center justify-center gap-0.5 cp-cut-sm px-3 py-1.5 min-w-[58px] transition-all duration-150 active:scale-95 ${
                   active
                     ? 'bg-[#fcee0a] text-[#07080c] shadow-[0_0_12px_rgba(252,238,10,0.4)]'

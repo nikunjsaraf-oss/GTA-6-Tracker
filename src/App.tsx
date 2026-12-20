@@ -7,6 +7,7 @@ import { SessionDrawer } from './components/session/SessionDrawer';
 import { useTrackerState } from './hooks/useTrackerState';
 import { useCloudSync } from './hooks/useCloudSync';
 import type { MapPinCategory, NavSection, ThemeMode } from './types';
+import { playSfx } from './utils/sfx';
 
 import { ChecklistView } from './components/checklist/ChecklistView';
 import { DashboardView } from './components/dashboard/DashboardView';
@@ -207,6 +208,7 @@ export function App() {
   };
 
   const cycleTheme = () => {
+    playSfx('click');
     const order: ThemeMode[] = ['system', 'light', 'dark'];
     const idx = order.indexOf(tracker.state.settings.theme);
     const next = order[(idx + 1) % order.length];
@@ -219,9 +221,18 @@ export function App() {
       <AppShell
         activeSection={section}
         onNavigate={navigate}
-        onOpenSearch={() => setSearchOpen(true)}
-        onOpenCheatSheet={() => setCheatSheetOpen(true)}
-        onOpenSession={() => setSessionOpen(true)}
+        onOpenSearch={() => {
+          playSfx('click');
+          setSearchOpen(true);
+        }}
+        onOpenCheatSheet={() => {
+          playSfx('click');
+          setCheatSheetOpen(true);
+        }}
+        onOpenSession={() => {
+          playSfx('click');
+          setSessionOpen(true);
+        }}
         sessionActive={Boolean(tracker.state.session.activeStartedAt)}
         spoilerFree={tracker.state.settings.spoilerFree}
         onToggleSpoilerFree={() =>
@@ -233,6 +244,10 @@ export function App() {
         }
         theme={tracker.state.settings.theme}
         onCycleTheme={cycleTheme}
+        soundEnabled={tracker.state.settings.soundEnabled !== false}
+        onToggleSound={() =>
+          tracker.updateSettings({ soundEnabled: tracker.state.settings.soundEnabled === false })
+        }
         analytics={tracker.analytics}
         storageError={tracker.storageError}
         cloudUser={cloud.user}
