@@ -32,7 +32,7 @@ export const RESEARCH_SOURCES: ResearchSource[] = [
     name: 'PowerPyx',
     platform: 'Guide Site',
     title: 'GTA 6 100% Completion Checklist & Guide',
-    url: 'https://www.powerpyx.com/',
+    url: 'https://www.powerpyx.com/gta-6-100-completion-checklist-guide/',
     summary: 'Details lenient partial thresholds (200/277 base vehicles, 100/255 animals, 70/80 challenges, 100 WAiNK locations) and full-completion categories (Robberies, Underwater, Shooting Ranges, Drone Races, Bret quests).',
   },
   {
@@ -40,7 +40,7 @@ export const RESEARCH_SOURCES: ResearchSource[] = [
     name: 'PlayStationTrophies',
     platform: 'Guide Site',
     title: 'Grand Theft Auto VI Trophy Guide & Road Map',
-    url: 'https://www.playstationtrophies.org/',
+    url: 'https://www.playstationtrophies.org/game/grand-theft-auto-6/guide/gta-6-100-completion-guide-checklist',
     summary: 'Rates difficulty higher at 7/10 (~200+ hrs) due to Shooting Range golds and Drone Time Trials; originally flagged Positive Mental Attitude as potentially missable; includes Sneakthief & Master of None strategies.',
   },
   {
@@ -64,7 +64,7 @@ export const RESEARCH_SOURCES: ResearchSource[] = [
     name: 'GTA Base',
     platform: 'Database',
     title: 'GTA 6 Trophies, 100% Completion & Arcade Guides',
-    url: 'https://www.gtabase.com/',
+    url: 'https://www.gtabase.com/articles/gta-6/gta-6-100-completion-guide-interactive-checklist',
     summary: 'Verifies 55 trophies, 50% Main Story weighting, 557 total vehicle variants vs 277 base models, Strangers bios (Billy, Bret), and playable arcade games.',
   },
   {
@@ -72,7 +72,7 @@ export const RESEARCH_SOURCES: ResearchSource[] = [
     name: 'Rock Paper Shotgun',
     platform: 'News',
     title: 'GTA 6 Trophies, Hidden Achievements & Collectibles',
-    url: 'https://www.rockpapershotgun.com/',
+    url: 'https://www.rockpapershotgun.com/gta-6-100-percent-completion',
     summary: 'Confirms 28 hidden / 27 visible trophy split, Gang Operations, Smash \'N\' Grabs, Kenton Sets, Playlists, Flamingos, and Meditation Spots.',
   },
   {
@@ -80,7 +80,7 @@ export const RESEARCH_SOURCES: ResearchSource[] = [
     name: 'Eurogamer',
     platform: 'News',
     title: 'GTA 6 Trophy List, Chapters & UFO Encounter Guide',
-    url: 'https://www.eurogamer.net/',
+    url: 'https://www.eurogamer.net/gta-6-trophy-achievements',
     summary: 'Confirms 5 story chapters, mission counts, 28 hidden trophies, Chapter 1 save point after Recalibration, and UFO encounter trigger window.',
   },
   {
@@ -88,7 +88,7 @@ export const RESEARCH_SOURCES: ResearchSource[] = [
     name: 'Red Bull Gaming',
     platform: 'News',
     title: 'GTA 6 100% Completion Guide & Story Chapters',
-    url: 'https://www.redbull.com/',
+    url: 'https://www.redbull.com/in-en/gta-6-100-percent-checklist',
     summary: 'Details 35 checklist requirements across 3 categories, Gang Operations (19 marked + 20 unmarked), and Cal\'s fishing challenge.',
   },
   {
@@ -96,7 +96,7 @@ export const RESEARCH_SOURCES: ResearchSource[] = [
     name: 'IGN',
     platform: 'Guide Site',
     title: 'GTA 6 Wiki — Arcade Games, UFO & 100% Tips',
-    url: 'https://www.ign.com/',
+    url: 'https://www.ign.com/wikis/gta-6/GTA_6_100_Percent_Guide',
     summary: 'Covers arcade/home games, Kingpin Bowling, partial completion notes, and UFO mystery hints.',
   },
   {
@@ -104,7 +104,7 @@ export const RESEARCH_SOURCES: ResearchSource[] = [
     name: 'Mobalytics',
     platform: 'Guide Site',
     title: 'GTA 6 Trophy Guides & Walkthroughs',
-    url: 'https://mobalytics.gg/',
+    url: 'https://mobalytics.gg/gamebase/guides/grand-theft-auto-6-all-trophies',
     summary: 'Walkthroughs for Maximum Withdrawal, Baited My Tackle, Personal Best, Master of None, Ten Pin, Pest Control, On the Spot, and Actions Speak Louder.',
   },
   {
