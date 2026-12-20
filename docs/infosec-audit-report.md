@@ -1,10 +1,10 @@
 # End-to-End Information Security (InfoSec) Audit Report
 
 **Application:** GTA VI — Platinum & 100% Completion Tracker (`GTA VI // OS`)  
-**Audited Build:** `v1.0.22` (`Cache: gta6-tracker-v22`)  
+**Audited Build:** `v1.0.23` (`Cache: gta6-tracker-v23`)  
 **Audit Date:** 2026-12-20  
 **Framework Alignment:** OWASP Top 10 (2021) & Client-Side Firebase SPA Hardening  
-**Posture Rating (Post-Remediation):** **Strong (Hardened for Personal/Public Hosting)** — *Pending offline-blocked `npm audit` and Google Cloud API-key referrer restriction verification.*
+**Posture Rating (Post-Remediation):** **Strong (Verified 0 npm vulnerabilities, CI-gated)** — *Complete the manual Safari/Firefox spot-check and Google Cloud API-key referrer verification in the console.*
 
 ---
 
@@ -28,7 +28,7 @@ An end-to-end white-box security assessment was conducted across authentication,
 | **A03: Injection (XSS / CSS / HTML)** | **PASS** | Previously patched Leaflet `divIcon` / `bindTooltip` XSS & print popup escaping remain clean. Zero `dangerouslySetInnerHTML`, `eval`, or `new Function`. CSP active with no `unsafe-eval`. |
 | **A04: Insecure Design** | **PASS** | Cloud-only instant sync removes stale local-save conflict overwrites. `SettingsView` & core views bundled directly (prevents chunk-mismatch lockouts). |
 | **A05: Security Misconfiguration** | **PASS** | Added strict Firebase/Fonts-compatible CSP, `Referrer-Policy: strict-origin-when-cross-origin`, `win.opener = null`, and Service Worker MIME/`response.type === 'basic'` cache guards. |
-| **A06: Vulnerable Components** | **BLOCKED** | `npm audit` could not reach `registry.npmjs.org` inside the offline sandbox (`ENOTFOUND`). Must be executed in an online terminal prior to release. |
+| **A06: Vulnerable Components** | **PASS** | `npm audit` executed locally by repository owner returned **`found 0 vulnerabilities`**. |
 | **A07: Auth & Session Failures** | **PASS** | Sign-out & account-switch immediately wipe in-memory React state (`clearSessionState`). SW skips `/__/auth/` and tokenized query URLs. |
 | **A08: Software & Data Integrity** | **PASS** | Strict runtime validation on JSON backups, pin packs, sync codes, `schemaVersion` (`1..10` integer), `lastSavedAt` (ISO 8601), finite coordinates/numbers, and prototype-key blocking (`__proto__`, `constructor`, `prototype`). |
 | **A09: Logging & Monitoring** | **PASS** | No PII, tokens, or journal contents logged via `console.*`. Clean user-facing error strings without stack exposure. |
@@ -74,7 +74,6 @@ All fixes from the previous QA pass remain intact and passed regression (`32/32`
 
 ## 6. Remaining Manual Actions & Environment Limitations
 
-1. **Run Dependency Audit Online:** `npm audit` was blocked inside the offline sandbox (`ENOTFOUND registry.npmjs.org`). Run `npm audit` (and `npm audit fix` if needed) from an internet-connected shell.
-2. **Google Cloud API Key Restrictions:** Confirm HTTP referrer restrictions and API allowlisting (Identity Toolkit, Cloud Firestore) on the Firebase Web API key in Google Cloud Console.
+1. **Google Cloud API Key Restrictions:** Confirm HTTP referrer restrictions and API allowlisting (Identity Toolkit, Cloud Firestore) on the Firebase Web API key in Google Cloud Console.
+2. **Cross-Browser & Secondary Account Spot-Check:** Verify Safari/Firefox tile rendering and sign-out/account-switch flow with a secondary Google profile.
 3. **Host-Level HTTP Headers (Optional Enhancement):** GitHub Pages does not allow custom response headers (`X-Frame-Options`, `Strict-Transport-Security`), so the `<meta>` CSP covers script/frame/connect/font/img restrictions; if moving to Cloudflare Pages/Vercel, mirror CSP and add `frame-ancestors 'none'` + `X-Content-Type-Options: nosniff`.
-4. **Live Google Sign-In/Sign-Out Switch Test:** Not executed against the user's real Google account to avoid altering active session state. Recommended quick manual check with a secondary browser profile.

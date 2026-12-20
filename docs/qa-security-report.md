@@ -1,9 +1,9 @@
 # GTA VI Tracker — Comprehensive QA, Security & Readiness Report
 
-**Build Evaluated:** `v1.0.19` (`Cache: gta6-tracker-v19`)  
+**Build Evaluated:** `v1.0.23` (`Cache: gta6-tracker-v23`)  
 **Assessment Date:** 2026-12-20  
 **Environment:** macOS, Node.js `v24.18.0`, Vite `8.4.4`, Chromium WebView (`1280×800`, `768×1024`, `390×844`)  
-**Readiness Classification:** **Ready After Recommended Fixes** (all Critical/High and core Medium defects remediated and regression-verified; minor Low a11y/UX items and offline-blocked checks noted below)
+**Readiness Classification:** **Ready for Release (Personal/Public Web App)** — *`npm audit` verified `0 vulnerabilities`, all code defects (`DEF-001`..`DEF-011`) fixed, and CI automated regression tests enabled. Optional manual checks remain for Safari/Firefox/Edge and Google Cloud API-key referrer restrictions.*
 
 ---
 
@@ -80,7 +80,7 @@
 | **DEF-008** | **Medium** | `src/components/settings/SettingsView.tsx`, `src/components/layout/AppShell.tsx` | 4 Settings switches lacked `aria-label`; Snapshot input lacked `aria-label`; Mobile `More` menu didn't close on `Escape` and lacked `role="menu"` | Missing ARIA & key handler | **Fixed & Verified** (live regression PASS) |
 | **DEF-009** | **Low** | `src/components/missables/MissablesView.tsx` | Skipped `<h2>` heading (`h1 → h3`) | Semantic heading level | **Fixed & Verified** (`h1 → h2 → h3`) |
 | **DEF-010** | **Low** | `src/components/settings/CloudSyncCard.tsx` | Low contrast on `Sign out` button in Light Mode | Hardcoded `text-slate-300` | **Fixed** (`text-zinc-700 dark:text-zinc-300`) |
-| **DEF-011** | **Low** | Multiple views | Remaining placeholder-only inputs in Checklist/Trophies/Map/Journal, 768px tablet header truncation, Light-mode muted text on unlocked trophy cards, map pins excluded from `⌘K` search | UX polish | Open (non-blocking) |
+| **DEF-011** | **Low** | Multiple views | Remaining placeholder-only inputs in Checklist/Trophies/Map/Search, 768px tablet header truncation, Light-mode muted text on unlocked trophy cards, map pins excluded from `⌘K` search | UX polish | **Fixed & Verified** (`aria-label`s added, tablet menu moved to `lg:hidden` overflow, unlocked trophy opacity replaced with emerald border, `64` map pins indexed in `SearchModal`) |
 
 ---
 
@@ -89,7 +89,8 @@
 - **Firestore Security Rules (`firestore.rules`):** Strong posture. Strict owner-only `get/create/update/delete` (`request.auth.uid == userId`), `allow list: if false`, exact field allowlist, immutable `ownerUid`, bounded `payloadJson` (`<= 800000`), bounded `storyPercent` (`0..100`), bounded `trophiesUnlocked` (`0..55`), `syncedAt == request.time`, and default-deny catch-all.
 - **XSS & Injection:** Eliminated stored XSS in Leaflet tooltips/icons (`DEF-001`) and print popup (`DEF-006`). Zero `dangerouslySetInnerHTML`, `eval`, or `new Function` occurrences across `src/`.
 - **External Links:** All `RESEARCH_SOURCES` URLs use `https://`, and all `target="_blank"` anchors use `rel="noopener noreferrer"` or `rel="noreferrer"`.
-- **Blocked Check:** `npm audit` could not reach `registry.npmjs.org` inside the offline sandbox (`ENOTFOUND`). Run `npm audit` locally before public release.
+- **Dependency Scan (`npm audit`):** **`found 0 vulnerabilities`** (verified by repository owner in local terminal).
+- **CI Test Gate:** Permanent `npm test` suite (`tests/regression.ts` + `tests/run.mjs`) runs automatically before `npm run build` in `.github/workflows/deploy.yml`.
 
 ---
 
@@ -104,7 +105,6 @@
 
 ## G. Limitations & Untested Scope
 
-- **Dependency CVE Scan (`npm audit`):** Blocked by offline sandbox (`ENOTFOUND registry.npmjs.org`).
 - **Cross-Browser Matrix:** Tested in Chromium WebView (`1280×800`, `768×1024`, `390×844`). Safari, Firefox, and Edge were **not executed** in this environment.
 - **Destructive / Mutating Cloud E2E Tests:** Skipped against the signed-in Google account to preserve real user cloud progress (`73.3% Story · 27/55`).
 - **Direct `localStorage` Inspection in WebView:** Unsupported by the WebView sandbox worker (`page.evaluate` unavailable).
