@@ -8,7 +8,7 @@ import {
   RefreshCw,
   Trash2,
 } from 'lucide-react';
-import type { CloudSyncStatus, SyncConflictInfo } from '../../hooks/useCloudSync';
+import type { CloudSyncStatus } from '../../hooks/useCloudSync';
 import type { User } from 'firebase/auth';
 import { formatDateTime } from '../../utils/format';
 
@@ -61,18 +61,16 @@ export function CloudSyncCard({
   const badge = (() => {
     switch (status) {
       case 'synced':
-        return { label: 'Synced', cls: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30', icon: Cloud };
+        return { label: 'Synced instantly', cls: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30', icon: Cloud };
       case 'syncing':
       case 'connecting':
         return { label: status === 'connecting' ? 'Connecting…' : 'Syncing…', cls: 'bg-sky-500/15 text-sky-400 border-sky-500/30', icon: Loader2 };
       case 'offline':
-        return { label: 'Offline (local)', cls: 'bg-amber-500/15 text-amber-400 border-amber-500/30', icon: CloudOff };
-      case 'conflict':
-        return { label: 'Action needed', cls: 'bg-amber-500/15 text-amber-300 border-amber-500/30', icon: AlertTriangle };
+        return { label: 'Offline', cls: 'bg-amber-500/15 text-amber-400 border-amber-500/30', icon: CloudOff };
       case 'error':
         return { label: 'Sync error', cls: 'bg-rose-500/15 text-rose-400 border-rose-500/30', icon: AlertTriangle };
       default:
-        return { label: 'Local only', cls: 'bg-slate-500/15 text-slate-400 border-slate-500/25', icon: CloudOff };
+        return { label: 'Not signed in', cls: 'bg-slate-500/15 text-slate-400 border-slate-500/25', icon: CloudOff };
     }
   })();
 
@@ -88,7 +86,7 @@ export function CloudSyncCard({
           </div>
           <h3 className="mt-0.5 text-base font-bold">Google Sign-In &amp; Auto-Sync</h3>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            Automatically syncs Story 100%, trophies, notes, pins, and journal across iPhone, Android, and desktop — while staying 100% offline-capable.
+            Instantly syncs Story 100%, trophies, notes, pins, and journal to Firebase Cloud across iPhone, Android, and desktop.
           </p>
         </div>
         <span className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold ${badge.cls}`}>
@@ -97,10 +95,10 @@ export function CloudSyncCard({
         </span>
       </div>
 
-      {!user ? (
+          {!user ? (
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl bg-slate-500/8 border border-slate-500/15 p-4">
           <div className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-            Sign in once on each device to replace manual JSON backups and sync codes with live real-time syncing.
+            Sign in with Google to load your cloud save and sync every change instantly across all devices.
           </div>
           <button
             onClick={onSignIn}
@@ -147,7 +145,7 @@ export function CloudSyncCard({
               </button>
               <button
                 onClick={onSignOut}
-                className="glass-pill inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium text-slate-300 hover:text-white transition"
+                className="glass-pill inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium text-zinc-700 dark:text-zinc-300 hover:text-zinc-950 dark:hover:text-white transition"
               >
                 <LogOut className="h-3.5 w-3.5" />
                 Sign out
@@ -158,7 +156,7 @@ export function CloudSyncCard({
           {confirmDelete ? (
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-rose-500/10 border border-rose-500/30 px-3.5 py-2.5 text-xs">
               <span className="text-rose-200">
-                Delete your cloud copy from Firebase? Progress on this device stays intact.
+                Delete your cloud save from Firebase? This permanently removes your synced cloud progress.
               </span>
               <div className="flex gap-1.5">
                 <button
@@ -197,73 +195,5 @@ export function CloudSyncCard({
         </div>
       )}
     </section>
-  );
-}
-
-export function CloudConflictModal({
-  conflict,
-  onChoose,
-}: {
-  conflict: SyncConflictInfo | null;
-  onChoose: (choice: 'cloud' | 'local') => void;
-}) {
-  if (!conflict) return null;
-  return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/65 backdrop-blur-md p-4">
-      <div className="glass-panel-strong w-full max-w-md rounded-3xl p-5 border border-white/20 space-y-4 animate-fade-up">
-        <div className="flex items-start gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-amber-500/20 text-amber-400 shrink-0">
-            <AlertTriangle className="h-5 w-5" />
-          </div>
-          <div>
-            <h3 className="text-base font-bold">Two different saves found</h3>
-            <p className="mt-0.5 text-xs text-slate-400 leading-relaxed">
-              Both this device and your Google account have saved progress. Choose which one to keep — the other will be updated to match.
-            </p>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
-          <div className="rounded-2xl bg-sky-500/10 border border-sky-500/30 p-3 space-y-1">
-            <div className="text-[10px] font-bold uppercase tracking-wider text-sky-400">
-              Google Cloud Save
-            </div>
-            <div className="text-sm font-bold tabular-nums">
-              {conflict.cloud.summary.storyPercent.toFixed(1)}% Story · {conflict.cloud.summary.trophies}/55
-            </div>
-            <div className="text-[10px] text-slate-400">
-              {formatDateTime(conflict.cloud.summary.savedAt)}
-            </div>
-          </div>
-
-          <div className="rounded-2xl bg-white/5 border border-white/15 p-3 space-y-1">
-            <div className="text-[10px] font-bold uppercase tracking-wider text-slate-300">
-              This Device
-            </div>
-            <div className="text-sm font-bold tabular-nums">
-              {conflict.localSummary.storyPercent.toFixed(1)}% Story · {conflict.localSummary.trophies}/55
-            </div>
-            <div className="text-[10px] text-slate-400">
-              {formatDateTime(conflict.localSummary.savedAt)}
-            </div>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-2 gap-2 pt-1">
-          <button
-            onClick={() => onChoose('cloud')}
-            className="rounded-full bg-sky-600 px-3 py-2 text-xs font-semibold text-white hover:bg-sky-500 transition"
-          >
-            Use Cloud Save
-          </button>
-          <button
-            onClick={() => onChoose('local')}
-            className="glass-pill rounded-full px-3 py-2 text-xs font-semibold hover:bg-white/15 transition"
-          >
-            Keep This Device
-          </button>
-        </div>
-      </div>
-    </div>
   );
 }
