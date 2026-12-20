@@ -4,26 +4,26 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Check,
   Copy,
-  Crosshair,
   Download,
-  Eye,
-  EyeOff,
   Layers,
   MapPin,
   Maximize2,
   Minimize2,
+  Minus,
+  MoreHorizontal,
   Move,
   Plus,
   RotateCcw,
   Route,
   Ruler,
-  SlidersHorizontal,
+  Scan,
   Trash2,
   Upload,
   X,
 } from 'lucide-react';
 import {
   buildAutoRoute,
+  clusterPins,
   computeOverlapOffsets,
   CUSTOM_PIN_COLORS,
   CUSTOM_PIN_ICONS,
@@ -38,10 +38,10 @@ import {
   PIN_CATEGORY_META,
   type RouteStrategy,
   saveMapPrefs,
+  toGtadbWorldCoords,
   VAULT_ROUTE_PIN_IDS,
 } from '../../data/mapPins';
 import type { MapPin as MapPinType, MapPinCategory, MapPinShape, TrackerState } from '../../types';
-import { GlassBadge } from '../common/GlassBadge';
 import { MapRoutePanel } from './MapRoutePanel';
 import { MapSidebar } from './MapSidebar';
 
@@ -83,11 +83,23 @@ const GTADB_TILE_BOUNDS: Record<number, { minX: number; maxX: number; minY: numb
 const OCEAN_TILE_DATA_URI =
   "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='256' height='256'%3E%3Crect width='256' height='256' fill='%232f90ae'/%3E%3C/svg%3E";
 
-// Tight island bounds inside gtadb.org z=0 (768×1024) so initial view frames Leonida cleanly
 const ISLAND_FIT_BOUNDS: L.LatLngBoundsExpression = [
   [250, 195],
   [825, 595],
 ];
+
+function escapeHtml(str: string): string {
+  return str
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function safeHexColor(val: string | undefined, fallback: string): string {
+  return val && /^#[0-9a-fA-F]{3,8}$/.test(val.trim()) ? val.trim() : fallback;
+}
 
 function isPinCompleted(pin: MapPinType, state: TrackerState): boolean {
   if (pin.droneVanId) {
@@ -117,10 +129,16 @@ function getBaseFilter(style: MapBaseStyle, zoomLevel: number): string {
   if (style === 'night') {
     return 'brightness(0.55) contrast(1.2) saturate(0.75) hue-rotate(192deg)';
   }
-  // tactical
-  if (zoomLevel >= 4.0) return 'brightness(0.84) contrast(1.08) saturate(0.92)';
-  if (zoomLevel >= 2.5) return 'brightness(0.92) contrast(1.06) saturate(0.96)';
-  return 'contrast(1.03) saturate(1.03)';
+  if (zoomLevel >= 4.0) return 'brightness(0.86) contrast(1.07) saturate(0.94)';
+  if (zoomLevel >= 2.5) return 'brightness(0.93) contrast(1.05) saturate(0.97)';
+  return 'contrast(1.02) saturate(1.02)';
+}
+
+function getClusterColor(count: number): { bg: string; text: string } {
+  if (count >= 20) return { bg: '#8b5cf6', text: '#ffffff' }; // violet
+  if (count >= 10) return { bg: '#ec4899', text: '#ffffff' }; // magenta
+  if (count >= 5) return { bg: '#f97316', text: '#ffffff' }; // orange
+  return { bg: '#eab308', text: '#0f172a' }; // yellow
 }
 
 export function MapView({
@@ -155,9 +173,12 @@ export function MapView({
   const pinImportRef = useRef<HTMLInputElement>(null);
 
   const [prefs, setPrefs] = useState<MapPreferences>(() => loadMapPrefs());
-  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 1024 : true
+  );
+  const [sidebarMode, setSidebarMode] = useState<'explore' | 'routes'>('explore');
   const [layersPopoverOpen, setLayersPopoverOpen] = useState(false);
-  const [routePanelOpen, setRoutePanelOpen] = useState(false);
+  const [morePopoverOpen, setMorePopoverOpen] = useState(false);
 
   const [activeCategories, setActiveCategories] = useState<MapPinCategory[]>(ALL_CATEGORIES);
   const [hideCompleted, setHideCompleted] = useState(false);
@@ -167,13 +188,12 @@ export function MapView({
   const [measureMode, setMeasureMode] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
   const [activeRegion, setActiveRegion] = useState('all');
-  const [zoomLevel, setZoomLevel] = useState(-1);
+  const [zoomLevel, setZoomLevel] = useState(0);
   const [measurePts, setMeasurePts] = useState<{ x: number; y: number }[]>([]);
   const [selectedPinId, setSelectedPinId] = useState<string | null>(null);
   const [revealedSpoilerPinIds, setRevealedSpoilerPinIds] = useState<string[]>([]);
   const [pendingCoords, setPendingCoords] = useState<{ x: number; y: number } | null>(null);
 
-  // Right-click map context menu
   const [mapCtxMenu, setMapCtxMenu] = useState<{
     screenX: number;
     screenY: number;
@@ -181,7 +201,7 @@ export function MapView({
     mapY: number;
   } | null>(null);
 
-  // Dynamic Route Builder state
+  // Route Builder state
   const [routeCategories, setRouteCategories] = useState<MapPinCategory[]>([]);
   const [routePresetIds, setRoutePresetIds] = useState<string[] | null>(null);
   const [routeStrategy, setRouteStrategy] = useState<RouteStrategy>('nearest');
@@ -288,7 +308,6 @@ export function MapView({
 
   const toLatLng = (x: number, y: number): L.LatLngExpression => [MAP_HEIGHT - y, x];
 
-  // Close map context menu on outside click / escape
   useEffect(() => {
     if (!mapCtxMenu) return;
     const close = () => setMapCtxMenu(null);
@@ -296,7 +315,7 @@ export function MapView({
     return () => window.removeEventListener('click', close);
   }, [mapCtxMenu]);
 
-  // Initialize Leaflet map once with dedicated baseMapPane (150) + pyramid tileLayer (200)
+  // Initialize Leaflet map with zoomSnap: 1 (exact native pyramid z=0..5)
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
     const bounds: L.LatLngBoundsExpression = [
@@ -309,6 +328,7 @@ export function MapView({
       maxZoom: 5,
       zoomSnap: 1,
       zoomDelta: 1,
+      zoomControl: false,
       attributionControl: false,
       maxBounds: [
         [-64, -64],
@@ -323,6 +343,7 @@ export function MapView({
 
     const imgOverlay = L.imageOverlay(`${import.meta.env.BASE_URL}map/leonida-map.jpg`, bounds, {
       pane: 'baseMapPane',
+      opacity: 0,
       className: 'gta6-raster-base',
     }).addTo(map);
 
@@ -349,14 +370,13 @@ export function MapView({
       maxNativeZoom: 5,
       noWrap: true,
       bounds,
-      keepBuffer: 6,
+      keepBuffer: 8,
       updateWhenZooming: true,
       updateWhenIdle: false,
       zIndex: 200,
       className: 'gta6-raster-base',
     }).addTo(map);
 
-    // Retry once if a tile request transiently aborts during rapid +/- zooming
     tileLayer.on('tileerror', (ev) => {
       const img = ev.tile as HTMLImageElement | undefined;
       if (!img || img.dataset.retried === '1' || !img.src || img.src.startsWith('data:')) return;
@@ -367,7 +387,7 @@ export function MapView({
       }, 150);
     });
 
-    // Crisp infinite-sharp SVG district labels + subtle tactical grid (gtadb tiles are clean/label-free!)
+    // Crisp infinite-sharp SVG coordinate grid + district labels
     const svgEl = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     svgEl.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
     svgEl.setAttribute('viewBox', `0 0 ${MAP_WIDTH} ${MAP_HEIGHT}`);
@@ -480,7 +500,7 @@ export function MapView({
   useEffect(() => {
     const map = mapRef.current;
     if (map) {
-      window.setTimeout(() => map.invalidateSize(), 100);
+      window.setTimeout(() => map.invalidateSize(), 120);
     }
     if (!fullscreen) return;
     const onKey = (e: KeyboardEvent) => {
@@ -498,12 +518,11 @@ export function MapView({
       setActiveCategories((prev) => (prev.includes(pin.category) ? prev : [...prev, pin.category]));
       setHideCompleted(false);
       setSelectedPinId(pin.id);
-      mapRef.current.flyTo(toLatLng(pin.x, pin.y), 3.0, { duration: 0.65 });
+      mapRef.current.flyTo(toLatLng(pin.x, pin.y), 4, { duration: 0.6 });
     }
     onClearFocusedPin?.();
   }, [focusedPinId, allPins, onClearFocusedPin]);
 
-  // Handle deep-link category isolation
   useEffect(() => {
     if (!focusedCategory) return;
     if (PIN_CATEGORY_META[focusedCategory]) {
@@ -531,7 +550,7 @@ export function MapView({
     };
   }, [addMode, measureMode]);
 
-  // Draw dynamic active route polyline
+  // Draw active route polyline
   useEffect(() => {
     const layer = routeLayerRef.current;
     if (!layer) return;
@@ -539,11 +558,7 @@ export function MapView({
     if (routeOrderedPins.length < 2) return;
 
     const coords = routeOrderedPins.map((p) => toLatLng(p.x, p.y));
-    L.polyline(coords, {
-      color: '#0f172a',
-      weight: 6,
-      opacity: 0.55,
-    }).addTo(layer);
+    L.polyline(coords, { color: '#0f172a', weight: 6, opacity: 0.55 }).addTo(layer);
     L.polyline(coords, {
       color: routePresetIds && routePresetIds[0] === DRONE_ROUTE_PIN_IDS[0] ? '#f472b6' : '#2dd4bf',
       weight: 3.5,
@@ -575,7 +590,7 @@ export function MapView({
     }
   }, [measurePts]);
 
-  // Base Style (Day / Night / Tactical) + SVG Grid Overlay opacity
+  // Base Style + SVG Grid/District Labels
   useEffect(() => {
     const imgEl = mapImageOverlayRef.current?.getElement();
     const tileContainer = tileLayerRef.current?.getContainer();
@@ -583,7 +598,7 @@ export function MapView({
     if (!imgEl || !vecOverlay) return;
 
     const filter = getBaseFilter(prefs.baseStyle, zoomLevel);
-    imgEl.style.filter = filter;
+    imgEl.style.filter = 'none';
     if (tileContainer) tileContainer.style.filter = filter;
 
     if (!prefs.showGrid) {
@@ -596,7 +611,6 @@ export function MapView({
       vecOverlay.setOpacity(zoomLevel >= 3 ? 0.72 : 0.55);
     }
 
-    // Fade out district titles at extreme street zoom (z >= 3.5) so huge letters don't cover roads
     const vecEl = vecOverlay.getElement();
     const labelGroup = vecEl?.querySelector('.gta6-district-labels') as SVGElement | null;
     if (labelGroup) {
@@ -605,24 +619,63 @@ export function MapView({
     }
   }, [zoomLevel, prefs.baseStyle, prefs.showGrid]);
 
-  // Render zoom-aware pins with anti-overlap offset, marker scaling, custom shapes/icons, and numbered route badges
+  // Render density-tiered clusters (at z < 3 when not routing) + individual pins (z >= 3)
   useEffect(() => {
     const layer = markerLayerRef.current;
     if (!layer) return;
     layer.clearLayers();
 
-    const offsets = computeOverlapOffsets(visiblePins, zoomLevel, prefs.separateOverlaps && !moveMode);
-    const rawBase = zoomLevel >= 3 ? 22 : zoomLevel >= 1.5 ? 16 : 11;
+    const shouldCluster = !moveMode && routeOrderedPins.length === 0 && zoomLevel < 3;
+    const { singles, clusters } = clusterPins(visiblePins, zoomLevel, shouldCluster);
+
+    // 1) Render density-tiered cluster badges (matching reference yellow/orange/magenta/violet)
+    for (const cl of clusters) {
+      const count = cl.pins.length;
+      const { bg, text } = getClusterColor(count);
+      const size = count >= 20 ? 34 : count >= 10 ? 30 : count >= 5 ? 27 : 24;
+      const icon = L.divIcon({
+        className: 'gta6-map-pin-wrapper',
+        html: `<div style="
+          width:${size}px;height:${size}px;border-radius:9999px;
+          background:${bg};color:${text};
+          border:2px solid #0d0f17;
+          box-shadow:0 4px 12px rgba(0,0,0,0.45);
+          display:flex;align-items:center;justify-content:center;
+          font-size:${count >= 20 ? 12 : 11}px;font-weight:800;
+          cursor:pointer;
+        ">${count}</div>`,
+        iconSize: [size, size],
+        iconAnchor: [size / 2, size / 2],
+      });
+      const marker = L.marker(toLatLng(cl.x, cl.y), { icon, zIndexOffset: 200 });
+      marker.on('click', (ev) => {
+        L.DomEvent.stopPropagation(ev);
+        mapRef.current?.flyTo(toLatLng(cl.x, cl.y), Math.min(5, Math.max(3, zoomLevel + 2)), {
+          duration: 0.45,
+        });
+      });
+      marker.addTo(layer);
+    }
+
+    // 2) Render individual pins
+    const offsets = computeOverlapOffsets(singles, zoomLevel, prefs.separateOverlaps && !moveMode);
+    const rawBase = zoomLevel >= 3 ? 24 : zoomLevel >= 1.5 ? 18 : 14;
     const baseSize = Math.round(rawBase * prefs.markerScale);
 
-    for (const pin of visiblePins) {
+    for (const pin of singles) {
       const done = isPinCompleted(pin, state);
       const routeNum = routeOrderIndex.get(pin.id);
       const routeDone = routeCompletedIds.includes(pin.id);
       const isNextStop = pin.id === nextRouteStopId;
       const meta = PIN_CATEGORY_META[pin.category];
-      const baseColor = done ? '#10b981' : pin.color ?? meta.color;
-      const color = isNextStop ? '#f59e0b' : routeNum ? (routeDone ? '#10b981' : '#4f46e5') : baseColor;
+      const baseColor = done ? '#10b981' : safeHexColor(pin.color, meta.color);
+      const color = isNextStop
+        ? '#f43f5e'
+        : routeNum
+          ? routeDone
+            ? '#10b981'
+            : '#7c3aed'
+          : baseColor;
       const isSelected = selectedPinId === pin.id;
       const pinScale = pin.scale ?? 1;
       const size = Math.round((isSelected ? baseSize + 6 : routeNum ? baseSize + 4 : baseSize) * pinScale);
@@ -642,7 +695,7 @@ export function MapView({
           ? '✓'
           : masked
             ? '?'
-            : pin.icon ?? (size >= 22 ? meta.glyph : '');
+            : pin.icon ?? (size >= 20 ? meta.glyph : '');
 
       const icon = L.divIcon({
         className: 'gta6-map-pin-wrapper',
@@ -652,15 +705,15 @@ export function MapView({
           border-radius:${borderRadius};
           transform:${transform};
           background:${color};
-          border:${isSelected || isNextStop ? 3 : 2}px solid ${isSelected || isNextStop ? '#ffffff' : 'rgba(15,23,42,0.88)'};
-          box-shadow:0 3px 10px rgba(0,0,0,0.45)${isSelected ? ', 0 0 0 4px rgba(56,189,248,0.45)' : isNextStop ? ', 0 0 0 4px rgba(245,158,11,0.5)' : ''};
+          border:${isSelected || isNextStop ? 2.5 : 1.75}px solid ${isSelected || isNextStop ? '#ffffff' : '#0d0f17'};
+          box-shadow:0 3px 10px rgba(0,0,0,0.45)${isSelected ? ', 0 0 0 4px rgba(236,72,153,0.45)' : isNextStop ? ', 0 0 0 4px rgba(244,63,94,0.4)' : ''};
           display:flex;align-items:center;justify-content:center;
-          color:${isNextStop ? '#0f172a' : '#fff'};
+          color:#fff;
           font-size:${routeNum ? Math.max(9, Math.round(size * 0.44)) : Math.max(8, Math.round(size * 0.46))}px;
           font-weight:800;
           opacity:${done && !routeNum ? 0.65 : routeDone ? 0.6 : 1};
           cursor:${moveMode ? 'grab' : 'pointer'};
-        "><span style="transform:${innerTransform};line-height:1;">${glyph}</span></div>`,
+        "><span style="transform:${innerTransform};line-height:1;">${escapeHtml(glyph)}</span></div>`,
         iconSize: [size, size],
         iconAnchor: [size / 2, size / 2],
       });
@@ -670,11 +723,13 @@ export function MapView({
         icon,
         draggable: moveMode,
         title: displayTitle,
-        zIndexOffset: isSelected ? 1000 : isNextStop ? 900 : routeNum ? 500 : 0,
+        zIndexOffset: isSelected ? 1000 : isNextStop ? 900 : routeNum ? 500 : 100,
       });
 
-      const isPermanentLabel = prefs.baseStyle !== 'day' && zoomLevel >= 3.5 && !moveMode;
-      marker.bindTooltip(displayTitle, {
+      const isPermanentLabel = prefs.baseStyle !== 'day' && zoomLevel >= 4 && !moveMode;
+      const tooltipEl = document.createElement('span');
+      tooltipEl.textContent = displayTitle;
+      marker.bindTooltip(tooltipEl, {
         direction: 'top',
         offset: [0, -(size / 2 + 2)],
         permanent: isPermanentLabel,
@@ -711,6 +766,7 @@ export function MapView({
     revealedSpoilerPinIds,
     routeOrderIndex,
     routeCompletedIds,
+    routeOrderedPins.length,
     nextRouteStopId,
     onMovePin,
   ]);
@@ -737,8 +793,8 @@ export function MapView({
       recenterMap();
       return;
     }
-    map.flyTo(toLatLng(preset.center[0], preset.center[1]), preset.zoom ?? 0.25, {
-      duration: 0.6,
+    map.flyTo(toLatLng(preset.center[0], preset.center[1]), preset.zoom ?? 3, {
+      duration: 0.55,
     });
   };
 
@@ -746,6 +802,15 @@ export function MapView({
     setActiveCategories((prev) =>
       prev.includes(cat) ? prev.filter((c) => c !== cat) : [...prev, cat]
     );
+  };
+
+  const toggleGroup = (cats: MapPinCategory[]) => {
+    const allOn = cats.every((c) => activeCategories.includes(c));
+    if (allOn) {
+      setActiveCategories((prev) => prev.filter((c) => !cats.includes(c)));
+    } else {
+      setActiveCategories((prev) => [...new Set([...prev, ...cats])]);
+    }
   };
 
   const copyShareLink = (params: Record<string, string>, label: string) => {
@@ -793,7 +858,7 @@ export function MapView({
         const upcoming = routeOrderedPins.find((p) => !next.includes(p.id));
         if (upcoming && mapRef.current) {
           setSelectedPinId(upcoming.id);
-          mapRef.current.flyTo(toLatLng(upcoming.x, upcoming.y), Math.max(zoomLevel, 3.0), {
+          mapRef.current.flyTo(toLatLng(upcoming.x, upcoming.y), Math.max(zoomLevel, 3), {
             duration: 0.55,
           });
         }
@@ -806,7 +871,7 @@ export function MapView({
     setRoutePresetIds(null);
     setRouteCategories((prev) => (prev.includes(cat) ? prev : [...prev, cat]));
     setActiveCategories((prev) => (prev.includes(cat) ? prev : [...prev, cat]));
-    setRoutePanelOpen(true);
+    setSidebarMode('routes');
     onNotify('Added to route', PIN_CATEGORY_META[cat].label, 'success');
   };
 
@@ -820,7 +885,7 @@ export function MapView({
     const first = allPins.find((p) => p.id === ids[0]);
     if (first && mapRef.current) {
       setSelectedPinId(first.id);
-      mapRef.current.flyTo(toLatLng(first.x, first.y), 3.0, { duration: 0.6 });
+      mapRef.current.flyTo(toLatLng(first.x, first.y), 3, { duration: 0.6 });
     }
     onNotify(
       preset === 'vault' ? 'Vault Loop loaded' : 'Drone Loop loaded',
@@ -851,15 +916,28 @@ export function MapView({
   const handleImportPinsFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (file.size > 1 * 1024 * 1024) {
+      onNotify('File too large', 'Pin pack JSON must be 1 MB or smaller.', 'warning');
+      e.target.value = '';
+      return;
+    }
     try {
       const parsed = JSON.parse(await file.text());
-      if (!parsed || (!Array.isArray(parsed.customPins) && typeof parsed.pinOverrides !== 'object')) {
+      if (
+        !parsed ||
+        typeof parsed !== 'object' ||
+        Array.isArray(parsed) ||
+        (!Array.isArray(parsed.customPins) &&
+          (!parsed.pinOverrides || typeof parsed.pinOverrides !== 'object' || Array.isArray(parsed.pinOverrides)))
+      ) {
         onNotify('Invalid pin file', 'Expected customPins and/or pinOverrides JSON.', 'warning');
         return;
       }
       onImportPins(
         Array.isArray(parsed.customPins) ? parsed.customPins : [],
-        parsed.pinOverrides && typeof parsed.pinOverrides === 'object' ? parsed.pinOverrides : {}
+        parsed.pinOverrides && typeof parsed.pinOverrides === 'object' && !Array.isArray(parsed.pinOverrides)
+          ? parsed.pinOverrides
+          : {}
       );
     } catch {
       onNotify('Import failed', 'Could not parse pin pack JSON.', 'warning');
@@ -889,809 +967,844 @@ export function MapView({
     setAddMode(false);
   };
 
-  const completedCount = allPins.filter((p) => isPinCompleted(p, state)).length;
+  const handleResetMap = () => {
+    setActiveCategories(ALL_CATEGORIES);
+    setHideCompleted(false);
+    setSearch('');
+    setRoutePresetIds(null);
+    setRouteCategories([]);
+    setRouteCompletedIds([]);
+    setMeasurePts([]);
+    setAddMode(false);
+    setMoveMode(false);
+    setMeasureMode(false);
+    recenterMap();
+    onNotify('Map reset', 'All filters, route, and view restored.', 'info');
+  };
+
+  const canResetMap =
+    activeCategories.length !== ALL_CATEGORIES.length ||
+    hideCompleted ||
+    search.trim().length > 0 ||
+    routeOrderedPins.length > 0 ||
+    measurePts.length > 0;
+
   const remainingRouteCount = routeOrderedPins.filter((p) => !routeCompletedIds.includes(p.id)).length;
   const selectedMasked = selectedPin ? isPinSpoilerMasked(selectedPin) : false;
+  const selectedWorld = selectedPin ? toGtadbWorldCoords(selectedPin.x, selectedPin.y) : null;
 
   return (
     <div
       className={
         fullscreen
-          ? 'fixed inset-0 z-[70] bg-[#007ea8] flex flex-col lg:flex-row'
-          : 'space-y-3 animate-fade-up'
+          ? 'fixed inset-0 z-[70] bg-[#2f90ae] flex flex-row'
+          : 'relative flex flex-row rounded-[24px] overflow-hidden border border-white/12 shadow-2xl h-[74vh] sm:h-[78vh] min-h-[520px] animate-fade-up'
       }
     >
-      {/* Compact Header Toolbar */}
-      {!fullscreen && (
-        <div className="glass-panel rounded-[26px] p-3.5 sm:p-4 space-y-2.5">
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-2.5">
-            <div>
-              <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-sky-600 dark:text-sky-300">
-                <MapPin className="h-3.5 w-3.5" />
-                GTA VI Map · gtadb.org (CC BY 4.0)
-              </div>
-              <h2 className="text-lg font-bold tracking-tight leading-tight">
-                Leonida Map &amp; Route Tracker
-              </h2>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                {completedCount}/{allPins.length} pins completed · Right-click map for quick marker &amp; routing
-              </p>
-            </div>
+      {/* Hidden file input for Import Pins JSON */}
+      <input
+        ref={pinImportRef}
+        type="file"
+        accept="application/json"
+        onChange={handleImportPinsFile}
+        className="hidden"
+      />
 
-            <div className="flex flex-wrap items-center gap-1.5">
-              <button
-                onClick={() => setSidebarOpen((v) => !v)}
-                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition ${
-                  sidebarOpen ? 'bg-sky-600 text-white' : 'glass-pill hover:scale-105'
-                }`}
-              >
-                <Layers className="h-3.5 w-3.5" />
-                Layers
-              </button>
-              <button
-                onClick={() => {
-                  setAddMode((v) => !v);
-                  setMeasureMode(false);
-                  setMoveMode(false);
-                }}
-                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition ${
-                  addMode ? 'bg-teal-600 text-white' : 'glass-pill hover:scale-105'
-                }`}
-              >
-                <Plus className="h-3.5 w-3.5" />
-                {addMode ? 'Tap Map' : 'Add Pin'}
-              </button>
-              <button
-                onClick={() => {
-                  setMoveMode((v) => !v);
-                  setAddMode(false);
-                  setMeasureMode(false);
-                }}
-                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition ${
-                  moveMode ? 'bg-amber-600 text-white' : 'glass-pill hover:scale-105'
-                }`}
-              >
-                <Move className="h-3.5 w-3.5" />
-                {moveMode ? 'Dragging' : 'Move'}
-              </button>
-              <button
-                onClick={() => {
-                  setMeasureMode((v) => !v);
-                  setAddMode(false);
-                  setMoveMode(false);
-                  if (measureMode) setMeasurePts([]);
-                }}
-                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition ${
-                  measureMode ? 'bg-rose-600 text-white' : 'glass-pill hover:scale-105'
-                }`}
-              >
-                <Ruler className="h-3.5 w-3.5" />
-                Measure
-              </button>
-              <button
-                onClick={() => setRoutePanelOpen((v) => !v)}
-                className={`relative inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition ${
-                  routePanelOpen || routeOrderedPins.length > 0
-                    ? 'bg-amber-500 text-slate-950'
-                    : 'glass-pill hover:scale-105'
-                }`}
-              >
-                <Route className="h-3.5 w-3.5" />
-                Routes
-                {remainingRouteCount > 0 && (
-                  <span className="rounded-full bg-slate-950/80 px-1.5 text-[10px] text-amber-300 tabular-nums">
-                    {remainingRouteCount}
-                  </span>
-                )}
-              </button>
-              <button
-                onClick={() => setHideCompleted((v) => !v)}
-                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1.5 text-xs font-semibold transition ${
-                  hideCompleted ? 'bg-emerald-600 text-white' : 'glass-pill'
-                }`}
-                title="Hide completed pins"
-              >
-                {hideCompleted ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
-                <span className="hidden sm:inline">{hideCompleted ? 'Hidden Done' : 'Done Shown'}</span>
-              </button>
-              <button
-                onClick={handleExportPins}
-                className="glass-pill rounded-full p-1.5"
-                title="Export pins JSON"
-                aria-label="Export pins JSON"
-              >
-                <Download className="h-3.5 w-3.5" />
-              </button>
-              <button
-                onClick={() => pinImportRef.current?.click()}
-                className="glass-pill rounded-full p-1.5"
-                title="Import pins JSON"
-                aria-label="Import pins JSON"
-              >
-                <Upload className="h-3.5 w-3.5" />
-              </button>
-              <input
-                ref={pinImportRef}
-                type="file"
-                accept="application/json"
-                onChange={handleImportPinsFile}
-                className="hidden"
-              />
-            </div>
-          </div>
+      {/* Left-Docked 280px Sidebar */}
+      <MapSidebar
+        open={sidebarOpen}
+        onToggleOpen={() => setSidebarOpen((v) => !v)}
+        mode={sidebarMode}
+        onModeChange={(m) => setSidebarMode(m)}
+        routeRemainingCount={remainingRouteCount}
+        allPins={allPins}
+        state={state}
+        activeCategories={activeCategories}
+        routeCategories={routeCategories}
+        search={search}
+        onSearchChange={setSearch}
+        hideCompleted={hideCompleted}
+        onToggleHideCompleted={() => setHideCompleted((v) => !v)}
+        addMode={addMode}
+        onToggleAddMode={() => {
+          setAddMode((v) => !v);
+          setMoveMode(false);
+          setMeasureMode(false);
+        }}
+        moveMode={moveMode}
+        onToggleMoveMode={() => {
+          setMoveMode((v) => !v);
+          setAddMode(false);
+          setMeasureMode(false);
+        }}
+        measureMode={measureMode}
+        onToggleMeasureMode={() => {
+          setMeasureMode((v) => !v);
+          setAddMode(false);
+          setMoveMode(false);
+          if (measureMode) setMeasurePts([]);
+        }}
+        canResetMap={canResetMap}
+        onResetMap={handleResetMap}
+        onToggleCategory={toggleCategory}
+        onToggleGroup={toggleGroup}
+        onShowAll={() => setActiveCategories(ALL_CATEGORIES)}
+        onHideAll={() => setActiveCategories([])}
+        onShowOnly={(cat) => setActiveCategories([cat])}
+        onAddCategoryToRoute={handleAddCategoryToRoute}
+        onCopyCategoryLink={(cat) =>
+          copyShareLink({ category: cat }, `Isolated ${PIN_CATEGORY_META[cat].label}`)
+        }
+        onSelectSearchResult={(pin) => {
+          setActiveCategories((prev) =>
+            prev.includes(pin.category) ? prev : [...prev, pin.category]
+          );
+          setSelectedPinId(pin.id);
+          mapRef.current?.flyTo(toLatLng(pin.x, pin.y), 4, { duration: 0.55 });
+          if (window.innerWidth < 1024) setSidebarOpen(false);
+        }}
+        onStartPlaceCustomInCategory={(cat) => {
+          setNewCategory(cat);
+          setAddMode(true);
+          onNotify('Tap anywhere on the map', `Places a new ${PIN_CATEGORY_META[cat].short} pin.`, 'info');
+          if (window.innerWidth < 1024) setSidebarOpen(false);
+        }}
+        onClearAllCustomPins={onClearAllCustomPins}
+        customPinCount={state.customPins.length}
+        spoilerFree={state.settings.spoilerFree}
+        isPinCompleted={isPinCompleted}
+      />
 
-          {/* Region quick-zoom chips */}
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mr-1">
-              Zoom:
-            </span>
+      {/* Full-Height Map Canvas Wrapper */}
+      <div className="relative flex-1 h-full min-w-0">
+        <div
+          ref={containerRef}
+          className="w-full h-full z-0"
+          style={{
+            height: '100%',
+            width: '100%',
+            background: prefs.baseStyle === 'night' ? '#0e172a' : '#2f90ae',
+            cursor: addMode || measureMode ? 'crosshair' : undefined,
+          }}
+        />
+
+        {/* Mobile / Collapsed Sidebar Trigger (Top-Left) */}
+        {!sidebarOpen && (
+          <button
+            onClick={() => setSidebarOpen(true)}
+            className="lg:hidden absolute top-3 left-3 z-[460] flex items-center gap-1.5 rounded-xl bg-[#12151f]/95 backdrop-blur-xl border border-white/15 px-3 py-2 text-xs font-semibold text-white shadow-lg"
+          >
+            <Layers className="h-3.5 w-3.5 text-[#fcee0a]" />
+            Layers
+          </button>
+        )}
+
+        {/* Top-Right Quick Zoom Chips + North Compass */}
+        <div className="absolute top-3 right-3 z-[450] flex flex-col items-end gap-2">
+          <div className="hidden sm:flex flex-wrap items-center justify-end gap-1 rounded-2xl bg-[#12151f]/90 backdrop-blur-xl border border-white/12 p-1 shadow-xl">
             {MAP_REGION_PRESETS.map((preset) => (
               <button
                 key={preset.id}
                 onClick={() => jumpToRegion(preset.id)}
-                className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition ${
+                className={`rounded-xl px-2.5 py-1 text-[11px] font-semibold transition ${
                   activeRegion === preset.id
-                    ? 'bg-sky-500 text-white'
-                    : 'glass-pill hover:bg-white/15'
+                    ? 'bg-[#fcee0a] text-[#07080c] font-display font-bold uppercase tracking-wider'
+                    : 'text-slate-300 hover:bg-white/10 hover:text-white'
                 }`}
               >
                 {preset.label}
               </button>
             ))}
-            {(activeCategories.length !== ALL_CATEGORIES.length ||
-              hideCompleted ||
-              search.trim().length > 0 ||
-              routeOrderedPins.length > 0 ||
-              measurePts.length > 0) && (
-              <button
-                onClick={() => {
-                  setActiveCategories(ALL_CATEGORIES);
-                  setHideCompleted(false);
-                  setSearch('');
-                  setRoutePresetIds(null);
-                  setRouteCategories([]);
-                  setRouteCompletedIds([]);
-                  setMeasurePts([]);
-                  recenterMap();
-                  onNotify('Map reset', 'All filters, route, and view restored.', 'info');
-                }}
-                className="inline-flex items-center gap-1 rounded-full bg-white/10 hover:bg-white/20 px-2.5 py-1 text-[10px] font-semibold text-sky-300 transition"
-              >
-                <RotateCcw className="h-3 w-3" /> Reset Map
-              </button>
-            )}
-            {Object.keys(state.pinOverrides).length > 0 && (
-              <button
-                onClick={onResetPinPositions}
-                className="ml-auto text-[10px] font-semibold text-amber-400 hover:underline"
-              >
-                Reset moved pins ({Object.keys(state.pinOverrides).length})
-              </button>
-            )}
+          </div>
+
+          {/* Minimalist North Indicator matching reference */}
+          <div
+            className="pointer-events-none select-none flex flex-col items-center text-white/85 drop-shadow mr-1.5"
+            aria-hidden="true"
+          >
+            <span className="text-[10px] font-black leading-none tracking-wider">N</span>
+            <span className="text-sm font-bold leading-none">↑</span>
           </div>
         </div>
-      )}
 
-      {/* Main Split Workspace: Collapsible Sidebar + Map Canvas */}
-      <div
-        className={
-          fullscreen
-            ? 'relative flex flex-col lg:flex-row flex-1 w-full h-full gap-2 p-2'
-            : 'relative flex flex-col lg:flex-row gap-3 items-stretch lg:h-[74vh] min-h-[480px]'
-        }
-      >
-        <MapSidebar
-          open={sidebarOpen}
-          onClose={() => setSidebarOpen(false)}
-          allPins={allPins}
-          state={state}
-          activeCategories={activeCategories}
-          routeCategories={routeCategories}
-          search={search}
-          onSearchChange={setSearch}
-          onToggleCategory={toggleCategory}
-          onShowAll={() => setActiveCategories(ALL_CATEGORIES)}
-          onHideAll={() => setActiveCategories([])}
-          onShowOnly={(cat) => setActiveCategories([cat])}
-          onAddCategoryToRoute={handleAddCategoryToRoute}
-          onCopyCategoryLink={(cat) =>
-            copyShareLink({ category: cat }, `Isolated ${PIN_CATEGORY_META[cat].label}`)
-          }
-          onSelectSearchResult={(pin) => {
-            setActiveCategories((prev) =>
-              prev.includes(pin.category) ? prev : [...prev, pin.category]
-            );
-            setSelectedPinId(pin.id);
-            mapRef.current?.flyTo(toLatLng(pin.x, pin.y), Math.max(zoomLevel, 3.0), {
-              duration: 0.6,
-            });
-            if (window.innerWidth < 1024) setSidebarOpen(false);
-          }}
-          onStartPlaceCustomInCategory={(cat) => {
-            setNewCategory(cat);
-            setAddMode(true);
-            onNotify(
-              'Tap anywhere on the map',
-              `Places a new ${PIN_CATEGORY_META[cat].short} marker.`,
-              'info'
-            );
-            if (window.innerWidth < 1024) setSidebarOpen(false);
-          }}
-          onClearAllCustomPins={onClearAllCustomPins}
-          customPinCount={state.customPins.length}
-          spoilerFree={state.settings.spoilerFree}
-          isPinCompleted={isPinCompleted}
-        />
-
-        {/* Map Canvas Container (Leaflet containerRef keeps STATIC className!) */}
-        <div
-          className={
-            fullscreen
-              ? 'relative flex-1 w-full h-full rounded-[22px] overflow-hidden'
-              : 'relative flex-none lg:flex-1 w-full glass-panel rounded-[26px] overflow-hidden h-[64vh] lg:h-full min-h-[440px]'
-          }
-        >
-          <div
-            ref={containerRef}
-            className="w-full h-full z-0"
-            style={{
-              height: '100%',
-              width: '100%',
-              background: prefs.baseStyle === 'night' ? '#0e172a' : '#2f90ae',
-              cursor: addMode || measureMode ? 'crosshair' : undefined,
-            }}
-          />
-
-          {/* Top-Left Controls: Full-Screen + Recenter (never occluded by mobile bottom nav!) */}
-          <div className="absolute top-3 left-14 z-[450] flex items-center gap-1.5">
+        {/* Active Mode Banner (Add Pin / Move Pins / Measure) */}
+        {(addMode || moveMode || measureMode) && (
+          <div className="absolute top-3 left-1/2 -translate-x-1/2 z-[460] flex items-center gap-2 rounded-full bg-[#12151f]/95 backdrop-blur-xl border border-white/15 px-3.5 py-1.5 text-xs font-semibold text-white shadow-xl">
+            <span>
+              {addMode
+                ? 'Tap anywhere on the map to place a pin'
+                : moveMode
+                  ? 'Drag any pin to fine-tune its coordinates'
+                  : measurePts.length > 0
+                    ? `~${measureDistanceMiles.toFixed(2)} mi (${(measureDistanceMiles * 1.60934).toFixed(2)} km)`
+                    : 'Tap points on map to measure distance'}
+            </span>
             <button
-              onClick={() => setFullscreen((v) => !v)}
-              className="glass-panel-strong flex items-center gap-1.5 rounded-full px-3 py-2 text-xs font-semibold hover:scale-105 transition"
-              title={fullscreen ? 'Exit Full-Screen (Esc)' : 'Full-Screen Map'}
+              onClick={() => {
+                setAddMode(false);
+                setMoveMode(false);
+                setMeasureMode(false);
+                setMeasurePts([]);
+              }}
+              className="text-[#00f0ff] hover:underline text-[11px]"
+            >
+              Done
+            </button>
+          </div>
+        )}
+
+        {/* Bottom-Center Floating Dark Pill Dock (+ | - | Recenter | Layers | ...) matching reference UI */}
+        <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-[460] flex items-center rounded-2xl bg-[#12151f]/95 backdrop-blur-xl border border-white/15 p-1 shadow-2xl text-slate-100">
+          <button
+            onClick={() => mapRef.current?.zoomIn()}
+            disabled={zoomLevel >= 5}
+            className="flex h-9 w-9 items-center justify-center rounded-xl hover:bg-white/10 disabled:opacity-35 transition"
+            title="Zoom in"
+            aria-label="Zoom in"
+          >
+            <Plus className="h-4 w-4" />
+          </button>
+          <button
+            onClick={() => mapRef.current?.zoomOut()}
+            disabled={zoomLevel <= -1}
+            className="flex h-9 w-9 items-center justify-center rounded-xl hover:bg-white/10 disabled:opacity-35 transition"
+            title="Zoom out"
+            aria-label="Zoom out"
+          >
+            <Minus className="h-4 w-4" />
+          </button>
+
+          <div className="mx-1 h-5 w-px bg-white/12" />
+
+          <button
+            onClick={recenterMap}
+            className="flex h-9 w-9 items-center justify-center rounded-xl hover:bg-white/10 transition"
+            title="Show all Leonida"
+            aria-label="Show all Leonida"
+          >
+            <Scan className="h-4 w-4" />
+          </button>
+          <button
+            onClick={() => {
+              setLayersPopoverOpen((v) => !v);
+              setMorePopoverOpen(false);
+            }}
+            className={`flex h-9 w-9 items-center justify-center rounded-xl transition ${
+              layersPopoverOpen ? 'bg-[#fcee0a]/20 text-[#fcee0a]' : 'hover:bg-[#00f0ff]/10 hover:text-[#00f0ff]'
+            }`}
+            title="Map style & appearance"
+            aria-label="Map style & appearance"
+          >
+            <Layers className="h-4 w-4" />
+          </button>
+          <button
+            onClick={() => {
+              setMorePopoverOpen((v) => !v);
+              setLayersPopoverOpen(false);
+            }}
+            className={`flex h-9 w-9 items-center justify-center rounded-xl transition ${
+              morePopoverOpen ? 'bg-[#fcee0a]/20 text-[#fcee0a]' : 'hover:bg-[#00f0ff]/10 hover:text-[#00f0ff]'
+            }`}
+            title="More map options"
+            aria-label="More map options"
+          >
+            <MoreHorizontal className="h-4 w-4" />
+          </button>
+        </div>
+
+        {/* Map Appearance Popover (above bottom-center dock) */}
+        {layersPopoverOpen && (
+          <div className="absolute bottom-16 left-1/2 -translate-x-1/2 z-[530] w-72 rounded-2xl bg-[#12151f]/95 backdrop-blur-xl border border-white/15 p-3.5 shadow-2xl space-y-3 text-xs text-slate-100 animate-fade-up">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-300">
+                Map Appearance
+              </span>
+              <button
+                onClick={() => setLayersPopoverOpen(false)}
+                className="text-slate-400 hover:text-white"
+                aria-label="Close appearance"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-3 gap-1.5">
+              {(['day', 'tactical', 'night'] as MapBaseStyle[]).map((style) => (
+                <button
+                  key={style}
+                  onClick={() => updatePrefs({ baseStyle: style })}
+                  className={`rounded-xl py-1.5 text-[11px] font-semibold capitalize transition ${
+                    prefs.baseStyle === style
+                      ? 'bg-[#fcee0a] text-[#07080c] font-display font-bold uppercase tracking-wider'
+                      : 'bg-white/8 text-slate-300 hover:bg-white/15'
+                  }`}
+                >
+                  {style}
+                </button>
+              ))}
+            </div>
+
+            <label className="flex items-center justify-between text-[11px] cursor-pointer">
+              <span>District Labels &amp; Grid (A1–H6)</span>
+              <input
+                type="checkbox"
+                checked={prefs.showGrid}
+                onChange={(e) => updatePrefs({ showGrid: e.target.checked })}
+                className="accent-[#fcee0a]"
+              />
+            </label>
+
+            <label className="flex items-center justify-between text-[11px] cursor-pointer">
+              <span>Separate overlapping pins</span>
+              <input
+                type="checkbox"
+                checked={prefs.separateOverlaps}
+                onChange={(e) => updatePrefs({ separateOverlaps: e.target.checked })}
+                className="accent-[#fcee0a]"
+              />
+            </label>
+
+            <label className="block space-y-1">
+              <div className="flex items-center justify-between text-[11px]">
+                <span>Marker size</span>
+                <span className="tabular-nums font-mono font-bold text-[#fcee0a]">
+                  {Math.round(prefs.markerScale * 100)}%
+                </span>
+              </div>
+              <input
+                type="range"
+                min={0.7}
+                max={2.0}
+                step={0.1}
+                value={prefs.markerScale}
+                onChange={(e) => updatePrefs({ markerScale: Number(e.target.value) })}
+                className="w-full accent-[#fcee0a]"
+              />
+            </label>
+          </div>
+        )}
+
+        {/* More Map Options Popover (above bottom-center dock) */}
+        {morePopoverOpen && (
+          <div className="absolute bottom-16 left-1/2 -translate-x-1/2 z-[530] w-60 rounded-2xl bg-[#12151f]/95 backdrop-blur-xl border border-white/15 p-1.5 shadow-2xl space-y-0.5 text-xs text-slate-100 animate-fade-up">
+            <div className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+              Map Options
+            </div>
+            <button
+              onClick={() => {
+                setFullscreen((v) => !v);
+                setMorePopoverOpen(false);
+              }}
+              className="w-full flex items-center gap-2 rounded-xl px-2.5 py-1.5 hover:bg-white/10 transition"
             >
               {fullscreen ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
-              <span className="hidden sm:inline">{fullscreen ? 'Exit' : 'Full-Screen'}</span>
+              {fullscreen ? 'Exit full-screen' : 'Enter full-screen'}
             </button>
             <button
-              onClick={recenterMap}
-              className="glass-panel-strong rounded-full p-2 hover:scale-105 transition"
-              title="Recenter full map"
-              aria-label="Recenter full map"
+              onClick={() => {
+                setAddMode(true);
+                setMorePopoverOpen(false);
+              }}
+              className="w-full flex items-center gap-2 rounded-xl px-2.5 py-1.5 hover:bg-white/10 transition"
             >
-              <Crosshair className="h-3.5 w-3.5" />
+              <Plus className="h-3.5 w-3.5 text-teal-400" /> Add custom pin
             </button>
-            {fullscreen && (
+            <button
+              onClick={() => {
+                setMoveMode((v) => !v);
+                setMorePopoverOpen(false);
+              }}
+              className="w-full flex items-center gap-2 rounded-xl px-2.5 py-1.5 hover:bg-white/10 transition"
+            >
+              <Move className="h-3.5 w-3.5 text-amber-400" /> {moveMode ? 'Stop moving pins' : 'Move pins mode'}
+            </button>
+            <button
+              onClick={() => {
+                setMeasureMode((v) => !v);
+                setMorePopoverOpen(false);
+              }}
+              className="w-full flex items-center gap-2 rounded-xl px-2.5 py-1.5 hover:bg-white/10 transition"
+            >
+              <Ruler className="h-3.5 w-3.5 text-rose-400" /> Measure distance
+            </button>
+            <div className="my-1 border-t border-white/10" />
+            <button
+              onClick={() => {
+                handleExportPins();
+                setMorePopoverOpen(false);
+              }}
+              className="w-full flex items-center gap-2 rounded-xl px-2.5 py-1.5 hover:bg-white/10 transition"
+            >
+              <Download className="h-3.5 w-3.5 text-sky-400" /> Export pins JSON
+            </button>
+            <button
+              onClick={() => {
+                pinImportRef.current?.click();
+                setMorePopoverOpen(false);
+              }}
+              className="w-full flex items-center gap-2 rounded-xl px-2.5 py-1.5 hover:bg-white/10 transition"
+            >
+              <Upload className="h-3.5 w-3.5 text-sky-400" /> Import pins JSON
+            </button>
+            {Object.keys(state.pinOverrides).length > 0 && (
               <button
-                onClick={() => setSidebarOpen((v) => !v)}
-                className="glass-panel-strong rounded-full p-2 hover:scale-105 transition"
-                title="Toggle layers sidebar"
-                aria-label="Toggle layers sidebar"
+                onClick={() => {
+                  onResetPinPositions();
+                  setMorePopoverOpen(false);
+                }}
+                className="w-full flex items-center gap-2 rounded-xl px-2.5 py-1.5 text-amber-300 hover:bg-white/10 transition"
               >
-                <Layers className="h-3.5 w-3.5" />
+                <RotateCcw className="h-3.5 w-3.5" /> Reset moved pins ({Object.keys(state.pinOverrides).length})
+              </button>
+            )}
+            {canResetMap && (
+              <button
+                onClick={() => {
+                  handleResetMap();
+                  setMorePopoverOpen(false);
+                }}
+                className="w-full flex items-center gap-2 rounded-xl px-2.5 py-1.5 text-sky-300 hover:bg-white/10 transition"
+              >
+                <RotateCcw className="h-3.5 w-3.5" /> Reset filters &amp; route
               </button>
             )}
           </div>
+        )}
 
-          {/* Top-Right Floating Map Controls: Map Styles & Customization + Routes */}
-          <div className="absolute top-3 right-3 z-[460] flex items-center gap-1.5">
-            <button
-              onClick={() => {
-                setLayersPopoverOpen((v) => !v);
-                setRoutePanelOpen(false);
-              }}
-              className={`glass-panel-strong inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-xs font-semibold transition ${
-                layersPopoverOpen ? 'ring-2 ring-sky-400' : 'hover:scale-105'
-              }`}
-              title="Map style & marker settings"
-            >
-              <SlidersHorizontal className="h-3.5 w-3.5 text-sky-400" />
-              <span className="hidden sm:inline capitalize">{prefs.baseStyle}</span>
-            </button>
-            <button
-              onClick={() => {
-                setRoutePanelOpen((v) => !v);
-                setLayersPopoverOpen(false);
-              }}
-              className={`glass-panel-strong inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-xs font-semibold transition ${
-                routePanelOpen ? 'ring-2 ring-amber-400' : 'hover:scale-105'
-              }`}
-              title="Open Auto-Route Builder"
-            >
-              <Route className="h-3.5 w-3.5 text-amber-400" />
-              {remainingRouteCount > 0 && (
-                <span className="h-2 w-2 rounded-full bg-amber-400" />
-              )}
-            </button>
-          </div>
+        {/* Auto-Route Builder Panel (opens when sidebarMode === 'routes') */}
+        <MapRoutePanel
+          open={sidebarMode === 'routes'}
+          onClose={() => setSidebarMode('explore')}
+          routeCategories={routeCategories}
+          routeOrderedPins={routeOrderedPins}
+          routeCompletedIds={routeCompletedIds}
+          routeTotalMiles={routeTotalMiles}
+          strategy={routeStrategy}
+          startMode={routeStartMode}
+          customStartPoint={routeCustomStart}
+          maxStops={routeMaxStops}
+          autoOpenNext={routeAutoOpenNext}
+          onStrategyChange={(s) => {
+            setRoutePresetIds(null);
+            setRouteStrategy(s);
+          }}
+          onStartModeChange={(m) => {
+            setRoutePresetIds(null);
+            setRouteStartMode(m);
+          }}
+          onMaxStopsChange={(n) => {
+            setRoutePresetIds(null);
+            setRouteMaxStops(n);
+          }}
+          onAutoOpenNextChange={setRouteAutoOpenNext}
+          onToggleRouteCategory={(cat) => {
+            setRoutePresetIds(null);
+            setRouteCategories((prev) =>
+              prev.includes(cat) ? prev.filter((c) => c !== cat) : [...prev, cat]
+            );
+          }}
+          onLoadPreset={handleLoadRoutePreset}
+          onFinishStop={handleFinishRouteStop}
+          onFocusStop={(pin) => {
+            setSelectedPinId(pin.id);
+            mapRef.current?.flyTo(toLatLng(pin.x, pin.y), Math.max(zoomLevel, 3), {
+              duration: 0.55,
+            });
+          }}
+          onClearRoute={() => {
+            setRoutePresetIds(null);
+            setRouteCategories([]);
+            setRouteCompletedIds([]);
+          }}
+        />
 
-          {/* Floating Map Style & Marker Customization Popover */}
-          {layersPopoverOpen && (
-            <div className="absolute top-14 right-3 z-[530] w-72 glass-panel-strong rounded-2xl border border-white/20 p-3.5 shadow-2xl space-y-3 animate-fade-up text-xs">
-              <div className="flex items-center justify-between">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-300">
-                  Map Style &amp; Markers
-                </span>
-                <button
-                  onClick={() => setLayersPopoverOpen(false)}
-                  className="text-slate-400 hover:text-white"
-                  aria-label="Close style panel"
-                >
-                  <X className="h-3.5 w-3.5" />
-                </button>
-              </div>
-
-              <div>
-                <div className="mb-1.5 text-[10px] font-semibold text-slate-400">Base Style</div>
-                <div className="grid grid-cols-3 gap-1">
-                  {(['day', 'tactical', 'night'] as MapBaseStyle[]).map((style) => (
-                    <button
-                      key={style}
-                      onClick={() => updatePrefs({ baseStyle: style })}
-                      className={`rounded-xl py-1.5 text-[11px] font-semibold capitalize transition ${
-                        prefs.baseStyle === style
-                          ? 'bg-sky-500 text-white'
-                          : 'bg-white/8 text-slate-300 hover:bg-white/15'
-                      }`}
-                    >
-                      {style}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <label className="flex items-center justify-between text-[11px] cursor-pointer">
-                <span>District Labels &amp; Grid (A1–H6)</span>
-                <input
-                  type="checkbox"
-                  checked={prefs.showGrid}
-                  onChange={(e) => updatePrefs({ showGrid: e.target.checked })}
-                  className="accent-sky-400"
-                />
-              </label>
-
-              <label className="flex items-center justify-between text-[11px] cursor-pointer">
-                <span>Separate overlapping pins</span>
-                <input
-                  type="checkbox"
-                  checked={prefs.separateOverlaps}
-                  onChange={(e) => updatePrefs({ separateOverlaps: e.target.checked })}
-                  className="accent-sky-400"
-                />
-              </label>
-
-              <label className="block space-y-1">
-                <div className="flex items-center justify-between text-[11px]">
-                  <span>Marker size</span>
-                  <span className="tabular-nums font-semibold text-sky-300">
-                    {Math.round(prefs.markerScale * 100)}%
+        {/* Right-Side Floating Pin Detail Drawer (matches reference detail card) */}
+        {selectedPin && (
+          <div className="absolute top-16 right-3 z-[520] w-[calc(100%-1.5rem)] sm:w-84 max-h-[calc(100%-6.5rem)] overflow-y-auto rounded-2xl bg-[#12151f]/95 backdrop-blur-xl border border-white/15 p-4 space-y-3 text-slate-100 shadow-2xl animate-fade-up">
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span
+                    className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider"
+                    style={{
+                      background: `${PIN_CATEGORY_META[selectedPin.category].color}25`,
+                      color: PIN_CATEGORY_META[selectedPin.category].color,
+                    }}
+                  >
+                    {PIN_CATEGORY_META[selectedPin.category].glyph}{' '}
+                    {PIN_CATEGORY_META[selectedPin.category].short}
                   </span>
+                  {selectedPin.isApprox && (
+                    <span className="rounded-md bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-amber-300">
+                      Approx.
+                    </span>
+                  )}
+                  {routeOrderIndex.has(selectedPin.id) && (
+                    <span className="rounded-md bg-white/15 px-1.5 py-0.5 text-[10px] font-bold text-zinc-100">
+                      Stop #{routeOrderIndex.get(selectedPin.id)}
+                    </span>
+                  )}
                 </div>
-                <input
-                  type="range"
-                  min={0.7}
-                  max={2.0}
-                  step={0.1}
-                  value={prefs.markerScale}
-                  onChange={(e) => updatePrefs({ markerScale: Number(e.target.value) })}
-                  className="w-full accent-sky-400"
-                />
-              </label>
-            </div>
-          )}
-
-          {/* Auto-Route Builder Panel */}
-          <MapRoutePanel
-            open={routePanelOpen}
-            onClose={() => setRoutePanelOpen(false)}
-            routeCategories={routeCategories}
-            routeOrderedPins={routeOrderedPins}
-            routeCompletedIds={routeCompletedIds}
-            routeTotalMiles={routeTotalMiles}
-            strategy={routeStrategy}
-            startMode={routeStartMode}
-            customStartPoint={routeCustomStart}
-            maxStops={routeMaxStops}
-            autoOpenNext={routeAutoOpenNext}
-            onStrategyChange={(s) => {
-              setRoutePresetIds(null);
-              setRouteStrategy(s);
-            }}
-            onStartModeChange={(m) => {
-              setRoutePresetIds(null);
-              setRouteStartMode(m);
-            }}
-            onMaxStopsChange={(n) => {
-              setRoutePresetIds(null);
-              setRouteMaxStops(n);
-            }}
-            onAutoOpenNextChange={setRouteAutoOpenNext}
-            onToggleRouteCategory={(cat) => {
-              setRoutePresetIds(null);
-              setRouteCategories((prev) =>
-                prev.includes(cat) ? prev.filter((c) => c !== cat) : [...prev, cat]
-              );
-            }}
-            onLoadPreset={handleLoadRoutePreset}
-            onFinishStop={handleFinishRouteStop}
-            onFocusStop={(pin) => {
-              setSelectedPinId(pin.id);
-              mapRef.current?.flyTo(toLatLng(pin.x, pin.y), Math.max(zoomLevel, 3.0), {
-                duration: 0.55,
-              });
-            }}
-            onClearRoute={() => {
-              setRoutePresetIds(null);
-              setRouteCategories([]);
-              setRouteCompletedIds([]);
-            }}
-          />
-
-          {/* Live Measure Pill */}
-          {measureMode && measurePts.length > 0 && (
-            <div className="absolute bottom-20 lg:bottom-3 left-3 z-[450] glass-panel-strong rounded-full px-3.5 py-2 flex items-center gap-2 text-xs font-semibold">
-              <Ruler className="h-3.5 w-3.5 text-rose-500" />
-              <span className="tabular-nums">
-                ~{measureDistanceMiles.toFixed(2)} mi ({(measureDistanceMiles * 1.60934).toFixed(2)} km · {measurePts.length} pts)
-              </span>
+                <h3 className="mt-1.5 text-sm font-extrabold uppercase tracking-tight leading-snug">
+                  {selectedMasked ? 'Hidden Pin (Spoiler-Free)' : selectedPin.title}
+                </h3>
+                {selectedPin.region && (
+                  <div className="text-[11px] text-slate-400">{selectedPin.region}</div>
+                )}
+              </div>
               <button
-                onClick={() => setMeasurePts([])}
-                className="text-[11px] text-rose-500 underline"
+                onClick={() => setSelectedPinId(null)}
+                className="rounded-full p-1 text-slate-400 hover:bg-white/10 hover:text-white"
+                aria-label="Close pin details"
               >
-                Clear
+                <X className="h-4 w-4" />
               </button>
             </div>
-          )}
 
-          {/* Required CC BY 4.0 Attribution Pill for gtadb.org tiles */}
-          <div className="hidden sm:flex absolute bottom-2.5 right-2.5 z-[440] items-center gap-1 rounded-full bg-slate-950/65 backdrop-blur-md border border-white/10 px-2.5 py-1 text-[10px] text-slate-300">
-            <span>Map tiles:</span>
-            <a
-              href="https://map.gtadb.org"
-              target="_blank"
-              rel="noreferrer"
-              className="font-semibold text-sky-300 hover:underline"
-            >
-              gtadb.org &amp; contributors
-            </a>
-            <span>·</span>
-            <a
-              href="https://creativecommons.org/licenses/by/4.0/"
-              target="_blank"
-              rel="noreferrer"
-              className="text-slate-300 hover:underline"
-            >
-              CC BY 4.0
-            </a>
-          </div>
-
-          {/* Selected Pin Floating Card — sits bottom-left on desktop so it never collides with top-right Routes/Style drawers */}
-          {selectedPin && (
-            <div className="absolute bottom-20 lg:bottom-3 left-3 right-3 sm:right-auto sm:w-84 z-[500] glass-panel-strong rounded-2xl p-4 space-y-2.5 border border-white/20 animate-fade-up">
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <GlassBadge tone={isPinCompleted(selectedPin, state) ? 'success' : 'info'}>
-                      {PIN_CATEGORY_META[selectedPin.category].label}
-                    </GlassBadge>
-                    {selectedPin.isApprox && <GlassBadge tone="warning">Approx.</GlassBadge>}
-                    {selectedPin.isCustom && <GlassBadge tone="vice">Custom</GlassBadge>}
-                    {routeOrderIndex.has(selectedPin.id) && (
-                      <GlassBadge tone="info">Stop #{routeOrderIndex.get(selectedPin.id)}</GlassBadge>
-                    )}
+            {/* Copyable Map Reference Coordinate Box */}
+            {selectedWorld && (
+              <div className="rounded-xl bg-[#181b26] border border-white/10 px-3 py-2 flex items-center justify-between gap-2">
+                <div>
+                  <div className="text-[9px] font-bold uppercase tracking-wider text-slate-400">
+                    Map Reference
                   </div>
-                  <h3 className="mt-1.5 text-sm font-bold leading-snug">
-                    {selectedMasked ? 'Hidden Pin (Spoiler-Free)' : selectedPin.title}
-                  </h3>
-                  <div className="text-[10px] text-slate-400 tabular-nums">
-                    {selectedPin.region ? `${selectedPin.region} · ` : ''}(
-                    {Math.round(selectedPin.x)}, {Math.round(selectedPin.y)})
+                  <div className="font-mono text-[11px] font-semibold text-slate-200 tabular-nums">
+                    {selectedWorld.grid} · X {selectedWorld.wx} · Y {selectedWorld.wy}
                   </div>
                 </div>
                 <button
-                  onClick={() => setSelectedPinId(null)}
-                  className="rounded-full p-1 text-slate-400 hover:bg-slate-500/15"
-                  aria-label="Close pin card"
+                  onClick={() => {
+                    const txt = `${selectedWorld.grid} X ${selectedWorld.wx} Y ${selectedWorld.wy}`;
+                    navigator.clipboard?.writeText(txt).catch(() => undefined);
+                    onNotify('Coordinates copied', txt, 'info');
+                  }}
+                  className="rounded-lg p-1.5 text-slate-400 hover:bg-white/10 hover:text-white transition"
+                  title="Copy coordinates"
+                  aria-label="Copy coordinates"
+                >
+                  <Copy className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            )}
+
+            {selectedMasked ? (
+              <button
+                onClick={() => setRevealedSpoilerPinIds((prev) => [...prev, selectedPin.id])}
+                className="w-full rounded-xl bg-amber-500/15 border border-amber-500/30 py-2 text-xs font-semibold text-amber-300"
+              >
+                Tap to reveal hidden pin details
+              </button>
+            ) : (
+              selectedPin.notes && (
+                <p className="text-xs text-slate-300 leading-relaxed">{selectedPin.notes}</p>
+              )
+            )}
+
+            <div className="flex flex-wrap gap-1.5 pt-1">
+              <button
+                onClick={() => handleTogglePinDone(selectedPin)}
+                className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition ${
+                  isPinCompleted(selectedPin, state)
+                    ? 'bg-emerald-600 text-white'
+                    : 'bg-[#fcee0a] text-[#07080c] font-display font-bold uppercase tracking-wider shadow-[0_0_12px_rgba(252,238,10,0.4)]'
+                }`}
+              >
+                <Check className="h-3.5 w-3.5" />
+                {isPinCompleted(selectedPin, state) ? 'Completed' : 'Mark Complete'}
+              </button>
+              <button
+                onClick={() => {
+                  mapRef.current?.flyTo(toLatLng(selectedPin.x, selectedPin.y), 5, { duration: 0.5 });
+                }}
+                className="inline-flex items-center gap-1 rounded-xl bg-white/8 hover:bg-white/15 px-2.5 py-2 text-[11px] font-semibold"
+                title="Zoom to street level"
+              >
+                <MapPin className="h-3 w-3 text-sky-400" /> Locate
+              </button>
+              <button
+                onClick={() => handleAddCategoryToRoute(selectedPin.category)}
+                className="inline-flex items-center gap-1 rounded-xl bg-white/8 hover:bg-white/15 px-2.5 py-2 text-[11px] font-semibold"
+              >
+                <Route className="h-3 w-3 text-amber-400" /> Route
+              </button>
+              <button
+                onClick={() =>
+                  copyShareLink(
+                    { pin: selectedPin.id },
+                    selectedMasked ? 'Hidden pin link' : selectedPin.title
+                  )
+                }
+                className="inline-flex items-center gap-1 rounded-xl bg-white/8 hover:bg-white/15 px-2.5 py-2 text-[11px] font-semibold"
+              >
+                <Copy className="h-3 w-3" /> Share
+              </button>
+              {selectedPin.checklistId && (
+                <button
+                  onClick={() => {
+                    setFullscreen(false);
+                    onJumpToChecklist(selectedPin.checklistId!);
+                  }}
+                  className="rounded-xl bg-white/8 hover:bg-white/15 px-2.5 py-2 text-[11px] font-semibold"
+                >
+                  Checklist
+                </button>
+              )}
+              {selectedPin.trophyId && (
+                <button
+                  onClick={() => {
+                    setFullscreen(false);
+                    onJumpToTrophy(selectedPin.trophyId!);
+                  }}
+                  className="rounded-xl bg-white/8 hover:bg-white/15 px-2.5 py-2 text-[11px] font-semibold"
+                >
+                  Trophy
+                </button>
+              )}
+              {selectedPin.isCustom && (
+                <button
+                  onClick={() => {
+                    onDeleteCustomPin(selectedPin.id);
+                    setSelectedPinId(null);
+                  }}
+                  className="rounded-xl bg-rose-500/15 border border-rose-500/30 px-2.5 py-2 text-xs font-medium text-rose-400"
+                  aria-label="Delete custom pin"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* Flush Bottom-Right CC BY 4.0 Attribution Bar */}
+        <div className="hidden sm:flex absolute bottom-0 right-0 z-[440] items-center gap-1 rounded-tl-xl bg-[#0d0f17]/90 border-t border-l border-white/10 px-2.5 py-1 text-[10px] text-slate-300">
+          <span>GTA VI Map Tiles ·</span>
+          <a
+            href="https://map.gtadb.org"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="font-semibold text-sky-300 hover:underline"
+          >
+            gtadb.org &amp; contributors
+          </a>
+          <span>·</span>
+          <a
+            href="https://creativecommons.org/licenses/by/4.0/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-slate-300 hover:underline"
+          >
+            CC BY 4.0
+          </a>
+        </div>
+
+        {/* Right-Click Map Context Menu */}
+        {mapCtxMenu && (
+          <div
+            className="fixed z-[900] w-48 rounded-2xl bg-[#141722]/95 backdrop-blur-xl border border-white/15 p-1.5 shadow-2xl space-y-0.5 text-slate-100"
+            style={{ left: mapCtxMenu.screenX, top: mapCtxMenu.screenY }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-2.5 py-1 text-[10px] font-semibold text-slate-400 tabular-nums">
+              Map ({mapCtxMenu.mapX}, {mapCtxMenu.mapY})
+            </div>
+            <button
+              onClick={() => {
+                setPendingCoords({ x: mapCtxMenu.mapX, y: mapCtxMenu.mapY });
+                setMapCtxMenu(null);
+              }}
+              className="w-full flex items-center gap-2 rounded-xl px-2.5 py-1.5 text-xs hover:bg-white/10 transition"
+            >
+              <Plus className="h-3.5 w-3.5 text-teal-400" /> Add marker here
+            </button>
+            <button
+              onClick={() => {
+                setRoutePresetIds(null);
+                setRouteCustomStart({ x: mapCtxMenu.mapX, y: mapCtxMenu.mapY });
+                setRouteStartMode('custom');
+                if (routeCategories.length === 0) setRouteCategories(['vault']);
+                setSidebarMode('routes');
+                setMapCtxMenu(null);
+              }}
+              className="w-full flex items-center gap-2 rounded-xl px-2.5 py-1.5 text-xs hover:bg-white/10 transition"
+            >
+              <Route className="h-3.5 w-3.5 text-amber-400" /> Start route from here
+            </button>
+            <button
+              onClick={() => {
+                recenterMap();
+                setMapCtxMenu(null);
+              }}
+              className="w-full flex items-center gap-2 rounded-xl px-2.5 py-1.5 text-xs hover:bg-white/10 transition"
+            >
+              <Scan className="h-3.5 w-3.5 text-sky-400" /> Show all Leonida
+            </button>
+          </div>
+        )}
+
+        {/* Rich Custom Pin Form Modal */}
+        {pendingCoords && (
+          <div className="absolute inset-0 z-[600] flex items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4">
+            <form
+              onSubmit={submitNewPin}
+              className="w-full max-w-sm rounded-3xl bg-[#12151f]/95 backdrop-blur-xl p-5 space-y-3 border border-white/15 text-slate-100 animate-fade-up max-h-[90vh] overflow-y-auto"
+            >
+              <div className="flex items-center justify-between">
+                <h3 className="text-sm font-bold">
+                  Place Marker ({pendingCoords.x}, {pendingCoords.y})
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setPendingCoords(null)}
+                  className="text-slate-400 hover:text-white"
                 >
                   <X className="h-4 w-4" />
                 </button>
               </div>
 
-              {selectedMasked ? (
-                <button
-                  onClick={() => setRevealedSpoilerPinIds((prev) => [...prev, selectedPin.id])}
-                  className="glass-pill w-full rounded-xl py-2 text-xs font-semibold text-amber-300"
+              <div className="flex items-center gap-3 rounded-2xl bg-white/5 border border-white/10 p-2.5">
+                <div
+                  className="flex h-9 w-9 items-center justify-center border-2 border-white/90 shadow-lg text-sm font-bold"
+                  style={{
+                    background: newColor,
+                    borderRadius:
+                      newShape === 'circle' ? '9999px' : newShape === 'square' ? '9px' : '5px',
+                    transform:
+                      newShape === 'diamond'
+                        ? `rotate(45deg) scale(${0.8 + newScale * 0.2})`
+                        : `scale(${0.8 + newScale * 0.2})`,
+                  }}
                 >
-                  Tap to reveal hidden pin details
-                </button>
-              ) : (
-                selectedPin.notes && (
-                  <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-                    {selectedPin.notes}
-                  </p>
-                )
-              )}
-
-              <div className="flex flex-wrap gap-1.5 pt-1">
-                <button
-                  onClick={() => handleTogglePinDone(selectedPin)}
-                  className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition ${
-                    isPinCompleted(selectedPin, state)
-                      ? 'bg-emerald-600 text-white'
-                      : 'bg-slate-900 text-white dark:bg-white dark:text-slate-950'
-                  }`}
-                >
-                  <Check className="h-3.5 w-3.5" />
-                  {isPinCompleted(selectedPin, state) ? 'Completed' : 'Mark Complete'}
-                </button>
-                <button
-                  onClick={() => handleAddCategoryToRoute(selectedPin.category)}
-                  className="glass-pill inline-flex items-center gap-1 rounded-full px-2.5 py-1.5 text-[11px] font-medium"
-                  title="Add this category to route"
-                >
-                  <Route className="h-3 w-3 text-amber-400" /> Route
-                </button>
-                <button
-                  onClick={() =>
-                    copyShareLink(
-                      { pin: selectedPin.id },
-                      selectedMasked ? 'Hidden pin link' : selectedPin.title
-                    )
-                  }
-                  className="glass-pill inline-flex items-center gap-1 rounded-full px-2.5 py-1.5 text-[11px] font-medium"
-                  title="Copy direct link to this pin"
-                >
-                  <Copy className="h-3 w-3" /> Link
-                </button>
-                {selectedPin.checklistId && (
-                  <button
-                    onClick={() => {
-                      setFullscreen(false);
-                      onJumpToChecklist(selectedPin.checklistId!);
-                    }}
-                    className="glass-pill rounded-full px-2.5 py-1.5 text-[11px] font-medium"
-                  >
-                    Checklist
-                  </button>
-                )}
-                {selectedPin.trophyId && (
-                  <button
-                    onClick={() => {
-                      setFullscreen(false);
-                      onJumpToTrophy(selectedPin.trophyId!);
-                    }}
-                    className="glass-pill rounded-full px-2.5 py-1.5 text-[11px] font-medium"
-                  >
-                    Trophy
-                  </button>
-                )}
-                {selectedPin.isCustom && (
-                  <button
-                    onClick={() => {
-                      onDeleteCustomPin(selectedPin.id);
-                      setSelectedPinId(null);
-                    }}
-                    className="rounded-full bg-rose-500/15 border border-rose-500/30 px-2.5 py-1.5 text-xs font-medium text-rose-500"
-                    aria-label="Delete custom pin"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
-                )}
-              </div>
-            </div>
-          )}
-
-          {/* Right-Click Map Context Menu */}
-          {mapCtxMenu && (
-            <div
-              className="fixed z-[900] w-48 glass-panel-strong rounded-2xl border border-white/20 p-1.5 shadow-2xl space-y-0.5"
-              style={{ left: mapCtxMenu.screenX, top: mapCtxMenu.screenY }}
-              onClick={(e) => e.stopPropagation()}
-            >
-              <div className="px-2.5 py-1 text-[10px] font-semibold text-slate-400 tabular-nums">
-                Map ({mapCtxMenu.mapX}, {mapCtxMenu.mapY})
-              </div>
-              <button
-                onClick={() => {
-                  setPendingCoords({ x: mapCtxMenu.mapX, y: mapCtxMenu.mapY });
-                  setMapCtxMenu(null);
-                }}
-                className="w-full flex items-center gap-2 rounded-xl px-2.5 py-1.5 text-xs hover:bg-white/15 transition"
-              >
-                <Plus className="h-3.5 w-3.5 text-teal-400" /> Add marker here
-              </button>
-              <button
-                onClick={() => {
-                  setRoutePresetIds(null);
-                  setRouteCustomStart({ x: mapCtxMenu.mapX, y: mapCtxMenu.mapY });
-                  setRouteStartMode('custom');
-                  if (routeCategories.length === 0) setRouteCategories(['vault']);
-                  setRoutePanelOpen(true);
-                  setMapCtxMenu(null);
-                }}
-                className="w-full flex items-center gap-2 rounded-xl px-2.5 py-1.5 text-xs hover:bg-white/15 transition"
-              >
-                <Route className="h-3.5 w-3.5 text-amber-400" /> Start route from here
-              </button>
-              <button
-                onClick={() => {
-                  recenterMap();
-                  setMapCtxMenu(null);
-                }}
-                className="w-full flex items-center gap-2 rounded-xl px-2.5 py-1.5 text-xs hover:bg-white/15 transition"
-              >
-                <Crosshair className="h-3.5 w-3.5 text-sky-400" /> Recenter map
-              </button>
-            </div>
-          )}
-
-          {/* Rich New Custom Pin Modal */}
-          {pendingCoords && (
-            <div className="absolute inset-0 z-[600] flex items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4">
-              <form
-                onSubmit={submitNewPin}
-                className="glass-panel-strong w-full max-w-sm rounded-3xl p-5 space-y-3 border border-white/20 animate-fade-up max-h-[90vh] overflow-y-auto"
-              >
-                <div className="flex items-center justify-between">
-                  <h3 className="text-sm font-bold">
-                    Place Marker ({pendingCoords.x}, {pendingCoords.y})
-                  </h3>
-                  <button
-                    type="button"
-                    onClick={() => setPendingCoords(null)}
-                    className="text-slate-400 hover:text-white"
-                  >
-                    <X className="h-4 w-4" />
-                  </button>
+                  <span style={{ transform: newShape === 'diamond' ? 'rotate(-45deg)' : 'none' }}>
+                    {newIcon}
+                  </span>
                 </div>
-
-                {/* Live Preview */}
-                <div className="flex items-center gap-3 rounded-2xl bg-white/5 border border-white/10 p-2.5">
-                  <div
-                    className="flex h-9 w-9 items-center justify-center border-2 border-white/90 shadow-lg text-sm font-bold"
-                    style={{
-                      background: newColor,
-                      borderRadius:
-                        newShape === 'circle' ? '9999px' : newShape === 'square' ? '9px' : '5px',
-                      transform:
-                        newShape === 'diamond'
-                          ? `rotate(45deg) scale(${0.8 + newScale * 0.2})`
-                          : `scale(${0.8 + newScale * 0.2})`,
-                    }}
-                  >
-                    <span style={{ transform: newShape === 'diamond' ? 'rotate(-45deg)' : 'none' }}>
-                      {newIcon}
-                    </span>
-                  </div>
-                  <div className="min-w-0">
-                    <div className="truncate text-xs font-bold">{newTitle.trim() || 'Pin Preview'}</div>
-                    <div className="text-[10px] text-slate-400">
-                      {PIN_CATEGORY_META[newCategory].label}
-                    </div>
+                <div className="min-w-0">
+                  <div className="truncate text-xs font-bold">{newTitle.trim() || 'Pin Preview'}</div>
+                  <div className="text-[10px] text-slate-400">
+                    {PIN_CATEGORY_META[newCategory].label}
                   </div>
                 </div>
+              </div>
 
-                <input
-                  autoFocus
-                  required
-                  value={newTitle}
-                  onChange={(e) => setNewTitle(e.target.value)}
-                  placeholder="Title (e.g., Flamingo #14 — Rooftop)"
-                  className="glass-subtle w-full rounded-2xl px-3 py-2 text-xs outline-none placeholder:text-slate-400"
-                />
+              <input
+                autoFocus
+                required
+                value={newTitle}
+                onChange={(e) => setNewTitle(e.target.value)}
+                placeholder="Title (e.g., Flamingo #14 — Rooftop)"
+                className="w-full rounded-2xl bg-[#181b26] border border-white/10 px-3 py-2 text-xs outline-none placeholder:text-slate-500"
+              />
 
-                <select
-                  value={newCategory}
-                  onChange={(e) => setNewCategory(e.target.value as MapPinCategory)}
-                  className="glass-subtle w-full rounded-2xl px-3 py-2 text-xs outline-none"
-                >
-                  {ALL_CATEGORIES.map((cat) => (
-                    <option key={cat} value={cat}>
-                      {PIN_CATEGORY_META[cat].glyph} {PIN_CATEGORY_META[cat].label}
-                    </option>
+              <select
+                value={newCategory}
+                onChange={(e) => setNewCategory(e.target.value as MapPinCategory)}
+                className="w-full rounded-2xl bg-[#181b26] border border-white/10 px-3 py-2 text-xs outline-none"
+              >
+                {ALL_CATEGORIES.map((cat) => (
+                  <option key={cat} value={cat}>
+                    {PIN_CATEGORY_META[cat].glyph} {PIN_CATEGORY_META[cat].label}
+                  </option>
+                ))}
+              </select>
+
+              <textarea
+                value={newNotes}
+                onChange={(e) => setNewNotes(e.target.value)}
+                rows={2}
+                placeholder="Optional description or clue…"
+                className="w-full rounded-2xl bg-[#181b26] border border-white/10 px-3 py-2 text-xs outline-none placeholder:text-slate-500 resize-none"
+              />
+
+              <div>
+                <div className="text-[10px] font-semibold text-slate-400 mb-1">Icon</div>
+                <div className="grid grid-cols-8 gap-1">
+                  {CUSTOM_PIN_ICONS.map((ic) => (
+                    <button
+                      type="button"
+                      key={ic}
+                      onClick={() => setNewIcon(ic)}
+                      className={`rounded-lg py-1 text-sm transition ${
+                        newIcon === ic ? 'bg-white/25 ring-1 ring-zinc-300' : 'bg-white/5 hover:bg-white/15'
+                      }`}
+                    >
+                      {ic}
+                    </button>
                   ))}
-                </select>
+                </div>
+              </div>
 
-                <textarea
-                  value={newNotes}
-                  onChange={(e) => setNewNotes(e.target.value)}
-                  rows={2}
-                  placeholder="Optional description or clue…"
-                  className="glass-subtle w-full rounded-2xl px-3 py-2 text-xs outline-none placeholder:text-slate-400 resize-none"
-                />
+              <div>
+                <div className="text-[10px] font-semibold text-slate-400 mb-1">Color</div>
+                <div className="flex flex-wrap gap-1.5">
+                  {CUSTOM_PIN_COLORS.map((col) => (
+                    <button
+                      type="button"
+                      key={col}
+                      onClick={() => setNewColor(col)}
+                      className={`h-6 w-6 rounded-full transition ${
+                        newColor === col ? 'ring-2 ring-white scale-110' : 'opacity-80 hover:opacity-100'
+                      }`}
+                      style={{ background: col }}
+                      aria-label={`Color ${col}`}
+                    />
+                  ))}
+                </div>
+              </div>
 
-                {/* Icon picker */}
+              <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <div className="text-[10px] font-semibold text-slate-400 mb-1">Icon</div>
-                  <div className="grid grid-cols-8 gap-1">
-                    {CUSTOM_PIN_ICONS.map((ic) => (
+                  <div className="text-[10px] font-semibold text-slate-400 mb-1">Shape</div>
+                  <div className="grid grid-cols-3 gap-1">
+                    {(['circle', 'square', 'diamond'] as MapPinShape[]).map((sh) => (
                       <button
                         type="button"
-                        key={ic}
-                        onClick={() => setNewIcon(ic)}
-                        className={`rounded-lg py-1 text-sm transition ${
-                          newIcon === ic ? 'bg-sky-500/40 ring-1 ring-sky-400' : 'bg-white/5 hover:bg-white/15'
+                        key={sh}
+                        onClick={() => setNewShape(sh)}
+                        className={`rounded-lg py-1 text-[10px] font-semibold capitalize ${
+                          newShape === sh ? 'bg-zinc-100 text-zinc-950' : 'bg-white/5 text-slate-300'
                         }`}
                       >
-                        {ic}
+                        {sh}
                       </button>
                     ))}
                   </div>
                 </div>
-
-                {/* Color picker */}
-                <div>
-                  <div className="text-[10px] font-semibold text-slate-400 mb-1">Color</div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {CUSTOM_PIN_COLORS.map((col) => (
-                      <button
-                        type="button"
-                        key={col}
-                        onClick={() => setNewColor(col)}
-                        className={`h-6 w-6 rounded-full transition ${
-                          newColor === col ? 'ring-2 ring-white scale-110' : 'opacity-80 hover:opacity-100'
-                        }`}
-                        style={{ background: col }}
-                        aria-label={`Color ${col}`}
-                      />
-                    ))}
+                <label className="block">
+                  <div className="flex justify-between text-[10px] font-semibold text-slate-400 mb-1">
+                    <span>Scale</span>
+                    <span className="tabular-nums">{Math.round(newScale * 100)}%</span>
                   </div>
-                </div>
+                  <input
+                    type="range"
+                    min={0.7}
+                    max={1.6}
+                    step={0.1}
+                    value={newScale}
+                    onChange={(e) => setNewScale(Number(e.target.value))}
+                    className="w-full accent-[#fcee0a]"
+                  />
+                </label>
+              </div>
 
-                {/* Shape + Size */}
-                <div className="grid grid-cols-2 gap-2">
-                  <div>
-                    <div className="text-[10px] font-semibold text-slate-400 mb-1">Shape</div>
-                    <div className="grid grid-cols-3 gap-1">
-                      {(['circle', 'square', 'diamond'] as MapPinShape[]).map((sh) => (
-                        <button
-                          type="button"
-                          key={sh}
-                          onClick={() => setNewShape(sh)}
-                          className={`rounded-lg py-1 text-[10px] font-semibold capitalize ${
-                            newShape === sh ? 'bg-sky-600 text-white' : 'bg-white/5 text-slate-300'
-                          }`}
-                        >
-                          {sh}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                  <label className="block">
-                    <div className="flex justify-between text-[10px] font-semibold text-slate-400 mb-1">
-                      <span>Scale</span>
-                      <span className="tabular-nums">{Math.round(newScale * 100)}%</span>
-                    </div>
-                    <input
-                      type="range"
-                      min={0.7}
-                      max={1.6}
-                      step={0.1}
-                      value={newScale}
-                      onChange={(e) => setNewScale(Number(e.target.value))}
-                      className="w-full accent-sky-400"
-                    />
-                  </label>
-                </div>
-
-                <div className="flex justify-end gap-2 pt-1">
-                  <button
-                    type="button"
-                    onClick={() => setPendingCoords(null)}
-                    className="glass-pill rounded-full px-3.5 py-1.5 text-xs font-medium"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    className="rounded-full bg-teal-600 px-4 py-1.5 text-xs font-semibold text-white hover:bg-teal-500 transition"
-                  >
-                    Save marker
-                  </button>
-                </div>
-              </form>
-            </div>
-          )}
-        </div>
+              <div className="flex justify-end gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setPendingCoords(null)}
+                  className="rounded-full bg-white/8 px-3.5 py-1.5 text-xs font-medium hover:bg-white/15"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="rounded-full bg-zinc-100 px-4 py-1.5 text-xs font-semibold text-zinc-950"
+                >
+                  Save marker
+                </button>
+              </div>
+            </form>
+          </div>
+        )}
       </div>
     </div>
   );
