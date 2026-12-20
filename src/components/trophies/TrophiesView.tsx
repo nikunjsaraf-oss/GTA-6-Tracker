@@ -20,6 +20,7 @@ import { CHECKLIST_MAP } from '../../data/checklist';
 import { findPinForTrophy } from '../../data/mapPins';
 import { TROPHIES } from '../../data/trophies';
 import { TROPHY_SUB_CHECKLISTS } from '../../data/trophySubChecklists';
+import { ScrollReveal } from '../common/ScrollReveal';
 import type {
   TrackerState,
   TrophyCategory,
@@ -374,27 +375,28 @@ export function TrophiesView({
             </button>
           </div>
         ) : (
-          filtered.map((trophy) => (
-            <TrophyCard
-              key={trophy.id}
-              trophy={trophy}
-              progress={state.trophies[trophy.id]}
-              platinumUnlocked={analytics.platinumUnlocked}
-              spoilerFree={state.settings.spoilerFree}
-              compact={state.settings.compactMode}
-              expanded={Boolean(expandedIds[trophy.id])}
-              highlighted={highlightedId === trophy.id}
-              onToggleExpand={() =>
-                setExpandedIds((prev) => ({ ...prev, [trophy.id]: !prev[trophy.id] }))
-              }
-              onSetUnlocked={(u) => onSetUnlocked(trophy.id, u)}
-              onSetStatus={(s) => onSetStatus(trophy.id, s)}
-              onToggleSubItem={(subId) => onToggleSubItem(trophy.id, subId)}
-              onSetNote={(note) => onSetNote(trophy.id, note)}
-              onToggleSpoiler={() => onToggleSpoiler(trophy.id)}
-              onJumpToChecklist={onJumpToChecklist}
-              onShowOnMap={onShowOnMap}
-            />
+          filtered.map((trophy, idx) => (
+            <ScrollReveal key={trophy.id} delayMs={Math.min(idx, 5) * 30}>
+              <TrophyCard
+                trophy={trophy}
+                progress={state.trophies[trophy.id]}
+                platinumUnlocked={analytics.platinumUnlocked}
+                spoilerFree={state.settings.spoilerFree}
+                compact={state.settings.compactMode}
+                expanded={Boolean(expandedIds[trophy.id])}
+                highlighted={highlightedId === trophy.id}
+                onToggleExpand={() =>
+                  setExpandedIds((prev) => ({ ...prev, [trophy.id]: !prev[trophy.id] }))
+                }
+                onSetUnlocked={(u) => onSetUnlocked(trophy.id, u)}
+                onSetStatus={(s) => onSetStatus(trophy.id, s)}
+                onToggleSubItem={(subId) => onToggleSubItem(trophy.id, subId)}
+                onSetNote={(note) => onSetNote(trophy.id, note)}
+                onToggleSpoiler={() => onToggleSpoiler(trophy.id)}
+                onJumpToChecklist={onJumpToChecklist}
+                onShowOnMap={onShowOnMap}
+              />
+            </ScrollReveal>
           ))
         )}
       </div>
