@@ -448,7 +448,7 @@ ${remainingTrophies
       </section>
 
       <div className="text-center text-[11px] font-mono text-zinc-400 dark:text-[#00f0ff]/60 py-1">
-        GTA VI // OS · Build v1.0.22 · Cache <code>gta6-tracker-v22</code>
+        GTA VI // OS · Build v1.0.23 · Cache <code>gta6-tracker-v23</code>
       </div>
 
       {/* Confirm Reset Modal */}

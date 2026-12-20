@@ -392,6 +392,7 @@ export function App() {
         onSelectTrophy={jumpToTrophy}
         onSelectChecklist={jumpToChecklist}
         onSelectGuide={jumpToGuide}
+        onSelectPin={showOnMap}
         onNavigate={navigate}
       />
 

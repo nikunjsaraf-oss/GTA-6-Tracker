@@ -187,6 +187,7 @@ export function MapSidebar({
               <input
                 value={search}
                 onChange={(e) => onSearchChange(e.target.value)}
+                aria-label="Search map pins or counties"
                 placeholder="Search pins or counties"
                 className="w-full rounded bg-[#0c0f16] border border-[#00f0ff]/25 pl-8 pr-7 py-1.5 font-mono text-xs text-zinc-100 outline-none placeholder:text-zinc-500 focus:border-[#fcee0a]/70"
               />

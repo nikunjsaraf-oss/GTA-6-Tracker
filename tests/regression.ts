@@ -1,0 +1,263 @@
+import { CHECKLIST_ITEMS, CHECKLIST_MAP } from '../src/data/checklist';
+import { PLATINUM_GUIDE, STORY_100_GUIDE } from '../src/data/guides';
+import {
+  buildAutoRoute,
+  clusterPins,
+  DEFAULT_MAP_PINS,
+  MAP_HEIGHT,
+  MAP_WIDTH,
+  PIN_CATEGORY_META,
+} from '../src/data/mapPins';
+import { RESEARCH_SOURCES, SOURCE_MAP } from '../src/data/sources';
+import { TROPHIES, TROPHY_MAP } from '../src/data/trophies';
+import {
+  computeAnalytics,
+  getChecklistItemFraction,
+  isPlatinumReady,
+  PLATINUM_TROPHY_ID,
+} from '../src/utils/progress';
+import {
+  createInitialState,
+  decodeSyncCode,
+  encodeSyncCode,
+  sanitizeAndMergeState,
+  sanitizeCustomPins,
+  validateBackupJson,
+} from '../src/utils/storage';
+import { applyChecklistToTrophySync, AUTO_SYNC_RULES } from '../src/utils/sync';
+
+interface TestResult {
+  id: string;
+  name: string;
+  pass: boolean;
+  detail: string;
+}
+
+const results: TestResult[] = [];
+function check(id: string, name: string, pass: boolean, detail: string) {
+  results.push({ id, name, pass, detail });
+}
+
+// Data integrity
+const chkIds = new Set<string>();
+const chkDupes = CHECKLIST_ITEMS.filter((c) => (chkIds.has(c.id) ? true : (chkIds.add(c.id), false)));
+check('TC-DATA-01', 'No duplicate checklist IDs', chkDupes.length === 0, `total=${CHECKLIST_ITEMS.length}`);
+
+const trpIds = new Set<string>();
+const trpDupes = TROPHIES.filter((t) => (trpIds.has(t.id) ? true : (trpIds.add(t.id), false)));
+check('TC-DATA-02', 'No duplicate trophy IDs', trpDupes.length === 0, `total=${TROPHIES.length}`);
+
+const pinIds = new Set<string>();
+const pinDupes = DEFAULT_MAP_PINS.filter((p) => (pinIds.has(p.id) ? true : (pinIds.add(p.id), false)));
+check('TC-DATA-03', 'No duplicate map pin IDs', pinDupes.length === 0, `total=${DEFAULT_MAP_PINS.length}`);
+
+const weightSum = CHECKLIST_ITEMS.reduce((s, c) => s + c.weightPercent, 0);
+check('TC-DATA-04', 'Story 100% weights sum to 100.0%', Math.abs(weightSum - 100) < 0.05, `${weightSum.toFixed(4)}%`);
+
+const byGrade = { platinum: 0, gold: 0, silver: 0, bronze: 0 };
+for (const t of TROPHIES) byGrade[t.grade]++;
+check(
+  'TC-DATA-05',
+  'PS5 trophy distribution 1P/2G/6S/46B = 55',
+  TROPHIES.length === 55 &&
+    byGrade.platinum === 1 &&
+    byGrade.gold === 2 &&
+    byGrade.silver === 6 &&
+    byGrade.bronze === 46,
+  JSON.stringify(byGrade)
+);
+
+check(
+  'TC-DATA-06',
+  'All map pins have valid categories',
+  DEFAULT_MAP_PINS.every((p) => Boolean(PIN_CATEGORY_META[p.category])),
+  `total=${DEFAULT_MAP_PINS.length}`
+);
+
+check(
+  'TC-DATA-07',
+  'All map pins within 768x1024 bounds',
+  DEFAULT_MAP_PINS.every(
+    (p) => Number.isFinite(p.x) && Number.isFinite(p.y) && p.x >= 0 && p.x <= MAP_WIDTH && p.y >= 0 && p.y <= MAP_HEIGHT
+  ),
+  `bounds=${MAP_WIDTH}x${MAP_HEIGHT}`
+);
+
+check(
+  'TC-DATA-08',
+  'All checklist trophy cross-refs resolve',
+  CHECKLIST_ITEMS.every((c) => c.relatedTrophyIds.every((id) => Boolean(TROPHY_MAP[id]))),
+  'checked'
+);
+
+check(
+  'TC-DATA-09',
+  'All trophy checklist cross-refs resolve',
+  TROPHIES.every((t) => t.relatedChecklistIds.every((id) => Boolean(CHECKLIST_MAP[id]))),
+  'checked'
+);
+
+check(
+  'TC-DATA-10',
+  'All map pin checklist/trophy links resolve',
+  DEFAULT_MAP_PINS.every(
+    (p) => (!p.checklistId || Boolean(CHECKLIST_MAP[p.checklistId])) && (!p.trophyId || Boolean(TROPHY_MAP[p.trophyId]))
+  ),
+  'checked'
+);
+
+check(
+  'TC-DATA-11',
+  'All sourceIds resolve & use https://',
+  CHECKLIST_ITEMS.every((c) => c.sourceIds.every((id) => Boolean(SOURCE_MAP[id]))) &&
+    TROPHIES.every((t) => t.sourceIds.every((id) => Boolean(SOURCE_MAP[id]))) &&
+    RESEARCH_SOURCES.every((s) => s.url.startsWith('https://')),
+  `sources=${RESEARCH_SOURCES.length}`
+);
+
+check(
+  'TC-DATA-12',
+  'All guides have steps & sync rules resolve',
+  [...STORY_100_GUIDE, ...PLATINUM_GUIDE].every((g) => g.id && g.title && g.steps.length > 0) &&
+    AUTO_SYNC_RULES.every((r) => Boolean(CHECKLIST_MAP[r.checklistId]) && Boolean(TROPHY_MAP[r.trophyId])),
+  'checked'
+);
+
+// Progress math & auto-sync
+const blank = createInitialState();
+const a0 = computeAnalytics(blank);
+check('TC-MATH-01', 'Fresh state is 0% story & 0/55 trophies', a0.story100WeightedPercent === 0 && a0.trophiesUnlocked === 0 && !a0.platinumUnlocked, `${a0.story100WeightedPercent}%`);
+
+const full = createInitialState();
+for (const c of CHECKLIST_ITEMS) {
+  full.checklist[c.id].current = c.requiredCount;
+  full.checklist[c.id].completed = true;
+}
+for (const t of TROPHIES) {
+  if (t.id !== PLATINUM_TROPHY_ID) {
+    full.trophies[t.id].unlocked = true;
+    full.trophies[t.id].status = 'completed';
+  }
+}
+const aFull = computeAnalytics(full);
+check(
+  'TC-MATH-02',
+  'Full state reaches 100% story & auto-Platinum 55/55',
+  Math.abs(aFull.story100WeightedPercent - 100) < 0.05 && aFull.platinumUnlocked && aFull.trophiesUnlocked === 55,
+  `${aFull.story100WeightedPercent.toFixed(2)}% / ${aFull.trophiesUnlocked}`
+);
+
+const almost = structuredClone(full);
+almost.trophies[TROPHIES.find((t) => t.id !== PLATINUM_TROPHY_ID)!.id].unlocked = false;
+check('TC-MATH-03', '53/54 does not unlock Platinum', !isPlatinumReady(almost) && !computeAnalytics(almost).platinumUnlocked, 'checked');
+
+check(
+  'TC-MATH-04',
+  'Fraction clamping handles negative/overflow/zero req',
+  getChecklistItemFraction(CHECKLIST_ITEMS[0], -10) === 0 &&
+    getChecklistItemFraction(CHECKLIST_ITEMS[0], 1e9) === 1 &&
+    getChecklistItemFraction({ ...CHECKLIST_ITEMS[0], requiredCount: 0 }, 0) === 1,
+  'clamped'
+);
+
+const syncState = createInitialState();
+syncState.checklist['vaults-hit'].current = 5;
+syncState.checklist['vehicles-scanned'].current = 100;
+const syncRes = applyChecklistToTrophySync(syncState);
+check(
+  'TC-SYNC-01',
+  'Auto-sync unlocks linked trophies at threshold',
+  syncRes.next.trophies['maximum-withdrawal'].unlocked && syncRes.next.trophies['whip-it-good'].unlocked,
+  syncRes.unlockedNames.join(',')
+);
+
+// Security & sanitization
+check('TC-SEC-01', 'Rejects malformed JSON', !validateBackupJson('{bad').valid, 'rejected');
+check('TC-SEC-02', 'Rejects missing/invalid schemaVersion', !validateBackupJson('{"foo":1}').valid && !validateBackupJson('{"schemaVersion":-5,"checklist":{}}').valid, 'rejected');
+
+const nanState = createInitialState() as unknown as Record<string, any>;
+nanState.checklist['main-story'].current = NaN;
+nanState.wainkCounts.landmarks = Infinity;
+nanState.lastSavedAt = 'invalid-date';
+const cleaned = sanitizeAndMergeState(nanState);
+const isoRe = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}:\d{2}(\.\d{1,9})?(Z|[+-]\d{2}:\d{2})?)?$/;
+check(
+  'TC-SEC-03',
+  'Sanitizes NaN/Infinity numbers & invalid lastSavedAt',
+  Number.isFinite(cleaned.checklist['main-story'].current) &&
+    Number.isFinite(computeAnalytics(cleaned).story100WeightedPercent) &&
+    Number.isFinite(cleaned.wainkCounts.landmarks) &&
+    isoRe.test(cleaned.lastSavedAt),
+  `current=${cleaned.checklist['main-story'].current}, landmarks=${cleaned.wainkCounts.landmarks}`
+);
+
+const xssPins = sanitizeCustomPins([
+  { id: 'x', title: '<img src=x onerror=alert(1)>', category: 'invalid', x: NaN, y: 10, color: 'red;url(x)' },
+]);
+check('TC-SEC-04', 'Drops NaN-coord/invalid custom pins', xssPins.length === 0, `kept=${xssPins.length}`);
+
+const allCats = Object.keys(PIN_CATEGORY_META).map((cat, i) => ({
+  id: `c-${i}`,
+  title: `Pin ${cat}`,
+  category: cat,
+  x: 300,
+  y: 400,
+}));
+const keptCats = sanitizeCustomPins(allCats);
+check(
+  'TC-SEC-05',
+  'Preserves all 16 valid MapPinCategory values',
+  keptCats.length === allCats.length && keptCats.every((p, i) => p.category === allCats[i].category),
+  `${keptCats.length}/${allCats.length}`
+);
+
+const protoPayload = JSON.parse('{"schemaVersion":1,"checklist":{"__proto__":{"polluted":true}},"droneMatrix":{"__proto__":{"p2":true},"d1":true}}');
+const protoCleaned = sanitizeAndMergeState(protoPayload);
+check(
+  'TC-SEC-06',
+  'Blocks prototype pollution keys',
+  ({} as Record<string, unknown>).polluted === undefined &&
+    ({} as Record<string, unknown>).p2 === undefined &&
+    protoCleaned.droneMatrix.d1 === true,
+  'clean'
+);
+
+check(
+  'TC-SEC-07',
+  'Rejects oversized sync code (>1.2MB)',
+  !decodeSyncCode(`GTA6V1:${'A'.repeat(1_300_000)}`).valid,
+  'rejected'
+);
+
+const uni = createInitialState();
+uni.journal = [{ id: 'j1', createdAt: new Date().toISOString(), chapter: 1, title: 'Vice City 🌴', body: 'Test <tag>', tags: ['qa'] }];
+const dec = decodeSyncCode(encodeSyncCode(uni));
+check('TC-DATA-13', 'Unicode sync code round-trip preserves journal', Boolean(dec.valid && dec.state?.journal[0]?.title === 'Vice City 🌴'), 'ok');
+
+const capObj = createInitialState() as unknown as Record<string, any>;
+capObj.settings.currentChapter = 2.5;
+capObj.checklist['main-story'].note = 'a'.repeat(5000);
+const capped = sanitizeAndMergeState(capObj);
+check(
+  'TC-SEC-08',
+  'Rejects float chapter & caps note <=2000 chars',
+  capped.settings.currentChapter === 1 && capped.checklist['main-story'].note.length === 2000,
+  `ch=${capped.settings.currentChapter}, len=${capped.checklist['main-story'].note.length}`
+);
+
+const t0 = performance.now();
+for (let i = 0; i < 100; i++) {
+  computeAnalytics(full);
+  clusterPins(DEFAULT_MAP_PINS, 1, true);
+  buildAutoRoute(DEFAULT_MAP_PINS.slice(0, 30), 'nearest', null, 30);
+}
+const elapsed = performance.now() - t0;
+check('TC-PERF-01', '100x analytics/cluster/route stress < 500ms', elapsed < 500, `${elapsed.toFixed(1)}ms`);
+
+// Print summary & exit non-zero on failure
+const failed = results.filter((r) => !r.pass);
+for (const r of results) {
+  console.log(`${r.pass ? 'PASS' : 'FAIL'} ${r.id} — ${r.name} (${r.detail})`);
+}
+console.log(`\nSummary: ${results.length - failed.length}/${results.length} passed, ${failed.length} failed.`);
+if (failed.length > 0) process.exit(1);

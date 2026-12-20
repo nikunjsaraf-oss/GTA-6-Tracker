@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { BookOpen, CheckSquare, ExternalLink, Search, ShieldAlert, Trophy, X } from 'lucide-react';
+import { BookOpen, CheckSquare, ExternalLink, MapPin, Search, ShieldAlert, Trophy, X } from 'lucide-react';
 import { CHECKLIST_ITEMS } from '../../data/checklist';
 import { PLATINUM_GUIDE, STORY_100_GUIDE } from '../../data/guides';
+import { DEFAULT_MAP_PINS, PIN_CATEGORY_META } from '../../data/mapPins';
 import { MISSABLE_ENTRIES } from '../../data/missables';
 import { RESEARCH_SOURCES } from '../../data/sources';
 import { TROPHIES } from '../../data/trophies';
@@ -15,6 +16,7 @@ interface SearchModalProps {
   onSelectTrophy: (trophyId: string) => void;
   onSelectChecklist: (checklistId: string) => void;
   onSelectGuide: (guideId: string, track: 'story_100' | 'platinum') => void;
+  onSelectPin?: (pinId: string) => void;
   onNavigate: (section: NavSection) => void;
 }
 
@@ -25,6 +27,7 @@ export function SearchModal({
   onSelectTrophy,
   onSelectChecklist,
   onSelectGuide,
+  onSelectPin,
   onNavigate,
 }: SearchModalProps) {
   const [query, setQuery] = useState('');
@@ -66,8 +69,15 @@ export function SearchModal({
       `${s.name} ${s.title} ${s.summary}`.toLowerCase().includes(q)
     ).slice(0, 3);
 
-    return { trophies, checklist, guides, missables, sources };
-  }, [query]);
+    const pins = DEFAULT_MAP_PINS.filter((p) => {
+      if (spoilerFree && p.category === 'secret') return false;
+      return `${p.title} ${p.region ?? ''} ${p.notes ?? ''} ${PIN_CATEGORY_META[p.category]?.label ?? ''}`
+        .toLowerCase()
+        .includes(q);
+    }).slice(0, 6);
+
+    return { trophies, checklist, guides, missables, sources, pins };
+  }, [query, spoilerFree]);
 
   if (!open) return null;
 
@@ -77,7 +87,8 @@ export function SearchModal({
       results.checklist.length > 0 ||
       results.guides.length > 0 ||
       results.missables.length > 0 ||
-      results.sources.length > 0);
+      results.sources.length > 0 ||
+      results.pins.length > 0);
 
   return (
     <div
@@ -89,6 +100,7 @@ export function SearchModal({
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"
+        aria-label="Global search"
       >
         <div className="flex items-center gap-3 border-b border-slate-500/15 px-4 py-3.5">
           <Search className="h-4 w-4 text-slate-400 shrink-0" />
@@ -96,6 +108,7 @@ export function SearchModal({
             ref={inputRef}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
+            aria-label="Search trophies, 100% tasks, map pins, and guides"
             placeholder="Search trophies, 100% tasks, Felipe, Kingpin Bowling, WAiNK, bugs…"
             className="w-full bg-transparent text-sm outline-none placeholder:text-slate-400"
           />
@@ -241,6 +254,41 @@ export function SearchModal({
                       <div className="text-sm font-medium truncate">{m.title}</div>
                       <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
                         {m.whatCanBeMissed}
+                      </div>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {results && results.pins.length > 0 && (
+            <div>
+              <div className="px-2 pb-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                Leonida Map Pins
+              </div>
+              <div className="space-y-1">
+                {results.pins.map((p) => (
+                  <button
+                    key={p.id}
+                    onClick={() => {
+                      if (onSelectPin) {
+                        onSelectPin(p.id);
+                      } else {
+                        onNavigate('map');
+                      }
+                      onClose();
+                    }}
+                    className="w-full flex items-center justify-between gap-2.5 rounded-2xl px-3 py-2 text-left hover:bg-slate-500/10 transition"
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <MapPin className="h-4 w-4 text-[#00f0ff] shrink-0" />
+                      <div className="min-w-0">
+                        <div className="text-sm font-medium truncate">{p.title}</div>
+                        <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                          {PIN_CATEGORY_META[p.category]?.label ?? p.category}
+                          {p.region ? ` · ${p.region}` : ''}
+                        </div>
                       </div>
                     </div>
                   </button>
