@@ -43,6 +43,7 @@ export function createInitialState(): TrackerState {
       manualSavesCreated: [],
       celebrationsEnabled: true,
       autoSyncEnabled: true,
+      soundEnabled: true,
     },
     trophies,
     checklist,
@@ -215,6 +216,8 @@ export function sanitizeAndMergeState(input: unknown): TrackerState {
         typeof s.celebrationsEnabled === 'boolean' ? s.celebrationsEnabled : true,
       autoSyncEnabled:
         typeof s.autoSyncEnabled === 'boolean' ? s.autoSyncEnabled : true,
+      soundEnabled:
+        typeof s.soundEnabled === 'boolean' ? s.soundEnabled : true,
       lastExportedAt:
         typeof s.lastExportedAt === 'string' && ISO_DATE_RE.test(s.lastExportedAt)
           ? s.lastExportedAt

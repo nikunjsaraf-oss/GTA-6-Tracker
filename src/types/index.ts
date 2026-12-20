@@ -303,6 +303,7 @@ export interface TrackerSettings {
   manualSavesCreated: string[];
   celebrationsEnabled: boolean;
   autoSyncEnabled: boolean;
+  soundEnabled?: boolean;
   lastExportedAt?: string;
 }
 
