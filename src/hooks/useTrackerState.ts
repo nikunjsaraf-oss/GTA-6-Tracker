@@ -16,9 +16,10 @@ import type {
 import { computeAnalytics, PLATINUM_TROPHY_ID } from '../utils/progress';
 import {
   createInitialState,
-  loadTrackerState,
   sanitizeAndMergeState,
-  saveTrackerState,
+  sanitizeCustomPins,
+  sanitizePinOverrides,
+  STORAGE_KEY,
 } from '../utils/storage';
 import { applyChecklistToTrophySync } from '../utils/sync';
 
@@ -48,13 +49,12 @@ function pushHistory(
 }
 
 export function useTrackerState() {
-  const [state, setState] = useState<TrackerState>(() => loadTrackerState().state);
-  const [storageError, setStorageError] = useState<string | null>(() => loadTrackerState().error);
+  const [state, setState] = useState<TrackerState>(() => createInitialState());
+  const [storageError] = useState<string | null>(null);
   const [toasts, setToasts] = useState<ToastNotice[]>([]);
   const [celebration, setCelebration] = useState<{ title: string; subtitle: string } | null>(null);
   const [canUndo, setCanUndo] = useState(false);
   const undoBufferRef = useRef<TrackerState | null>(null);
-  const didMountRef = useRef(false);
 
   const notify = useCallback(
     (
@@ -112,19 +112,14 @@ export function useTrackerState() {
     return { ...draft, progressHistory: [...draft.progressHistory, nextPoint].slice(-60) };
   };
 
-  // Persist every change locally
+  // Clear any legacy local save key so cloud remains the single source of truth
   useEffect(() => {
-    if (!didMountRef.current) {
-      didMountRef.current = true;
-      return;
+    try {
+      window.localStorage.removeItem(STORAGE_KEY);
+    } catch {
+      // ignore storage access errors
     }
-    const res = saveTrackerState(state);
-    if (!res.ok) {
-      setStorageError(res.error);
-    } else if (storageError) {
-      setStorageError(null);
-    }
-  }, [state, storageError]);
+  }, []);
 
   // Apply theme class to <html>
   useEffect(() => {
@@ -792,13 +787,15 @@ export function useTrackerState() {
 
   const importPins = useCallback(
     (pins: MapPin[], overrides: Record<string, { x: number; y: number }>) => {
+      const safePins = sanitizeCustomPins(pins);
+      const safeOverrides = sanitizePinOverrides(overrides);
       setState((prev) => ({
         ...prev,
         lastSavedAt: new Date().toISOString(),
-        customPins: pins,
-        pinOverrides: { ...prev.pinOverrides, ...overrides },
+        customPins: safePins,
+        pinOverrides: { ...prev.pinOverrides, ...safeOverrides },
       }));
-      notify('Map pins imported', `Loaded ${pins.length} custom pin(s).`, 'success');
+      notify('Map pins imported', `Loaded ${safePins.length} validated custom pin(s).`, 'success');
     },
     [notify]
   );
@@ -1127,6 +1124,12 @@ export function useTrackerState() {
     });
   }, []);
 
+  const clearSessionState = useCallback(() => {
+    undoBufferRef.current = null;
+    setCanUndo(false);
+    setState(createInitialState());
+  }, []);
+
   const resetSection = useCallback(
     (section: 'checklist' | 'trophies' | 'journal' | 'all') => {
       const fresh = createInitialState();
@@ -1140,6 +1143,9 @@ export function useTrackerState() {
             ...prev,
             lastSavedAt: new Date().toISOString(),
             checklist: fresh.checklist,
+            droneMatrix: {},
+            shootingMatrix: {},
+            wainkCounts: fresh.wainkCounts,
             history: pushHistory(prev.history, {
               type: 'milestone',
               title: 'Story 100% Checklist Reset',
@@ -1224,6 +1230,7 @@ export function useTrackerState() {
     setCurrentChapter,
     importFullState,
     applyCloudState,
+    clearSessionState,
     resetSection,
   };
 }

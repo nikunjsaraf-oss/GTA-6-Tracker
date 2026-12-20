@@ -142,8 +142,9 @@ export async function pushCloudState(uid: string, state: TrackerState): Promise<
     snapshots: [],
   };
   const payloadJson = JSON.stringify(compact);
-  if (payloadJson.length > 790_000) {
-    throw new Error('Tracker data exceeds cloud save size limit (800 KB).');
+  const payloadBytes = new TextEncoder().encode(payloadJson).length;
+  if (payloadBytes > 790_000) {
+    throw new Error('Tracker data exceeds cloud save size limit (800 KB UTF-8).');
   }
   const savedAt = state.lastSavedAt || new Date().toISOString();
   await setDoc(doc(db, 'users', uid), {

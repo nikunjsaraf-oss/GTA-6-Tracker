@@ -102,13 +102,94 @@ export function saveTrackerState(state: TrackerState): { ok: boolean; error: str
   }
 }
 
+const VALID_PIN_CATEGORIES = new Set([
+  'vault', 'small_bank', 'drone', 'garage', 'shooting', 'gang', 'secret',
+  'waink', 'flamingo', 'card', 'underwater', 'stunt', 'dropoff', 'encounter', 'collectible', 'custom',
+]);
+const VALID_PIN_SHAPES = new Set(['circle', 'square', 'diamond']);
+const HEX_COLOR_RE = /^#[0-9a-fA-F]{3,8}$/;
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}:\d{2}(\.\d{1,9})?(Z|[+-]\d{2}:\d{2})?)?$/;
+
+function safeFinite(val: unknown, fallback: number, min: number, max: number): number {
+  if (typeof val !== 'number' || !Number.isFinite(val)) return fallback;
+  return Math.max(min, Math.min(max, val));
+}
+
+export function sanitizeCustomPins(raw: unknown): TrackerState['customPins'] {
+  if (!Array.isArray(raw)) return [];
+  const out: TrackerState['customPins'] = [];
+  for (const p of raw.slice(0, 500)) {
+    if (!p || typeof p !== 'object') continue;
+    const obj = p as Record<string, unknown>;
+    if (typeof obj.id !== 'string' || !obj.id.trim()) continue;
+    if (typeof obj.title !== 'string' || !obj.title.trim()) continue;
+    if (typeof obj.x !== 'number' || !Number.isFinite(obj.x)) continue;
+    if (typeof obj.y !== 'number' || !Number.isFinite(obj.y)) continue;
+    const category =
+      typeof obj.category === 'string' && VALID_PIN_CATEGORIES.has(obj.category)
+        ? (obj.category as TrackerState['customPins'][number]['category'])
+        : 'custom';
+    const shape =
+      typeof obj.shape === 'string' && VALID_PIN_SHAPES.has(obj.shape)
+        ? (obj.shape as TrackerState['customPins'][number]['shape'])
+        : 'circle';
+    const color =
+      typeof obj.color === 'string' && HEX_COLOR_RE.test(obj.color.trim())
+        ? obj.color.trim()
+        : undefined;
+    const icon =
+      typeof obj.icon === 'string' && obj.icon.trim().length > 0
+        ? obj.icon.trim().slice(0, 4)
+        : undefined;
+    out.push({
+      id: obj.id.slice(0, 120),
+      title: obj.title.trim().slice(0, 120),
+      category,
+      x: safeFinite(obj.x, 0, 0, 768),
+      y: safeFinite(obj.y, 0, 0, 1024),
+      notes: typeof obj.notes === 'string' ? obj.notes.slice(0, 1000) : undefined,
+      region: typeof obj.region === 'string' ? obj.region.slice(0, 80) : undefined,
+      icon,
+      color,
+      shape,
+      scale: safeFinite(obj.scale, 1, 0.5, 2),
+      isCustom: true,
+    });
+  }
+  return out;
+}
+
+export function sanitizePinOverrides(raw: unknown): Record<string, { x: number; y: number }> {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  const out: Record<string, { x: number; y: number }> = {};
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>).slice(0, 500)) {
+    if (k === '__proto__' || k === 'constructor' || k === 'prototype') continue;
+    if (!v || typeof v !== 'object') continue;
+    const x = (v as { x?: unknown }).x;
+    const y = (v as { y?: unknown }).y;
+    if (typeof x === 'number' && Number.isFinite(x) && typeof y === 'number' && Number.isFinite(y)) {
+      out[k.slice(0, 120)] = {
+        x: Math.max(0, Math.min(768, x)),
+        y: Math.max(0, Math.min(1024, y)),
+      };
+    }
+  }
+  return out;
+}
+
 export function sanitizeAndMergeState(input: unknown): TrackerState {
   if (!input || typeof input !== 'object') {
     throw new Error('Invalid backup format: expected a JSON object.');
   }
   const obj = input as Partial<TrackerState>;
-  if (typeof obj.schemaVersion !== 'number' || (!obj.trophies && !obj.checklist)) {
-    throw new Error('Invalid backup file: missing GTA VI tracker schema fields.');
+  if (
+    typeof obj.schemaVersion !== 'number' ||
+    !Number.isInteger(obj.schemaVersion) ||
+    obj.schemaVersion < 1 ||
+    obj.schemaVersion > 10 ||
+    (!obj.trophies && !obj.checklist)
+  ) {
+    throw new Error('Invalid backup file: unsupported schemaVersion or missing GTA VI tracker fields.');
   }
 
   const base = createInitialState();
@@ -121,17 +202,23 @@ export function sanitizeAndMergeState(input: unknown): TrackerState {
       spoilerFree: typeof s.spoilerFree === 'boolean' ? s.spoilerFree : true,
       compactMode: typeof s.compactMode === 'boolean' ? s.compactMode : false,
       currentChapter:
-        typeof s.currentChapter === 'number' && s.currentChapter >= 0 && s.currentChapter <= 6
+        typeof s.currentChapter === 'number' &&
+        Number.isInteger(s.currentChapter) &&
+        s.currentChapter >= 0 &&
+        s.currentChapter <= 6
           ? (s.currentChapter as TrackerState['settings']['currentChapter'])
           : 1,
       manualSavesCreated: Array.isArray(s.manualSavesCreated)
-        ? s.manualSavesCreated.filter((x): x is string => typeof x === 'string')
+        ? s.manualSavesCreated.filter((x): x is string => typeof x === 'string').map((x) => x.slice(0, 80)).slice(0, 20)
         : [],
       celebrationsEnabled:
         typeof s.celebrationsEnabled === 'boolean' ? s.celebrationsEnabled : true,
       autoSyncEnabled:
         typeof s.autoSyncEnabled === 'boolean' ? s.autoSyncEnabled : true,
-      lastExportedAt: typeof s.lastExportedAt === 'string' ? s.lastExportedAt : undefined,
+      lastExportedAt:
+        typeof s.lastExportedAt === 'string' && ISO_DATE_RE.test(s.lastExportedAt)
+          ? s.lastExportedAt
+          : undefined,
     };
   }
 
@@ -152,14 +239,14 @@ export function sanitizeAndMergeState(input: unknown): TrackerState {
         status,
         unlocked: Boolean(incoming.unlocked),
         currentCount:
-          typeof incoming.currentCount === 'number'
+          typeof incoming.currentCount === 'number' && Number.isFinite(incoming.currentCount)
             ? Math.max(0, Math.min(t.targetCount ?? Number.MAX_SAFE_INTEGER, incoming.currentCount))
             : base.trophies[t.id].currentCount,
         subChecked: Array.isArray(incoming.subChecked)
-          ? incoming.subChecked.filter((x): x is string => typeof x === 'string')
+          ? incoming.subChecked.filter((x): x is string => typeof x === 'string').map((x) => x.slice(0, 80)).slice(0, 120)
           : [],
-        unlockedAt: typeof incoming.unlockedAt === 'string' ? incoming.unlockedAt : undefined,
-        note: typeof incoming.note === 'string' ? incoming.note : '',
+        unlockedAt: typeof incoming.unlockedAt === 'string' && ISO_DATE_RE.test(incoming.unlockedAt) ? incoming.unlockedAt : undefined,
+        note: typeof incoming.note === 'string' ? incoming.note.slice(0, 2000) : '',
         spoilerRevealed: Boolean(incoming.spoilerRevealed),
       };
     }
@@ -171,7 +258,7 @@ export function sanitizeAndMergeState(input: unknown): TrackerState {
       const incoming = obj.checklist[c.id];
       if (!incoming || typeof incoming !== 'object') continue;
       const current =
-        typeof incoming.current === 'number'
+        typeof incoming.current === 'number' && Number.isFinite(incoming.current)
           ? Math.max(0, Math.min(c.requiredCount, incoming.current))
           : 0;
       base.checklist[c.id] = {
@@ -186,8 +273,8 @@ export function sanitizeAndMergeState(input: unknown): TrackerState {
           incoming.customStatus === 'default'
             ? incoming.customStatus
             : 'default',
-        note: typeof incoming.note === 'string' ? incoming.note : '',
-        updatedAt: typeof incoming.updatedAt === 'string' ? incoming.updatedAt : undefined,
+        note: typeof incoming.note === 'string' ? incoming.note.slice(0, 2000) : '',
+        updatedAt: typeof incoming.updatedAt === 'string' && ISO_DATE_RE.test(incoming.updatedAt) ? incoming.updatedAt : undefined,
       };
     }
   }
@@ -222,20 +309,22 @@ export function sanitizeAndMergeState(input: unknown): TrackerState {
     : [];
 
   if (obj.droneMatrix && typeof obj.droneMatrix === 'object') {
-    for (const [k, v] of Object.entries(obj.droneMatrix)) {
-      if (typeof v === 'boolean' && v) base.droneMatrix[k] = true;
+    for (const [k, v] of Object.entries(obj.droneMatrix).slice(0, 200)) {
+      if (k === '__proto__' || k === 'constructor' || k === 'prototype') continue;
+      if (typeof v === 'boolean' && v) base.droneMatrix[k.slice(0, 80)] = true;
     }
   }
   if (obj.shootingMatrix && typeof obj.shootingMatrix === 'object') {
-    for (const [k, v] of Object.entries(obj.shootingMatrix)) {
-      if (typeof v === 'boolean' && v) base.shootingMatrix[k] = true;
+    for (const [k, v] of Object.entries(obj.shootingMatrix).slice(0, 200)) {
+      if (k === '__proto__' || k === 'constructor' || k === 'prototype') continue;
+      if (typeof v === 'boolean' && v) base.shootingMatrix[k.slice(0, 80)] = true;
     }
   }
   if (obj.wainkCounts && typeof obj.wainkCounts === 'object') {
     for (const k of ['landmarks', 'curiosities', 'sculptures', 'billboards', 'tags']) {
       const val = (obj.wainkCounts as Record<string, unknown>)[k];
-      if (typeof val === 'number' && !Number.isNaN(val)) {
-        base.wainkCounts[k] = Math.max(0, Math.round(val));
+      if (typeof val === 'number' && Number.isFinite(val)) {
+        base.wainkCounts[k] = Math.max(0, Math.min(1000, Math.round(val)));
       }
     }
   }
@@ -247,7 +336,9 @@ export function sanitizeAndMergeState(input: unknown): TrackerState {
           typeof p === 'object' &&
           typeof p.timestamp === 'string' &&
           typeof p.storyPercent === 'number' &&
-          typeof p.trophiesUnlocked === 'number'
+          Number.isFinite(p.storyPercent) &&
+          typeof p.trophiesUnlocked === 'number' &&
+          Number.isFinite(p.trophiesUnlocked)
       )
       .slice(-60);
   }
@@ -265,32 +356,16 @@ export function sanitizeAndMergeState(input: unknown): TrackerState {
     };
   }
 
-  if (Array.isArray(obj.customPins)) {
-    base.customPins = obj.customPins.filter(
-      (p) =>
-        p &&
-        typeof p === 'object' &&
-        typeof p.id === 'string' &&
-        typeof p.title === 'string' &&
-        typeof p.x === 'number' &&
-        typeof p.y === 'number'
-    );
-  }
-  if (obj.pinOverrides && typeof obj.pinOverrides === 'object') {
-    for (const [k, v] of Object.entries(obj.pinOverrides)) {
-      if (v && typeof v === 'object' && typeof (v as { x?: unknown }).x === 'number' && typeof (v as { y?: unknown }).y === 'number') {
-        base.pinOverrides[k] = {
-          x: (v as { x: number }).x,
-          y: (v as { y: number }).y,
-        };
-      }
-    }
-  }
+  base.customPins = sanitizeCustomPins(obj.customPins);
+  base.pinOverrides = sanitizePinOverrides(obj.pinOverrides);
   if (Array.isArray(obj.hiddenPinIds)) {
-    base.hiddenPinIds = obj.hiddenPinIds.filter((id): id is string => typeof id === 'string');
+    base.hiddenPinIds = obj.hiddenPinIds.filter((id): id is string => typeof id === 'string').slice(0, 500);
   }
 
-  base.lastSavedAt = typeof obj.lastSavedAt === 'string' ? obj.lastSavedAt : new Date().toISOString();
+  base.lastSavedAt =
+    typeof obj.lastSavedAt === 'string' && ISO_DATE_RE.test(obj.lastSavedAt) && !Number.isNaN(Date.parse(obj.lastSavedAt))
+      ? obj.lastSavedAt
+      : new Date().toISOString();
 
   return base;
 }
@@ -311,6 +386,9 @@ export function decodeSyncCode(code: string): ReturnType<typeof validateBackupJs
   const trimmed = code.trim();
   if (!trimmed) {
     return { valid: false, error: 'Sync code is empty.' };
+  }
+  if (trimmed.length > 1_200_000) {
+    return { valid: false, error: 'Sync code exceeds maximum allowed size.' };
   }
   const payload = trimmed.startsWith('GTA6V1:') ? trimmed.slice(7) : trimmed;
   try {
