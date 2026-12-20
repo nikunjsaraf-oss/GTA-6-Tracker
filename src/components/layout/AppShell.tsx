@@ -2,19 +2,23 @@ import { useState, type ReactNode } from 'react';
 import {
   BookOpen,
   CheckSquare,
+  Cloud,
+  CloudOff,
   Eye,
   EyeOff,
   KeyRound,
   LayoutDashboard,
+  Loader2,
   Map as MapIcon,
   Minimize2,
   Maximize2,
   Moon,
   MoreHorizontal,
   NotebookPen,
+  RefreshCw,
+  Save,
   Search,
   Settings,
-  ShieldAlert,
   Sun,
   Timer,
   TrendingUp,
@@ -23,6 +27,8 @@ import {
 } from 'lucide-react';
 import type { NavSection, ThemeMode } from '../../types';
 import type { TrackerAnalytics } from '../../utils/progress';
+import type { CloudSyncStatus } from '../../hooks/useCloudSync';
+import type { User } from 'firebase/auth';
 
 interface AppShellProps {
   activeSection: NavSection;
@@ -39,6 +45,10 @@ interface AppShellProps {
   onCycleTheme: () => void;
   analytics: TrackerAnalytics;
   storageError: string | null;
+  cloudUser: User | null;
+  cloudStatus: CloudSyncStatus;
+  onCloudSignIn: () => void;
+  onCloudSyncNow: () => void;
   children: ReactNode;
 }
 
@@ -55,7 +65,7 @@ const NAV_ITEMS: {
   { id: 'map', label: 'Interactive Map', shortLabel: 'Map', icon: MapIcon },
   { id: 'planner', label: 'Cleanup Planner', shortLabel: 'Planner', icon: TrendingUp },
   { id: 'guides', label: 'Complete Guides', shortLabel: 'Guides', sectionTag: '03', icon: BookOpen },
-  { id: 'missables', label: 'Missable Shield', shortLabel: 'Missables', icon: ShieldAlert },
+  { id: 'missables', label: 'Save Strategy', shortLabel: 'Saves', icon: Save },
   { id: 'journal', label: 'Journal & History', shortLabel: 'Journal', icon: NotebookPen },
   { id: 'settings', label: 'Settings', shortLabel: 'Settings', icon: Settings },
 ];
@@ -77,6 +87,10 @@ export function AppShell({
   onCycleTheme,
   analytics,
   storageError,
+  cloudUser,
+  cloudStatus,
+  onCloudSignIn,
+  onCloudSyncNow,
   children,
 }: AppShellProps) {
   const ThemeIcon = theme === 'dark' ? Moon : theme === 'light' ? Sun : Monitor;
@@ -128,9 +142,7 @@ export function AppShell({
                     ? `${analytics.story100WeightedPercent.toFixed(0)}%`
                     : item.id === 'trophies'
                       ? `${analytics.trophiesUnlocked}/${analytics.trophiesTotal}`
-                      : item.id === 'missables' && analytics.highRiskRemaining > 0
-                        ? `${analytics.highRiskRemaining}`
-                        : null;
+                      : null;
 
                 return (
                   <button
@@ -201,9 +213,67 @@ export function AppShell({
                   style={{ width: `${Math.min(100, analytics.trophiesPercent)}%` }}
                 />
               </div>
-              <p className="px-2 pt-2 text-[10px] leading-relaxed text-slate-400 dark:text-slate-500">
-                Stored locally on this device. No cloud sync.
-              </p>
+              <div className="pt-2 px-1">
+                {cloudUser ? (
+                  <div className="w-full flex items-center gap-1.5 rounded-2xl bg-white/5 border border-white/10 px-2.5 py-2">
+                    <button
+                      onClick={() => onNavigate('settings')}
+                      className="flex flex-1 items-center gap-2 min-w-0 text-left hover:opacity-85 transition"
+                      title="Manage Google Cloud Sync"
+                    >
+                      {cloudUser.photoURL ? (
+                        <img
+                          src={cloudUser.photoURL}
+                          alt=""
+                          referrerPolicy="no-referrer"
+                          className="h-6 w-6 rounded-full shrink-0"
+                        />
+                      ) : (
+                        <Cloud className="h-4 w-4 text-emerald-400 shrink-0" />
+                      )}
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate text-[11px] font-semibold leading-tight">
+                          {cloudUser.displayName || cloudUser.email}
+                        </div>
+                        <div className="text-[10px] leading-tight text-emerald-400 flex items-center gap-1">
+                          {cloudStatus === 'syncing' || cloudStatus === 'connecting' ? (
+                            <>
+                              <Loader2 className="h-2.5 w-2.5 animate-spin" /> Syncing…
+                            </>
+                          ) : cloudStatus === 'offline' ? (
+                            <span className="text-amber-400">Offline (local)</span>
+                          ) : cloudStatus === 'error' ? (
+                            <span className="text-rose-400">Sync error</span>
+                          ) : cloudStatus === 'conflict' ? (
+                            <span className="text-amber-300">Resolve conflict</span>
+                          ) : (
+                            'Cloud synced'
+                          )}
+                        </div>
+                      </div>
+                    </button>
+                    <button
+                      onClick={onCloudSyncNow}
+                      disabled={cloudStatus === 'syncing' || cloudStatus === 'connecting'}
+                      className="rounded-full p-1.5 text-slate-400 hover:bg-white/10 hover:text-white transition shrink-0 disabled:opacity-50"
+                      title="Sync Now"
+                      aria-label="Sync Now"
+                    >
+                      <RefreshCw
+                        className={`h-3.5 w-3.5 ${cloudStatus === 'syncing' ? 'animate-spin text-sky-400' : ''}`}
+                      />
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    onClick={onCloudSignIn}
+                    className="w-full flex items-center justify-center gap-1.5 rounded-2xl bg-white/10 hover:bg-white/15 border border-white/15 px-2.5 py-2 text-[11px] font-semibold transition"
+                  >
+                    <CloudOff className="h-3.5 w-3.5 text-sky-400" />
+                    Sign in to Sync
+                  </button>
+                )}
+              </div>
             </div>
           </div>
         </aside>
@@ -241,8 +311,8 @@ export function AppShell({
                 <button
                   onClick={onOpenCheatSheet}
                   className="glass-pill inline-flex items-center gap-1 rounded-full px-2.5 py-1.5 text-[11px] font-medium text-amber-600 dark:text-amber-300"
-                  title="Quick-Reference Cheat Sheet"
-                  aria-label="Open Cheat Sheet"
+                  title="Quick-Reference Guide"
+                  aria-label="Open Reference Guide"
                 >
                   <KeyRound className="h-3.5 w-3.5" />
                   <span className="hidden md:inline">Codes</span>
@@ -312,14 +382,11 @@ export function AppShell({
 
                 <button
                   onClick={() => onNavigate('missables')}
-                  className="glass-pill hidden sm:flex lg:hidden h-8 w-8 items-center justify-center rounded-full text-slate-600 dark:text-slate-300 relative"
-                  aria-label="Missable Shield"
-                  title="Missable Shield"
+                  className="glass-pill hidden sm:flex lg:hidden h-8 w-8 items-center justify-center rounded-full text-slate-600 dark:text-slate-300"
+                  aria-label="Save Strategy"
+                  title="Manual Save Strategy"
                 >
-                  <ShieldAlert className="h-3.5 w-3.5" />
-                  {analytics.highRiskRemaining > 0 && (
-                    <span className="absolute top-1.5 right-1.5 h-1.5 w-1.5 rounded-full bg-rose-500" />
-                  )}
+                  <Save className="h-3.5 w-3.5" />
                 </button>
 
                 <button
@@ -344,14 +411,11 @@ export function AppShell({
                 <div className="relative sm:hidden">
                   <button
                     onClick={() => setMoreMenuOpen((v) => !v)}
-                    className="glass-pill flex h-8 w-8 items-center justify-center rounded-full text-slate-600 dark:text-slate-300 relative"
+                    className="glass-pill flex h-8 w-8 items-center justify-center rounded-full text-slate-600 dark:text-slate-300"
                     aria-label="More navigation"
                     title="More"
                   >
                     <MoreHorizontal className="h-4 w-4" />
-                    {analytics.highRiskRemaining > 0 && (
-                      <span className="absolute top-1.5 right-1.5 h-1.5 w-1.5 rounded-full bg-rose-500" />
-                    )}
                   </button>
                   {moreMenuOpen && (
                     <>
@@ -360,7 +424,7 @@ export function AppShell({
                         {(
                           [
                             ['guides', 'Complete Guides', BookOpen],
-                            ['missables', 'Missable Shield', ShieldAlert],
+                            ['missables', 'Save Strategy', Save],
                             ['journal', 'Journal & History', NotebookPen],
                             ['settings', 'Settings', Settings],
                           ] as const
@@ -421,9 +485,6 @@ export function AppShell({
               >
                 <Icon className="h-4 w-4" />
                 <span className="text-[10px] font-medium leading-none">{item.shortLabel}</span>
-                {id === 'missables' && analytics.highRiskRemaining > 0 && !active && (
-                  <span className="absolute top-1 right-2.5 h-1.5 w-1.5 rounded-full bg-rose-500" />
-                )}
               </button>
             );
           })}

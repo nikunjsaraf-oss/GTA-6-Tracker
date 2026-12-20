@@ -65,7 +65,6 @@ export const CHECKLIST_ITEMS: ChecklistItem[] = [
     tips: [
       'Keep 10 manual save slots as chapter bookends — there is no mission replay.',
       'Spend excess liquid cash before the end of Chapter 1.',
-      'Never activate cheats on your primary save file.',
     ],
     sourceIds: ['redbull', 'eurogamer', 'powerpyx-100', 'gtabase', 'reddit-gta6'],
   },

@@ -4,13 +4,14 @@ import {
   CheckCircle2,
   Clock,
   Layers,
-  ShieldAlert,
+  Save,
   Sparkles,
   Trophy,
 } from 'lucide-react';
 import { CHAPTER_MAP, CHAPTERS } from '../../data/chapters';
+import { MANUAL_SAVE_PLAN } from '../../data/missables';
 import type { ChapterId, NavSection, TrackerState } from '../../types';
-import { formatRelativeTime, GRADE_META, MISSABLE_META } from '../../utils/format';
+import { formatRelativeTime, GRADE_META } from '../../utils/format';
 import type { TrackerAnalytics } from '../../utils/progress';
 import { GlassBadge } from '../common/GlassBadge';
 import { ProgressRing } from '../common/ProgressRing';
@@ -128,7 +129,7 @@ export function DashboardView({
         </div>
       </section>
 
-      {/* Current Chapter & Missable Shield */}
+      {/* Current Chapter & Manual Save Strategy */}
       <section className="grid grid-cols-1 lg:grid-cols-5 gap-3.5 sm:gap-4">
         <div className="glass-panel lg:col-span-3 rounded-[26px] p-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -179,12 +180,12 @@ export function DashboardView({
           </div>
         </div>
 
-        {/* Missable Risk Snapshot */}
+        {/* Manual Save Strategy Snapshot */}
         <div className="glass-panel lg:col-span-2 rounded-[26px] p-5 flex flex-col">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <ShieldAlert className="h-4 w-4 text-rose-500" />
-              <h2 className="text-sm font-bold tracking-tight">Missable Watch</h2>
+              <Save className="h-4 w-4 text-sky-500" />
+              <h2 className="text-sm font-bold tracking-tight">Manual Save Strategy</h2>
             </div>
             <button
               onClick={() => onNavigate('missables')}
@@ -193,35 +194,37 @@ export function DashboardView({
               View All
             </button>
           </div>
-          <div className="mt-3 grid grid-cols-3 gap-2 text-center">
-            <div className="glass-subtle rounded-2xl py-2.5 px-1">
-              <div className="text-lg font-bold tabular-nums text-rose-500">{analytics.highRiskRemaining}</div>
-              <div className="text-[10px] text-slate-500 dark:text-slate-400">High Risk</div>
+          <div className="mt-3 glass-subtle rounded-2xl p-3">
+            <div className="flex items-center justify-between text-xs font-semibold">
+              <span>15-Slot Save Milestones</span>
+              <span className="tabular-nums text-sky-500">
+                {state.settings.manualSavesCreated.length} / {MANUAL_SAVE_PLAN.length}
+              </span>
             </div>
-            <div className="glass-subtle rounded-2xl py-2.5 px-1">
-              <div className="text-lg font-bold tabular-nums">{analytics.missableRemaining}</div>
-              <div className="text-[10px] text-slate-500 dark:text-slate-400">Remaining</div>
-            </div>
-            <div className="glass-subtle rounded-2xl py-2.5 px-1">
-              <div className="text-lg font-bold tabular-nums text-emerald-500">{analytics.missableResolved}</div>
-              <div className="text-[10px] text-slate-500 dark:text-slate-400">Resolved</div>
+            <div className="mt-2 h-1.5 rounded-full bg-slate-500/15 overflow-hidden">
+              <div
+                className="h-full rounded-full bg-gradient-to-r from-sky-500 to-emerald-400 transition-all duration-500"
+                style={{
+                  width: `${Math.min(100, (state.settings.manualSavesCreated.length / MANUAL_SAVE_PLAN.length) * 100)}%`,
+                }}
+              />
             </div>
           </div>
           <div className="mt-3 space-y-2 flex-1">
-            {analytics.upcomingChapterRisks.slice(0, 2).map((m) => (
+            {MANUAL_SAVE_PLAN.slice(0, 2).map((slot) => (
               <button
-                key={m.id}
+                key={slot.slotRange}
                 onClick={() => onNavigate('missables')}
                 className="w-full glass-subtle rounded-2xl p-2.5 text-left hover:bg-slate-500/8 transition"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-semibold truncate">{m.title}</span>
-                  <GlassBadge tone={MISSABLE_META[m.classification].tone}>
-                    {MISSABLE_META[m.classification].shortLabel}
+                  <span className="text-xs font-semibold truncate">{slot.label}</span>
+                  <GlassBadge tone={state.settings.manualSavesCreated.includes(slot.slotRange) ? 'success' : 'info'}>
+                    {slot.slotRange}
                   </GlassBadge>
                 </div>
                 <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400 line-clamp-1">
-                  {m.howToPrevent}
+                  {slot.whenToSave}
                 </p>
               </button>
             ))}

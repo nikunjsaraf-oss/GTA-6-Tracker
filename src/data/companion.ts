@@ -182,11 +182,10 @@ export const CHEAT_SHEET_CARDS: CheatSheetCard[] = [
   },
   {
     id: 'cs-bugs',
-    title: 'Trophy Lockout & Bug Reminders',
+    title: 'Trophy Bug Reminders',
     badge: 'Safety',
     tone: 'danger',
     points: [
-      'Cheats disable trophies & saving — NEVER save on Slots 1–10 after entering cheats.',
       'On the Spot (Scooter Bros): Steal street cars & pay manually; free/gifted cars bug out.',
       'DWNFALL not popping: Disconnect net → check offline trophies → reconnect & sync.',
       'Actions Speak Louder stalled: Manual save → active rampage without dying → reload clean save.',

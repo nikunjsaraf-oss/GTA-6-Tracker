@@ -182,7 +182,6 @@ export function computeAnalytics(state: TrackerState): TrackerAnalytics {
     const resolved =
       (entry.relatedTrophyIds.length > 0 || entry.relatedChecklistIds.length > 0) &&
       (linkedTrophiesDone || linkedChecklistDone) &&
-      entry.id !== 'miss-cheats-lock' &&
       entry.id !== 'miss-no-replay';
 
     if (resolved) {

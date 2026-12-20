@@ -224,7 +224,7 @@ export function SearchModal({
           {results && results.missables.length > 0 && (
             <div>
               <div className="px-2 pb-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-                Missable Warnings
+                Save Strategy &amp; Notes
               </div>
               <div className="space-y-1">
                 {results.missables.map((m) => (

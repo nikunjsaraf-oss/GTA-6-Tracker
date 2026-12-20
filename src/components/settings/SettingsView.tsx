@@ -1,7 +1,6 @@
 import { useRef, useState } from 'react';
 import {
   Camera,
-  Copy,
   Download,
   HardDrive,
   Monitor,
@@ -9,7 +8,6 @@ import {
   Printer,
   RefreshCw,
   RotateCcw,
-  Share2,
   Sun,
   Trash2,
   Undo2,
@@ -20,13 +18,14 @@ import { TROPHIES } from '../../data/trophies';
 import type { ThemeMode, TrackerState } from '../../types';
 import { formatDateTime, formatNumber } from '../../utils/format';
 import {
-  decodeSyncCode,
-  encodeSyncCode,
   exportStateAsJson,
   validateBackupJson,
 } from '../../utils/storage';
 import { ConfirmModal } from '../common/ConfirmModal';
 import { GlassBadge } from '../common/GlassBadge';
+import { CloudSyncCard } from './CloudSyncCard';
+import type { CloudSyncStatus } from '../../hooks/useCloudSync';
+import type { User } from 'firebase/auth';
 
 interface SettingsViewProps {
   state: TrackerState;
@@ -42,6 +41,14 @@ interface SettingsViewProps {
   onImportState: (incoming: TrackerState) => void;
   onResetSection: (section: 'checklist' | 'trophies' | 'journal' | 'all') => void;
   onNotify: (title: string, detail?: string, tone?: 'info' | 'success' | 'warning') => void;
+  cloudUser: User | null;
+  cloudStatus: CloudSyncStatus;
+  cloudLastSyncedAt: string | null;
+  cloudError: string | null;
+  onCloudSignIn: () => void;
+  onCloudSignOut: () => void;
+  onCloudSyncNow: () => void;
+  onCloudDeleteCopy: () => void;
 }
 
 export function SettingsView({
@@ -58,13 +65,19 @@ export function SettingsView({
   onImportState,
   onResetSection,
   onNotify,
+  cloudUser,
+  cloudStatus,
+  cloudLastSyncedAt,
+  cloudError,
+  onCloudSignIn,
+  onCloudSignOut,
+  onCloudSyncNow,
+  onCloudDeleteCopy,
 }: SettingsViewProps) {
   const fileRef = useRef<HTMLInputElement>(null);
   const [resetTarget, setResetTarget] = useState<'checklist' | 'trophies' | 'journal' | 'all' | null>(null);
   const [snapshotName, setSnapshotName] = useState('');
   const [restoreTargetId, setRestoreTargetId] = useState<string | null>(null);
-  const [syncPasteOpen, setSyncPasteOpen] = useState(false);
-  const [syncCodeInput, setSyncCodeInput] = useState('');
   const [pendingImport, setPendingImport] = useState<{
     state: TrackerState;
     summary: { trophies: number; checklist: number; journal: number; savedAt: string };
@@ -86,28 +99,6 @@ export function SettingsView({
     } finally {
       e.target.value = '';
     }
-  };
-
-  const handleCopySyncCode = async () => {
-    try {
-      const code = encodeSyncCode(state);
-      await navigator.clipboard.writeText(code);
-      onMarkExported();
-      onNotify('Sync code copied', 'Paste it on another device under Paste Sync Code.', 'success');
-    } catch {
-      onNotify('Clipboard blocked', 'Use Export Backup (JSON) instead.', 'warning');
-    }
-  };
-
-  const handleParseSyncCode = () => {
-    const res = decodeSyncCode(syncCodeInput);
-    if (!res.valid || !res.state || !res.summary) {
-      onNotify('Invalid sync code', res.error ?? 'Could not decode backup.', 'warning');
-      return;
-    }
-    setSyncPasteOpen(false);
-    setSyncCodeInput('');
-    setPendingImport({ state: res.state, summary: res.summary });
   };
 
   const handlePrintRemaining = () => {
@@ -167,6 +158,17 @@ ${remainingTrophies
 
   return (
     <div className="space-y-4 animate-fade-up">
+      <CloudSyncCard
+        user={cloudUser}
+        status={cloudStatus}
+        lastSyncedAt={cloudLastSyncedAt}
+        errorMsg={cloudError}
+        onSignIn={onCloudSignIn}
+        onSignOut={onCloudSignOut}
+        onSyncNow={onCloudSyncNow}
+        onDeleteCloudCopy={onCloudDeleteCopy}
+      />
+
       {/* Appearance & Preferences */}
       <section className="glass-panel rounded-[26px] p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -317,22 +319,6 @@ ${remainingTrophies
           />
 
           <button
-            onClick={handleCopySyncCode}
-            className="glass-pill inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold"
-          >
-            <Copy className="h-3.5 w-3.5" />
-            Copy Sync Code
-          </button>
-
-          <button
-            onClick={() => setSyncPasteOpen((v) => !v)}
-            className="glass-pill inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold"
-          >
-            <Share2 className="h-3.5 w-3.5" />
-            Paste Sync Code
-          </button>
-
-          <button
             onClick={handlePrintRemaining}
             className="glass-pill inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold text-rose-600 dark:text-rose-300"
           >
@@ -340,38 +326,6 @@ ${remainingTrophies
             Print Remaining (PDF)
           </button>
         </div>
-
-        {syncPasteOpen && (
-          <div className="glass-subtle rounded-2xl p-3 space-y-2 animate-fade-up">
-            <label className="block text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-              Paste Sync Code (GTA6V1:…)
-            </label>
-            <textarea
-              value={syncCodeInput}
-              onChange={(e) => setSyncCodeInput(e.target.value)}
-              rows={3}
-              placeholder="Paste the code copied from another device…"
-              className="glass-subtle w-full rounded-xl p-2.5 text-xs font-mono outline-none resize-none placeholder:text-slate-400"
-            />
-            <div className="flex items-center justify-end gap-2">
-              <button
-                onClick={() => {
-                  setSyncPasteOpen(false);
-                  setSyncCodeInput('');
-                }}
-                className="glass-pill rounded-full px-3 py-1.5 text-xs font-medium"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleParseSyncCode}
-                className="rounded-full bg-sky-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-sky-500"
-              >
-                Validate &amp; Restore
-              </button>
-            </div>
-          </div>
-        )}
 
         <div className="pt-3 border-t border-slate-500/12">
           <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-2">
@@ -477,6 +431,10 @@ ${remainingTrophies
           </div>
         )}
       </section>
+
+      <div className="text-center text-[11px] text-slate-400 dark:text-slate-500 py-1">
+        GTA VI Tracker · Build v1.0.14 · Cache <code className="font-mono">gta6-tracker-v14</code>
+      </div>
 
       {/* Confirm Reset Modal */}
       <ConfirmModal

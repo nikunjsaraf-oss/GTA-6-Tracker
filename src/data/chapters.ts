@@ -61,7 +61,7 @@ export const CHAPTERS: ChapterMeta[] = [
     location: 'All of Leonida',
     missionCountLabel: 'Free Roam',
     saveAdvice:
-      'Progress > Stats > 100% Completion is now visible. All progress made earlier counts retroactively. Never activate cheats on your platinum save!',
+      'Progress > Stats > 100% Completion is now visible. All progress made earlier counts retroactively.',
   },
 ];
 

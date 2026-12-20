@@ -5,7 +5,6 @@ import {
   Save,
   ShieldAlert,
   ShieldCheck,
-  TriangleAlert,
   Trophy,
 } from 'lucide-react';
 import { CHECKLIST_MAP } from '../../data/checklist';
@@ -26,17 +25,15 @@ interface MissablesViewProps {
 }
 
 const FILTER_OPTIONS: { id: 'all' | MissableRisk; label: string }[] = [
-  { id: 'all', label: 'All Entries' },
-  { id: 'confirmed_missable', label: 'Confirmed Missable' },
+  { id: 'all', label: 'All Save Notes' },
   { id: 'story_decision', label: 'Story Decisions' },
-  { id: 'disputed_potential', label: 'Disputed / Potential' },
+  { id: 'disputed_potential', label: 'Early Safeguards' },
   { id: 'time_sensitive', label: 'Time-Sensitive' },
   { id: 'safe_post_game', label: 'Post-Game Safe' },
 ];
 
 export function MissablesView({
   state,
-  analytics,
   onToggleSaveSlot,
   onJumpToTrophy,
   onJumpToChecklist,
@@ -52,44 +49,6 @@ export function MissablesView({
 
   return (
     <div className="space-y-4 animate-fade-up">
-      {/* Header Dashboard */}
-      <div className="glass-panel rounded-[26px] p-5">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
-            <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-rose-500 dark:text-rose-300">
-              <ShieldAlert className="h-3.5 w-3.5" />
-              Missable Protection System
-            </div>
-            <h2 className="mt-0.5 text-xl font-bold tracking-tight">Missable & Save Safeguard</h2>
-            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-              Disputed risks are never silently marked safe. Use the 15-slot manual save strategy since GTA VI has no mission replay.
-            </p>
-          </div>
-          <div className="grid grid-cols-3 gap-2 shrink-0">
-            <div className="glass-subtle rounded-2xl px-3 py-2 text-center">
-              <div className="text-lg font-bold tabular-nums text-rose-500">{analytics.highRiskRemaining}</div>
-              <div className="text-[10px] text-slate-500 dark:text-slate-400">High Risk</div>
-            </div>
-            <div className="glass-subtle rounded-2xl px-3 py-2 text-center">
-              <div className="text-lg font-bold tabular-nums">{analytics.missableRemaining}</div>
-              <div className="text-[10px] text-slate-500 dark:text-slate-400">Active</div>
-            </div>
-            <div className="glass-subtle rounded-2xl px-3 py-2 text-center">
-              <div className="text-lg font-bold tabular-nums text-emerald-500">{analytics.missableResolved}</div>
-              <div className="text-[10px] text-slate-500 dark:text-slate-400">Cleared</div>
-            </div>
-          </div>
-        </div>
-
-        {/* High-Risk Cheat Code Banner */}
-        <div className="mt-4 rounded-2xl border border-rose-500/30 bg-rose-500/10 p-3.5 flex items-start gap-2.5 text-xs text-rose-800 dark:text-rose-200">
-          <TriangleAlert className="h-4 w-4 shrink-0 mt-0.5" />
-          <div>
-            <strong>Permanent Lockout Rule:</strong> Activating any cheat code disables trophies and saving for the active session. Never overwrite Slots 1–10 after entering a cheat.
-          </div>
-        </div>
-      </div>
-
       {/* 15-Slot Manual Save Planner */}
       <section className="glass-panel rounded-[26px] p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">

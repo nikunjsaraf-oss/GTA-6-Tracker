@@ -25,7 +25,7 @@ export const RESEARCH_SOURCES: ResearchSource[] = [
     platform: 'Guide Site',
     title: 'GTA 6 (Grand Theft Auto VI) Trophy Guide & Roadmap',
     url: 'https://www.powerpyx.com/gta-6-grand-theft-auto-vi-trophy-guide-roadmap/',
-    summary: '4/10 difficulty, ~200h platinum, 0 online, 0 missable trophies (disputed on early Ch 1 balcony meditation), 15 manual save slots (10 chapter bookends + 5 floating), no mission replay, cheats disable trophies.',
+    summary: '4/10 difficulty, ~200h platinum, 0 online, 0 missable trophies (disputed on early Ch 1 balcony meditation), 15 manual save slots (10 chapter bookends + 5 floating), no mission replay.',
   },
   {
     id: 'powerpyx-100',

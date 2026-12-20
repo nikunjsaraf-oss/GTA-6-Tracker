@@ -65,15 +65,25 @@ export type MapPinCategory =
   | 'shooting'
   | 'gang'
   | 'secret'
+  | 'waink'
+  | 'flamingo'
+  | 'card'
+  | 'underwater'
+  | 'stunt'
+  | 'dropoff'
+  | 'encounter'
+  | 'collectible'
   | 'custom';
+
+export type MapPinShape = 'circle' | 'square' | 'diamond';
 
 export interface MapPin {
   id: string;
   title: string;
   category: MapPinCategory;
   region?: string;
-  x: number; // Normalized 0..1600 X on map canvas
-  y: number; // Normalized 0..1200 Y on map canvas (top-down, converted to Leaflet CRS.Simple lat)
+  x: number; // Logical 0..1408 X on map canvas
+  y: number; // Logical 0..1948 Y on map canvas (top-down, converted to Leaflet CRS.Simple lat)
   notes?: string;
   checklistId?: string;
   subItemId?: string;
@@ -81,6 +91,10 @@ export interface MapPin {
   droneVanId?: string;
   isApprox?: boolean;
   isCustom?: boolean;
+  icon?: string;
+  color?: string;
+  shape?: MapPinShape;
+  scale?: number;
 }
 
 export type RegionTag =

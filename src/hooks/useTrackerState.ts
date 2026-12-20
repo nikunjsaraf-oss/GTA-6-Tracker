@@ -728,6 +728,27 @@ export function useTrackerState() {
     [notify]
   );
 
+  const clearAllCustomPins = useCallback(() => {
+    setState((prev) => {
+      if (prev.customPins.length === 0) return prev;
+      stashUndo(prev);
+      const customIds = new Set(prev.customPins.map((p) => p.id));
+      const nextOverrides = { ...prev.pinOverrides };
+      for (const id of customIds) delete nextOverrides[id];
+      return {
+        ...prev,
+        lastSavedAt: new Date().toISOString(),
+        customPins: [],
+        pinOverrides: nextOverrides,
+        hiddenPinIds: prev.hiddenPinIds.filter((id) => !customIds.has(id)),
+      };
+    });
+    notify('Custom pins cleared', 'Click Undo to restore.', 'warning', {
+      label: 'Undo',
+      onClick: undoLastAction,
+    });
+  }, [notify, stashUndo, undoLastAction]);
+
   const movePin = useCallback((pinId: string, x: number, y: number) => {
     const rx = Math.round(x * 10) / 10;
     const ry = Math.round(y * 10) / 10;
@@ -1091,6 +1112,21 @@ export function useTrackerState() {
     [notify, stashUndo, undoLastAction]
   );
 
+  // Silent cloud-state apply (preserves incoming.lastSavedAt so it never triggers a push-back loop)
+  const applyCloudState = useCallback((incoming: TrackerState) => {
+    setState((prev) => {
+      let draft: TrackerState = {
+        ...incoming,
+        snapshots: prev.snapshots,
+        lastSavedAt: incoming.lastSavedAt,
+      };
+      if (draft.settings.autoSyncEnabled) {
+        draft = applyChecklistToTrophySync(draft).next;
+      }
+      return withAutoPlatinum(draft).next;
+    });
+  }, []);
+
   const resetSection = useCallback(
     (section: 'checklist' | 'trophies' | 'journal' | 'all') => {
       const fresh = createInitialState();
@@ -1164,6 +1200,7 @@ export function useTrackerState() {
     toggleCompletedRegion,
     addCustomPin,
     deleteCustomPin,
+    clearAllCustomPins,
     movePin,
     resetPinPositions,
     toggleCustomPinDone,
@@ -1186,6 +1223,7 @@ export function useTrackerState() {
     markExported,
     setCurrentChapter,
     importFullState,
+    applyCloudState,
     resetSection,
   };
 }

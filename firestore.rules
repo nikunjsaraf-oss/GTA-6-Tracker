@@ -1,0 +1,161 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// This security rules file assumes the following data structures:
+//
+// Collection: users
+// Document ID: {userId} (Firebase Auth UID of the signed-in Google user)
+// Fields (exact allowlist — all 7 required, no extra fields allowed):
+//   - ownerUid: string (required, immutable) - MUST equal request.auth.uid and userId (1..128 chars)
+//   - payloadJson: string (required) - serialized TrackerState JSON (non-empty, <= 800000 chars)
+//   - lastSavedAt: string (required) - ISO 8601 date/timestamp string (10..40 chars)
+//   - schemaVersion: int (required) - TrackerState schema version (1..10)
+//   - storyPercent: number (required) - overall 100% story completion percentage (0..100)
+//   - trophiesUnlocked: int (required) - unlocked trophy count (0..55)
+//   - syncedAt: timestamp (required) - server timestamp, MUST equal request.time on create & update
+//
+// Subcollections:
+//   None. All subcollection paths and all other top-level collections are denied by default.
+//
+// Access Pattern:
+//   - Single-document owner-only get/create/update/delete at /users/{userId}.
+//   - Collection listing (/users) is explicitly disabled (allow list: if false) to prevent enumeration.
+//   - Resets, imports, and manual trophy/checklist un-checks are supported (metrics are bounded, not monotonic).
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    // Check if the request is from an authenticated user
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Check if the authenticated user owns the document path
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // Validate that all required fields exist on the resulting document
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    // Validate that the resulting document contains only allowed fields
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    // Ensure specified fields were not added, removed, or modified on update
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    // Verify ownerUid matches the authenticated user and path ID on create
+    function uidUnchanged(userId) {
+      return request.resource.data.ownerUid == request.auth.uid &&
+             request.resource.data.ownerUid == userId;
+    }
+
+    // Verify ownerUid was not modified on update
+    function uidNotModified() {
+      return request.resource.data.ownerUid == resource.data.ownerUid;
+    }
+
+    // Validate ISO 8601 date/timestamp string format (YYYY-MM-DD or YYYY-MM-DDTHH:MM:SS[.fff][Z|±HH:MM])
+    // Note: validates format only, not calendar validity (use timestamp type for logical date checks).
+    function isValidDateString(dateStr) {
+      return dateStr is string &&
+             dateStr.size() >= 10 &&
+             dateStr.size() <= 40 &&
+             dateStr.matches('^\\d{4}-\\d{2}-\\d{2}(T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,9})?(Z|[+-]\\d{2}:\\d{2})?)?$');
+    }
+
+    // ===============================================================
+    // Domain Validators (called in BOTH create and update)
+    // ===============================================================
+
+    function isValidUserTrackerDoc(data, userId) {
+      let allowedFields = [
+        'ownerUid',
+        'payloadJson',
+        'lastSavedAt',
+        'schemaVersion',
+        'storyPercent',
+        'trophiesUnlocked',
+        'syncedAt'
+      ];
+
+      return hasRequiredFields(allowedFields) &&
+             hasOnlyAllowedFields(allowedFields) &&
+             // Ownership identifier
+             data.ownerUid is string &&
+             data.ownerUid.size() > 0 &&
+             data.ownerUid.size() <= 128 &&
+             data.ownerUid == request.auth.uid &&
+             data.ownerUid == userId &&
+             // Serialized TrackerState JSON payload (bounded to prevent DoS / 1 MiB overflow)
+             data.payloadJson is string &&
+             data.payloadJson.size() > 0 &&
+             data.payloadJson.size() <= 800000 &&
+             // Client ISO save timestamp
+             isValidDateString(data.lastSavedAt) &&
+             // Bounded numeric metadata
+             data.schemaVersion is int &&
+             data.schemaVersion >= 1 &&
+             data.schemaVersion <= 10 &&
+             data.storyPercent is number &&
+             data.storyPercent >= 0 &&
+             data.storyPercent <= 100 &&
+             data.trophiesUnlocked is int &&
+             data.trophiesUnlocked >= 0 &&
+             data.trophiesUnlocked <= 55 &&
+             // Server-assigned sync timestamp (must use FieldValue.serverTimestamp())
+             data.syncedAt is timestamp &&
+             data.syncedAt == request.time;
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    match /users/{userId} {
+      // Only the owning authenticated user can read their own document
+      allow get: if isOwner(userId);
+
+      // Disallow listing / enumerating user documents
+      allow list: if false;
+
+      // Only the owning authenticated user can create their own valid document
+      allow create: if isOwner(userId) &&
+                       uidUnchanged(userId) &&
+                       isValidUserTrackerDoc(request.resource.data, userId);
+
+      // Only the owning authenticated user can update their own document,
+      // with full schema validation and immutable ownerUid enforcement
+      allow update: if isOwner(userId) &&
+                       uidNotModified() &&
+                       areImmutableFieldsUnchanged(['ownerUid']) &&
+                       isValidUserTrackerDoc(request.resource.data, userId);
+
+      // Only the owning authenticated user can delete their own document
+      allow delete: if isOwner(userId);
+    }
+
+    // ===============================================================
+    // Default Deny Catch-All
+    // ===============================================================
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

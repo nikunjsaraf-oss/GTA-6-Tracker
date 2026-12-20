@@ -5,7 +5,9 @@ import { SearchModal } from './components/layout/SearchModal';
 import { CheatSheetModal } from './components/session/CheatSheetModal';
 import { SessionDrawer } from './components/session/SessionDrawer';
 import { useTrackerState } from './hooks/useTrackerState';
-import type { NavSection, ThemeMode } from './types';
+import { useCloudSync } from './hooks/useCloudSync';
+import { CloudConflictModal } from './components/settings/CloudSyncCard';
+import type { MapPinCategory, NavSection, ThemeMode } from './types';
 
 // Code-split views so initial mobile load stays fast and lean
 const DashboardView = lazy(() =>
@@ -46,6 +48,11 @@ function ViewFallback() {
 
 export function App() {
   const tracker = useTrackerState();
+  const cloud = useCloudSync({
+    state: tracker.state,
+    onApplyCloudState: tracker.applyCloudState,
+    onNotify: tracker.notify,
+  });
   const [section, setSection] = useState<NavSection>('dashboard');
   const [searchOpen, setSearchOpen] = useState(false);
   const [cheatSheetOpen, setCheatSheetOpen] = useState(false);
@@ -54,7 +61,23 @@ export function App() {
   const [highlightedChecklistId, setHighlightedChecklistId] = useState<string | null>(null);
   const [highlightedGuideId, setHighlightedGuideId] = useState<string | null>(null);
   const [focusedPinId, setFocusedPinId] = useState<string | null>(null);
+  const [focusedCategory, setFocusedCategory] = useState<MapPinCategory | null>(null);
   const [guideTrack, setGuideTrack] = useState<'story_100' | 'platinum'>('story_100');
+
+  // Parse shareable deep links like ?tab=map&pin=pin-vlt-lombank-dt&category=vault
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const tab = params.get('tab') as NavSection | null;
+    const pin = params.get('pin');
+    const cat = params.get('category') as MapPinCategory | null;
+    if (tab && ['dashboard', 'checklist', 'trophies', 'map', 'planner', 'guides', 'missables', 'journal', 'settings'].includes(tab)) {
+      setSection(tab);
+    } else if (pin || cat) {
+      setSection('map');
+    }
+    if (pin) setFocusedPinId(pin);
+    if (cat) setFocusedCategory(cat);
+  }, []);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -149,6 +172,10 @@ export function App() {
         onCycleTheme={cycleTheme}
         analytics={tracker.analytics}
         storageError={tracker.storageError}
+        cloudUser={cloud.user}
+        cloudStatus={cloud.status}
+        onCloudSignIn={cloud.signIn}
+        onCloudSyncNow={cloud.syncNow}
       >
         <Suspense fallback={<ViewFallback />}>
           {section === 'dashboard' && (
@@ -202,7 +229,9 @@ export function App() {
             <MapView
               state={tracker.state}
               focusedPinId={focusedPinId}
+              focusedCategory={focusedCategory}
               onClearFocusedPin={() => setFocusedPinId(null)}
+              onClearFocusedCategory={() => setFocusedCategory(null)}
               onToggleChecklistSubItem={tracker.toggleChecklistSubItem}
               onToggleTrophySubItem={tracker.toggleTrophySubItem}
               onToggleTrophyUnlocked={tracker.setTrophyUnlocked}
@@ -210,6 +239,7 @@ export function App() {
               onToggleCustomPinDone={tracker.toggleCustomPinDone}
               onAddCustomPin={tracker.addCustomPin}
               onDeleteCustomPin={tracker.deleteCustomPin}
+              onClearAllCustomPins={tracker.clearAllCustomPins}
               onMovePin={tracker.movePin}
               onResetPinPositions={tracker.resetPinPositions}
               onImportPins={tracker.importPins}
@@ -277,6 +307,14 @@ export function App() {
               onImportState={tracker.importFullState}
               onResetSection={tracker.resetSection}
               onNotify={tracker.notify}
+              cloudUser={cloud.user}
+              cloudStatus={cloud.status}
+              cloudLastSyncedAt={cloud.lastSyncedAt}
+              cloudError={cloud.errorMsg}
+              onCloudSignIn={cloud.signIn}
+              onCloudSignOut={cloud.signOut}
+              onCloudSyncNow={cloud.syncNow}
+              onCloudDeleteCopy={cloud.deleteCloudCopy}
             />
           )}
         </Suspense>
@@ -309,6 +347,7 @@ export function App() {
 
       <ToastStack toasts={tracker.toasts} onDismiss={tracker.dismissToast} />
       <CelebrationModal celebration={tracker.celebration} onClose={tracker.dismissCelebration} />
+      <CloudConflictModal conflict={cloud.conflict} onChoose={cloud.resolveConflict} />
     </>
   );
 }

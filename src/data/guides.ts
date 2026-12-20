@@ -18,7 +18,6 @@ export const STORY_100_GUIDE: GuideSection[] = [
       'Partial buffers exist for almost everything else — including Vehicles (200/277 base), Animals (100/255), Card Sets (15/18), WAiNK (100/108), Flamingos (100/125), Stunts (300/397), Challenges (70/80), Races (30/40), and Stick Ups (50/91).',
     ],
     warnings: [
-      'Never use cheat codes on your primary save file — cheats disable trophies and saving.',
       'No mission replay exists in GTA VI; keep 10 manual save slots as chapter bookends.',
     ],
     tips: [
@@ -170,7 +169,6 @@ export const PLATINUM_GUIDE: GuideSection[] = [
       'Stage 4 — Story 100% & High-Skill Cleanup (90–100+ hrs): Finish "A Long Road" (Gold), plus any remaining trophy-only grinds like Personal Best (max Strength duo), Little Boxes (8 garages), On the Spot (10 Scooter Bros), Stick Fiddler (beat 1 full game), and The Goodtime State (fog of war).',
     ],
     warnings: [
-      'Cheats disable trophies and saving permanently for the session.',
       'No mission replay exists — protect manual save slots 1–10.',
     ],
     relatedTrophyIds: ['vice-got-a-price', 'a-long-road', 'you-gotta-know'],

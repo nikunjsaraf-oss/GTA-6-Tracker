@@ -28,16 +28,16 @@ export function CheatSheetModal({
               <KeyRound className="h-4 w-4" />
             </div>
             <div>
-              <h2 className="text-base font-bold tracking-tight">Quick-Reference Cheat Sheet</h2>
+              <h2 className="text-base font-bold tracking-tight">Quick-Reference Guide</h2>
               <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                Fast mid-game codes, prerequisites &amp; lockout reminders.
+                Fast mid-game codes, prerequisites &amp; bug reminders.
               </p>
             </div>
           </div>
           <button
             onClick={onClose}
             className="rounded-full p-2 text-slate-400 hover:bg-slate-500/10"
-            aria-label="Close cheat sheet"
+            aria-label="Close reference guide"
           >
             <X className="h-4 w-4" />
           </button>

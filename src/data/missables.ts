@@ -46,7 +46,7 @@ export const MANUAL_SAVE_PLAN: ManualSaveSlotPlan[] = [
     label: 'Floating Rotation (5 Slots)',
     whenToSave: 'Before Strangers finales, Bank Vaults, Sneakthief, or stat grinds',
     whyImportant:
-      'Allows quick reloads if a trophy fails to pop or if you test cheat codes (NEVER save over your platinum slots with cheats active!).',
+      'Allows quick reloads before key choices, Strangers finales, Bank Vaults, or if a trophy fails to pop.',
     chapter: 6,
   },
 ];
@@ -129,24 +129,6 @@ export const MISSABLE_ENTRIES: MissableEntry[] = [
     relatedChecklistIds: ['styles-discovered', 'weapons-found'],
     sourceIds: ['reddit-gta6'],
     confidence: 'community_reported',
-  },
-  {
-    id: 'miss-cheats-lock',
-    title: 'Cheat Codes Permanently Disable Trophies & Saving',
-    classification: 'confirmed_missable',
-    whatCanBeMissed:
-      'ALL trophy progress and the ability to save your game for the active session.',
-    whenUnavailable: 'Immediately upon activating any cheat code.',
-    howToPrevent:
-      'Never enter cheat codes on your Platinum save. If you want to experiment, load a disposable floating slot and reload your clean save without saving.',
-    manualSaveRecommended: true,
-    saveRecommendation: 'Never overwrite Slots 1–10 after activating any cheat.',
-    postGameRecoverable: false,
-    chapter: 0,
-    relatedTrophyIds: ['vice-got-a-price', 'a-long-road'],
-    relatedChecklistIds: ['main-story'],
-    sourceIds: ['powerpyx-roadmap', 'reddit-trophies', 'reddit-gta6'],
-    confidence: 'confirmed',
   },
   {
     id: 'miss-no-replay',
