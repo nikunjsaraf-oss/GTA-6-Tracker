@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { Component, lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { CelebrationModal, ToastStack } from './components/common/OverlayFeedback';
 import { AppShell } from './components/layout/AppShell';
 import { SearchModal } from './components/layout/SearchModal';
@@ -6,41 +6,83 @@ import { CheatSheetModal } from './components/session/CheatSheetModal';
 import { SessionDrawer } from './components/session/SessionDrawer';
 import { useTrackerState } from './hooks/useTrackerState';
 import { useCloudSync } from './hooks/useCloudSync';
-import { CloudConflictModal } from './components/settings/CloudSyncCard';
 import type { MapPinCategory, NavSection, ThemeMode } from './types';
 
-// Code-split views so initial mobile load stays fast and lean
-const DashboardView = lazy(() =>
-  import('./components/dashboard/DashboardView').then((m) => ({ default: m.DashboardView }))
-);
-const ChecklistView = lazy(() =>
-  import('./components/checklist/ChecklistView').then((m) => ({ default: m.ChecklistView }))
-);
-const TrophiesView = lazy(() =>
-  import('./components/trophies/TrophiesView').then((m) => ({ default: m.TrophiesView }))
-);
+import { ChecklistView } from './components/checklist/ChecklistView';
+import { DashboardView } from './components/dashboard/DashboardView';
+import { GuidesView } from './components/guides/GuidesView';
+import { JournalView } from './components/journal/JournalView';
+import { MissablesView } from './components/missables/MissablesView';
+import { PlannerView } from './components/planner/PlannerView';
+import { SettingsView } from './components/settings/SettingsView';
+import { TrophiesView } from './components/trophies/TrophiesView';
+
+// Keep only the heavy Leaflet MapView code-split
 const MapView = lazy(() =>
   import('./components/map/MapView').then((m) => ({ default: m.MapView }))
 );
-const PlannerView = lazy(() =>
-  import('./components/planner/PlannerView').then((m) => ({ default: m.PlannerView }))
-);
-const GuidesView = lazy(() =>
-  import('./components/guides/GuidesView').then((m) => ({ default: m.GuidesView }))
-);
-const MissablesView = lazy(() =>
-  import('./components/missables/MissablesView').then((m) => ({ default: m.MissablesView }))
-);
-const JournalView = lazy(() =>
-  import('./components/journal/JournalView').then((m) => ({ default: m.JournalView }))
-);
-const SettingsView = lazy(() =>
-  import('./components/settings/SettingsView').then((m) => ({ default: m.SettingsView }))
-);
+
+async function hardReloadApp() {
+  try {
+    if ('caches' in window) {
+      const keys = await caches.keys();
+      await Promise.all(keys.map((k) => caches.delete(k)));
+    }
+    if ('serviceWorker' in navigator) {
+      const regs = await navigator.serviceWorker.getRegistrations();
+      await Promise.all(regs.map((r) => r.unregister()));
+    }
+  } catch {
+    // ignore cleanup failures
+  }
+  window.location.reload();
+}
+
+class ViewErrorBoundary extends Component<
+  { children: ReactNode; resetKey: string },
+  { hasError: boolean; message: string }
+> {
+  state = { hasError: false, message: '' };
+
+  static getDerivedStateFromError(error: Error) {
+    return { hasError: true, message: error?.message || 'Unexpected rendering error.' };
+  }
+
+  componentDidUpdate(prevProps: { resetKey: string }) {
+    if (prevProps.resetKey !== this.props.resetKey && this.state.hasError) {
+      this.setState({ hasError: false, message: '' });
+    }
+  }
+
+  render() {
+    if (this.state.hasError) {
+      const isChunkError = /dynamically imported module|Loading chunk/i.test(this.state.message);
+      return (
+        <div className="glass-panel rounded-2xl p-8 text-center space-y-3">
+          <div className="text-sm font-semibold">
+            {isChunkError ? 'A new build is available' : 'This view encountered an error'}
+          </div>
+          <p className="text-xs text-zinc-500 dark:text-zinc-400 max-w-md mx-auto">
+            {isChunkError
+              ? 'Please reload the page to clear cached assets and load the latest version.'
+              : this.state.message}
+          </p>
+          <button
+            onClick={() => void hardReloadApp()}
+            className="inline-flex items-center justify-center rounded-lg bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 px-4 py-2 text-xs font-semibold hover:opacity-90 transition"
+          >
+            Reload App
+          </button>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
 
 function ViewFallback() {
   return (
-    <div className="glass-panel rounded-[26px] p-10 text-center text-xs text-slate-400">
+    <div className="glass-panel rounded-2xl p-10 text-center text-xs text-zinc-400">
       Loading view…
     </div>
   );
@@ -51,6 +93,7 @@ export function App() {
   const cloud = useCloudSync({
     state: tracker.state,
     onApplyCloudState: tracker.applyCloudState,
+    onResetSessionState: tracker.clearSessionState,
     onNotify: tracker.notify,
   });
   const [section, setSection] = useState<NavSection>('dashboard');
@@ -78,6 +121,26 @@ export function App() {
     if (pin) setFocusedPinId(pin);
     if (cat) setFocusedCategory(cat);
   }, []);
+
+  // Keep URL query parameter in sync with the active tab (without overwriting deep-link params on first mount)
+  const navigateToSection = (next: NavSection) => {
+    setSection(next);
+    try {
+      const url = new URL(window.location.href);
+      if (next === 'dashboard') {
+        url.searchParams.delete('tab');
+      } else {
+        url.searchParams.set('tab', next);
+      }
+      if (next !== 'map') {
+        url.searchParams.delete('pin');
+        url.searchParams.delete('category');
+      }
+      window.history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`);
+    } catch {
+      // ignore history errors
+    }
+  };
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -117,7 +180,7 @@ export function App() {
   }, [searchOpen, cheatSheetOpen, sessionOpen]);
 
   const navigate = (next: NavSection) => {
-    setSection(next);
+    navigateToSection(next);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -177,7 +240,8 @@ export function App() {
         onCloudSignIn={cloud.signIn}
         onCloudSyncNow={cloud.syncNow}
       >
-        <Suspense fallback={<ViewFallback />}>
+        <ViewErrorBoundary resetKey={section}>
+          <Suspense fallback={<ViewFallback />}>
           {section === 'dashboard' && (
             <DashboardView
               state={tracker.state}
@@ -317,7 +381,8 @@ export function App() {
               onCloudDeleteCopy={cloud.deleteCloudCopy}
             />
           )}
-        </Suspense>
+          </Suspense>
+        </ViewErrorBoundary>
       </AppShell>
 
       <SearchModal
@@ -347,7 +412,6 @@ export function App() {
 
       <ToastStack toasts={tracker.toasts} onDismiss={tracker.dismissToast} />
       <CelebrationModal celebration={tracker.celebration} onClose={tracker.dismissCelebration} />
-      <CloudConflictModal conflict={cloud.conflict} onChoose={cloud.resolveConflict} />
     </>
   );
 }
