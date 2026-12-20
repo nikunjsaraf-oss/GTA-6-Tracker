@@ -54,7 +54,7 @@ export function MissablesView({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Save className="h-4 w-4 text-sky-500" />
-            <h3 className="text-sm font-bold tracking-tight">Recommended 15-Slot Manual Save Strategy</h3>
+            <h2 className="text-sm font-bold tracking-tight">Recommended 15-Slot Manual Save Strategy</h2>
           </div>
           <span className="text-xs font-semibold tabular-nums text-slate-500 dark:text-slate-400">
             {savesChecked} / {MANUAL_SAVE_PLAN.length} milestones saved

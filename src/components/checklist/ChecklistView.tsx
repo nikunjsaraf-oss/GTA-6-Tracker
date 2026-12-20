@@ -27,6 +27,7 @@ import type { ChecklistCategory, ChecklistItem, RegionTag, TrackerState } from '
 import { CONFIDENCE_META, formatDuration, formatNumber, MISSABLE_META } from '../../utils/format';
 import { getChecklistItemFraction, type TrackerAnalytics } from '../../utils/progress';
 import { GlassBadge } from '../common/GlassBadge';
+import { ScrollReveal } from '../common/ScrollReveal';
 import { SourceChips } from '../common/SourceChips';
 import {
   DroneRaceMatrix,
@@ -506,29 +507,31 @@ export function ChecklistView({
                     )}
                   </div>
                 )}
-                <ChecklistCard
-                  item={item}
-                  progress={state.checklist[item.id]}
-                  droneMatrix={state.droneMatrix}
-                  shootingMatrix={state.shootingMatrix}
-                  wainkCounts={state.wainkCounts}
-                  inSession={state.session.focusChecklistIds.includes(item.id)}
-                  compact={state.settings.compactMode}
-                  expanded={Boolean(expandedIds[item.id])}
-                  highlighted={highlightedId === item.id}
-                  onToggleExpand={() => toggleExpand(item.id)}
-                  onSetValue={(v) => onSetValue(item.id, v)}
-                  onToggleComplete={() => onToggleComplete(item.id)}
-                  onToggleSubItem={(subId) => onToggleSubItem(item.id, subId)}
-                  onToggleDroneCell={onToggleDroneCell}
-                  onToggleShootingCell={onToggleShootingCell}
-                  onSetWainkCategory={onSetWainkCategory}
-                  onToggleFocus={() => onToggleFocusItem(item.id)}
-                  onSetNote={(note) => onSetNote(item.id, note)}
-                  onSetCustomStatus={(s) => onSetCustomStatus(item.id, s)}
-                  onJumpToTrophy={onJumpToTrophy}
-                  onShowOnMap={onShowOnMap}
-                />
+                <ScrollReveal delayMs={Math.min(idx, 5) * 30}>
+                  <ChecklistCard
+                    item={item}
+                    progress={state.checklist[item.id]}
+                    droneMatrix={state.droneMatrix}
+                    shootingMatrix={state.shootingMatrix}
+                    wainkCounts={state.wainkCounts}
+                    inSession={state.session.focusChecklistIds.includes(item.id)}
+                    compact={state.settings.compactMode}
+                    expanded={Boolean(expandedIds[item.id])}
+                    highlighted={highlightedId === item.id}
+                    onToggleExpand={() => toggleExpand(item.id)}
+                    onSetValue={(v) => onSetValue(item.id, v)}
+                    onToggleComplete={() => onToggleComplete(item.id)}
+                    onToggleSubItem={(subId) => onToggleSubItem(item.id, subId)}
+                    onToggleDroneCell={onToggleDroneCell}
+                    onToggleShootingCell={onToggleShootingCell}
+                    onSetWainkCategory={onSetWainkCategory}
+                    onToggleFocus={() => onToggleFocusItem(item.id)}
+                    onSetNote={(note) => onSetNote(item.id, note)}
+                    onSetCustomStatus={(s) => onSetCustomStatus(item.id, s)}
+                    onJumpToTrophy={onJumpToTrophy}
+                    onShowOnMap={onShowOnMap}
+                  />
+                </ScrollReveal>
               </div>
             );
           })

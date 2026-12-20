@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import {
   BookOpen,
   CheckSquare,
@@ -29,6 +29,7 @@ import type { NavSection, ThemeMode } from '../../types';
 import type { TrackerAnalytics } from '../../utils/progress';
 import type { CloudSyncStatus } from '../../hooks/useCloudSync';
 import type { User } from 'firebase/auth';
+import { useScrollMetrics } from '../common/ScrollReveal';
 
 interface AppShellProps {
   activeSection: NavSection;
@@ -56,18 +57,20 @@ const NAV_ITEMS: {
   id: NavSection;
   label: string;
   shortLabel: string;
+  subtitle: string;
+  group: 'core' | 'explore' | 'system';
   sectionTag?: string;
   icon: typeof LayoutDashboard;
 }[] = [
-  { id: 'dashboard', label: 'Dashboard', shortLabel: 'Home', icon: LayoutDashboard },
-  { id: 'checklist', label: 'Story 100%', shortLabel: '100%', sectionTag: '01', icon: CheckSquare },
-  { id: 'trophies', label: 'Platinum Trophies', shortLabel: 'Trophies', sectionTag: '02', icon: Trophy },
-  { id: 'map', label: 'Interactive Map', shortLabel: 'Map', icon: MapIcon },
-  { id: 'planner', label: 'Cleanup Planner', shortLabel: 'Planner', icon: TrendingUp },
-  { id: 'guides', label: 'Complete Guides', shortLabel: 'Guides', sectionTag: '03', icon: BookOpen },
-  { id: 'missables', label: 'Save Strategy', shortLabel: 'Saves', icon: Save },
-  { id: 'journal', label: 'Journal & History', shortLabel: 'Journal', icon: NotebookPen },
-  { id: 'settings', label: 'Settings', shortLabel: 'Settings', icon: Settings },
+  { id: 'dashboard', label: 'Dashboard', shortLabel: 'Home', subtitle: 'Completion command center', group: 'core', icon: LayoutDashboard },
+  { id: 'checklist', label: 'Story 100%', shortLabel: '100%', subtitle: 'Weighted story & world requirements', group: 'core', sectionTag: '01', icon: CheckSquare },
+  { id: 'trophies', label: 'Platinum Trophies', shortLabel: 'Trophies', subtitle: 'All 55 PS5 trophies & unlocks', group: 'core', sectionTag: '02', icon: Trophy },
+  { id: 'map', label: 'Interactive Map', shortLabel: 'Map', subtitle: 'Leonida landmarks & collectibles', group: 'explore', icon: MapIcon },
+  { id: 'planner', label: 'Cleanup Planner', shortLabel: 'Planner', subtitle: 'Post-story optimization', group: 'explore', icon: TrendingUp },
+  { id: 'guides', label: 'Complete Guides', shortLabel: 'Guides', subtitle: 'Chronological & trophy walkthroughs', group: 'explore', sectionTag: '03', icon: BookOpen },
+  { id: 'missables', label: 'Save Strategy', shortLabel: 'Saves', subtitle: '15-slot manual save plan', group: 'system', icon: Save },
+  { id: 'journal', label: 'Journal & History', shortLabel: 'Journal', subtitle: 'Activity feed & personal notes', group: 'system', icon: NotebookPen },
+  { id: 'settings', label: 'Settings', shortLabel: 'Settings', subtitle: 'Cloud sync, backups & display', group: 'system', icon: Settings },
 ];
 
 const MOBILE_PRIMARY: NavSection[] = ['dashboard', 'checklist', 'trophies', 'map', 'planner'];
@@ -96,212 +99,273 @@ export function AppShell({
   const ThemeIcon = theme === 'dark' ? Moon : theme === 'light' ? Sun : Monitor;
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
 
+  useEffect(() => {
+    if (!moreMenuOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMoreMenuOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [moreMenuOpen]);
+  const { scrollY, progress } = useScrollMetrics();
+  const activeItem = NAV_ITEMS.find((n) => n.id === activeSection) ?? NAV_ITEMS[0];
+
+  const renderNavGroup = (group: 'core' | 'explore' | 'system', title: string) => {
+    const items = NAV_ITEMS.filter((i) => i.group === group);
+    return (
+      <div className="space-y-0.5">
+        <div className="px-3 pb-1 pt-2 font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-[#008ca3] dark:text-[#00f0ff]/70">
+          // {title}
+        </div>
+        {items.map((item) => {
+          const Icon = item.icon;
+          const active = activeSection === item.id;
+          const badge =
+            item.id === 'checklist'
+              ? `${analytics.story100WeightedPercent.toFixed(0)}%`
+              : item.id === 'trophies'
+                ? `${analytics.trophiesUnlocked}/${analytics.trophiesTotal}`
+                : null;
+
+          return (
+            <button
+              key={item.id}
+              onClick={() => onNavigate(item.id)}
+              className={`group relative w-full flex items-center justify-between gap-2 px-3 py-2 text-[13px] font-medium transition-all duration-150 cp-cut-sm ${
+                active
+                  ? 'bg-[#fcee0a]/12 text-zinc-950 dark:bg-[#fcee0a]/12 dark:text-[#fcee0a] border border-[#c7a800]/50 dark:border-[#fcee0a]/45'
+                  : 'border border-transparent text-slate-600 dark:text-slate-400 hover:bg-[#00f0ff]/[0.06] hover:text-slate-900 dark:hover:text-[#00f0ff]'
+              }`}
+            >
+              {active && (
+                <span
+                  aria-hidden="true"
+                  className="absolute left-0 top-1/2 -translate-y-1/2 h-5 w-[3px] bg-[#c7a800] dark:bg-[#fcee0a] shadow-[0_0_8px_#fcee0a]"
+                />
+              )}
+              <span className="flex items-center gap-2.5 min-w-0">
+                <Icon
+                  className={`h-4 w-4 shrink-0 transition-transform duration-150 group-hover:scale-105 ${
+                    active ? 'text-[#c7a800] dark:text-[#fcee0a]' : ''
+                  }`}
+                />
+                <span className={`truncate ${active ? 'font-display font-bold tracking-wide text-[15px]' : ''}`}>
+                  {item.label}
+                </span>
+              </span>
+              <span className="flex items-center gap-1.5 shrink-0">
+                {item.sectionTag && (
+                  <span
+                    className={`font-mono text-[10px] font-semibold tabular-nums ${
+                      active ? 'text-[#c7a800] dark:text-[#fcee0a]/80' : 'text-zinc-400 dark:text-zinc-600'
+                    }`}
+                  >
+                    {item.sectionTag}
+                  </span>
+                )}
+                {badge && (
+                  <span
+                    className={`px-1.5 py-0.5 font-mono text-[10px] font-bold tabular-nums border ${
+                      active
+                        ? 'border-[#c7a800]/50 dark:border-[#fcee0a]/50 bg-[#fcee0a]/15 text-zinc-900 dark:text-[#fcee0a]'
+                        : 'border-[#008ca3]/25 dark:border-[#00f0ff]/20 bg-[#00f0ff]/[0.06] text-[#008ca3] dark:text-[#00f0ff]'
+                    }`}
+                  >
+                    {badge}
+                  </span>
+                )}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    );
+  };
+
   return (
     <div className="relative min-h-screen">
       <div className="ambient-backdrop" aria-hidden="true" />
 
+      {/* Apple-style Scroll Progress Bar */}
+      <div
+        aria-hidden="true"
+        className="fixed top-0 left-0 right-0 z-50 h-[2px] bg-transparent pointer-events-none"
+      >
+        <div
+          className="h-full origin-left bg-gradient-to-r from-[#fcee0a] via-[#ff2a6d] to-[#00f0ff] shadow-[0_0_10px_rgba(0,240,255,0.6)] transition-transform duration-75"
+          style={{ transform: `scaleX(${progress})` }}
+        />
+      </div>
+
       <div className="relative z-10 flex min-h-screen">
-        {/* Desktop Glass Sidebar */}
-        <aside className="hidden lg:flex lg:flex-col lg:w-68 xl:w-72 shrink-0 p-4 pr-0 sticky top-0 h-screen">
-          <div className="glass-panel flex flex-col h-full rounded-[28px] p-4">
-            {/* Brand */}
-            <button
-              onClick={() => onNavigate('dashboard')}
-              className="flex items-center gap-3 px-2 py-2 text-left rounded-2xl hover:bg-slate-500/8 transition"
-            >
-              <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-rose-500/20 via-fuchsia-500/20 to-sky-500/25 border border-white/25 font-black tracking-tighter text-base text-rose-500 dark:text-rose-300">
-                VI
+        {/* Desktop Architectural Navigation Rail */}
+        <aside className="hidden lg:flex lg:flex-col lg:w-64 xl:w-[272px] shrink-0 sticky top-0 h-screen bg-[var(--bg-rail)] border-r border-[var(--border-hairline)] px-3.5 py-4">
+          {/* Brand */}
+          <button
+            onClick={() => onNavigate('dashboard')}
+            className="flex items-center gap-3 px-2 py-2 text-left rounded-xl hover:bg-slate-500/8 transition"
+          >
+            <div className="flex h-9 w-9 items-center justify-center cp-cut-sm bg-[#fcee0a] text-[#07080c] font-display font-bold tracking-tight text-lg shadow-[0_0_14px_rgba(252,238,10,0.4)]">
+              VI
+            </div>
+            <div className="min-w-0">
+              <div className="font-display text-base font-bold uppercase tracking-wider leading-tight text-zinc-950 dark:text-[#fcee0a]">
+                GTA VI // OS
               </div>
-              <div className="min-w-0">
-                <div className="text-sm font-bold tracking-tight leading-tight">GTA VI Companion</div>
-                <div className="text-[11px] text-slate-500 dark:text-slate-400">Platinum & 100% Tracker</div>
-              </div>
-            </button>
-
-            {/* Primary Search Trigger */}
-            <button
-              onClick={onOpenSearch}
-              className="glass-pill mt-4 flex items-center justify-between gap-2 rounded-2xl px-3.5 py-2.5 text-xs text-slate-500 dark:text-slate-400"
-            >
-              <span className="flex items-center gap-2">
-                <Search className="h-3.5 w-3.5" />
-                Search anything…
-              </span>
-              <kbd className="rounded-md border border-slate-500/20 bg-slate-500/8 px-1.5 py-0.5 text-[10px] font-medium">
-                ⌘K
-              </kbd>
-            </button>
-
-            {/* Navigation */}
-            <nav className="mt-5 flex-1 space-y-1 overflow-y-auto no-scrollbar">
-              {NAV_ITEMS.map((item) => {
-                const Icon = item.icon;
-                const active = activeSection === item.id;
-                const badge =
-                  item.id === 'checklist'
-                    ? `${analytics.story100WeightedPercent.toFixed(0)}%`
-                    : item.id === 'trophies'
-                      ? `${analytics.trophiesUnlocked}/${analytics.trophiesTotal}`
-                      : null;
-
-                return (
-                  <button
-                    key={item.id}
-                    onClick={() => onNavigate(item.id)}
-                    className={`w-full flex items-center justify-between gap-2 rounded-2xl px-3 py-2.5 text-sm font-medium transition ${
-                      active
-                        ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-950 shadow-sm'
-                        : 'text-slate-600 dark:text-slate-300 hover:bg-slate-500/10'
-                    }`}
-                  >
-                    <span className="flex items-center gap-2.5 min-w-0">
-                      <Icon className="h-4 w-4 shrink-0" />
-                      <span className="truncate">{item.label}</span>
-                    </span>
-                    <span className="flex items-center gap-1.5 shrink-0">
-                      {item.sectionTag && (
-                        <span
-                          className={`text-[10px] font-semibold opacity-60 tabular-nums ${
-                            active ? 'text-white/75 dark:text-slate-950/60' : ''
-                          }`}
-                        >
-                          {item.sectionTag}
-                        </span>
-                      )}
-                      {badge && (
-                        <span
-                          className={`rounded-full px-1.5 py-0.5 text-[10px] font-semibold tabular-nums ${
-                            active
-                              ? 'bg-white/20 text-white dark:bg-slate-950/12 dark:text-slate-900'
-                              : item.id === 'missables'
-                                ? 'bg-rose-500/15 text-rose-600 dark:text-rose-300'
-                                : 'bg-slate-500/12 text-slate-600 dark:text-slate-300'
-                          }`}
-                        >
-                          {badge}
-                        </span>
-                      )}
-                    </span>
-                  </button>
-                );
-              })}
-            </nav>
-
-            {/* Quick Stats Footer */}
-            <div className="mt-3 pt-3 border-t border-slate-500/15 space-y-2">
-              <div className="flex items-center justify-between px-2 text-[11px] text-slate-500 dark:text-slate-400">
-                <span>Story 100%</span>
-                <span className="font-semibold tabular-nums text-slate-800 dark:text-slate-200">
-                  {analytics.story100WeightedPercent.toFixed(1)}%
-                </span>
-              </div>
-              <div className="h-1.5 rounded-full bg-slate-500/15 overflow-hidden mx-2">
-                <div
-                  className="h-full rounded-full bg-gradient-to-r from-rose-500 to-amber-400 transition-all duration-500"
-                  style={{ width: `${Math.min(100, analytics.story100WeightedPercent)}%` }}
-                />
-              </div>
-              <div className="flex items-center justify-between px-2 text-[11px] text-slate-500 dark:text-slate-400 pt-1">
-                <span>Platinum</span>
-                <span className="font-semibold tabular-nums text-slate-800 dark:text-slate-200">
-                  {analytics.trophiesUnlocked}/{analytics.trophiesTotal}
-                </span>
-              </div>
-              <div className="h-1.5 rounded-full bg-slate-500/15 overflow-hidden mx-2">
-                <div
-                  className="h-full rounded-full bg-gradient-to-r from-sky-500 to-indigo-500 transition-all duration-500"
-                  style={{ width: `${Math.min(100, analytics.trophiesPercent)}%` }}
-                />
-              </div>
-              <div className="pt-2 px-1">
-                {cloudUser ? (
-                  <div className="w-full flex items-center gap-1.5 rounded-2xl bg-white/5 border border-white/10 px-2.5 py-2">
-                    <button
-                      onClick={() => onNavigate('settings')}
-                      className="flex flex-1 items-center gap-2 min-w-0 text-left hover:opacity-85 transition"
-                      title="Manage Google Cloud Sync"
-                    >
-                      {cloudUser.photoURL ? (
-                        <img
-                          src={cloudUser.photoURL}
-                          alt=""
-                          referrerPolicy="no-referrer"
-                          className="h-6 w-6 rounded-full shrink-0"
-                        />
-                      ) : (
-                        <Cloud className="h-4 w-4 text-emerald-400 shrink-0" />
-                      )}
-                      <div className="min-w-0 flex-1">
-                        <div className="truncate text-[11px] font-semibold leading-tight">
-                          {cloudUser.displayName || cloudUser.email}
-                        </div>
-                        <div className="text-[10px] leading-tight text-emerald-400 flex items-center gap-1">
-                          {cloudStatus === 'syncing' || cloudStatus === 'connecting' ? (
-                            <>
-                              <Loader2 className="h-2.5 w-2.5 animate-spin" /> Syncing…
-                            </>
-                          ) : cloudStatus === 'offline' ? (
-                            <span className="text-amber-400">Offline (local)</span>
-                          ) : cloudStatus === 'error' ? (
-                            <span className="text-rose-400">Sync error</span>
-                          ) : cloudStatus === 'conflict' ? (
-                            <span className="text-amber-300">Resolve conflict</span>
-                          ) : (
-                            'Cloud synced'
-                          )}
-                        </div>
-                      </div>
-                    </button>
-                    <button
-                      onClick={onCloudSyncNow}
-                      disabled={cloudStatus === 'syncing' || cloudStatus === 'connecting'}
-                      className="rounded-full p-1.5 text-slate-400 hover:bg-white/10 hover:text-white transition shrink-0 disabled:opacity-50"
-                      title="Sync Now"
-                      aria-label="Sync Now"
-                    >
-                      <RefreshCw
-                        className={`h-3.5 w-3.5 ${cloudStatus === 'syncing' ? 'animate-spin text-sky-400' : ''}`}
-                      />
-                    </button>
-                  </div>
-                ) : (
-                  <button
-                    onClick={onCloudSignIn}
-                    className="w-full flex items-center justify-center gap-1.5 rounded-2xl bg-white/10 hover:bg-white/15 border border-white/15 px-2.5 py-2 text-[11px] font-semibold transition"
-                  >
-                    <CloudOff className="h-3.5 w-3.5 text-sky-400" />
-                    Sign in to Sync
-                  </button>
-                )}
+              <div className="font-mono text-[9px] font-semibold uppercase tracking-[0.16em] text-[#008ca3] dark:text-[#00f0ff]">
+                LEONIDA NETRUNNER
               </div>
             </div>
+          </button>
+
+          {/* Primary Command Search */}
+          <button
+            onClick={onOpenSearch}
+            className="mt-3.5 flex items-center justify-between gap-2 rounded-xl bg-[var(--bg-surface-subtle)] border border-[var(--border-hairline)] px-3 py-2 text-xs text-slate-500 dark:text-slate-400 hover:border-[var(--border-strong)] transition"
+          >
+            <span className="flex items-center gap-2">
+              <Search className="h-3.5 w-3.5" />
+              Search missions, trophies…
+            </span>
+            <kbd className="rounded border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-1.5 py-0.5 text-[10px] font-semibold">
+              ⌘K
+            </kbd>
+          </button>
+
+          {/* Grouped Navigation */}
+          <nav className="mt-3 flex-1 space-y-2 overflow-y-auto no-scrollbar pr-0.5">
+            {renderNavGroup('core', 'Completion')}
+            {renderNavGroup('explore', 'World & Guides')}
+            {renderNavGroup('system', 'Workspace')}
+          </nav>
+
+          {/* Live Progress + Cloud Sync Card */}
+          <div className="mt-3 pt-3 border-t border-[var(--border-hairline)] space-y-2.5">
+            <div className="rounded-xl bg-[var(--bg-surface-subtle)] border border-[var(--border-hairline)] p-3 space-y-2">
+              <div className="space-y-1">
+                <div className="flex items-center justify-between text-[11px]">
+                  <span className="text-slate-500 dark:text-slate-400 font-medium">Story 100%</span>
+                  <span className="font-bold tabular-nums">
+                    {analytics.story100WeightedPercent.toFixed(1)}%
+                  </span>
+                </div>
+                <div className="relative h-1.5 bg-zinc-500/20 overflow-hidden">
+                  <div
+                    className="relative h-full bg-[#d91c52] dark:bg-[#ff2a6d] shadow-[0_0_8px_rgba(255,42,109,0.55)] transition-all duration-500"
+                    style={{ width: `${Math.min(100, analytics.story100WeightedPercent)}%` }}
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <div className="flex items-center justify-between text-[11px]">
+                  <span className="text-slate-500 dark:text-slate-400 font-medium">Platinum</span>
+                  <span className="font-bold tabular-nums">
+                    {analytics.trophiesUnlocked}/{analytics.trophiesTotal}
+                  </span>
+                </div>
+                <div className="relative h-1.5 bg-zinc-500/20 overflow-hidden">
+                  <div
+                    className="relative h-full bg-[#008ca3] dark:bg-[#00f0ff] shadow-[0_0_8px_rgba(0,240,255,0.55)] transition-all duration-500"
+                    style={{ width: `${Math.min(100, analytics.trophiesPercent)}%` }}
+                  />
+                </div>
+              </div>
+            </div>
+
+            {cloudUser ? (
+              <div className="w-full flex items-center gap-1.5 rounded-xl bg-[var(--bg-surface-subtle)] border border-[var(--border-hairline)] px-2.5 py-2">
+                <button
+                  onClick={() => onNavigate('settings')}
+                  className="flex flex-1 items-center gap-2 min-w-0 text-left hover:opacity-85 transition"
+                  title="Manage Google Cloud Sync"
+                >
+                  {cloudUser.photoURL ? (
+                    <img
+                      src={cloudUser.photoURL}
+                      alt=""
+                      referrerPolicy="no-referrer"
+                      className="h-6 w-6 rounded-full shrink-0 ring-1 ring-white/15"
+                    />
+                  ) : (
+                    <Cloud className="h-4 w-4 text-emerald-400 shrink-0" />
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-[11px] font-semibold leading-tight">
+                      {cloudUser.displayName || cloudUser.email}
+                    </div>
+                    <div className="text-[10px] leading-tight text-emerald-500 dark:text-emerald-400 flex items-center gap-1">
+                      {cloudStatus === 'syncing' || cloudStatus === 'connecting' ? (
+                        <>
+                          <Loader2 className="h-2.5 w-2.5 animate-spin" /> Syncing…
+                        </>
+                      ) : cloudStatus === 'offline' ? (
+                        <span className="text-amber-400">Offline</span>
+                      ) : cloudStatus === 'error' ? (
+                        <span className="text-rose-400">Sync error</span>
+                      ) : (
+                        'Synced instantly'
+                      )}
+                    </div>
+                  </div>
+                </button>
+                <button
+                  onClick={onCloudSyncNow}
+                  disabled={cloudStatus === 'syncing' || cloudStatus === 'connecting'}
+                  className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-500/15 hover:text-slate-900 dark:hover:text-white transition shrink-0 disabled:opacity-50"
+                  title="Sync Now"
+                  aria-label="Sync Now"
+                >
+                  <RefreshCw
+                    className={`h-3.5 w-3.5 ${cloudStatus === 'syncing' ? 'animate-spin text-sky-400' : ''}`}
+                  />
+                </button>
+              </div>
+            ) : (
+              <button
+                onClick={onCloudSignIn}
+                className="w-full flex items-center justify-center gap-1.5 cp-btn-primary px-3 py-2 text-xs"
+              >
+                <CloudOff className="h-3.5 w-3.5" />
+                Sign in with Google
+              </button>
+            )}
           </div>
         </aside>
 
         {/* Main Column */}
         <div className="flex-1 flex flex-col min-w-0">
-          {/* Top Glass Header */}
-          <header className="sticky top-0 z-30 px-3 sm:px-6 pt-3">
-            <div className="glass-panel rounded-2xl px-3 sm:px-4 py-2.5 flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2.5 min-w-0">
+          {/* Sticky Editorial Command Header */}
+          <header
+            className={`sticky top-0 z-30 border-b transition-all duration-200 ${
+              scrollY > 12
+                ? 'bg-[var(--bg-elevated)]/95 backdrop-blur-md border-[var(--border-hairline)] shadow-sm'
+                : 'bg-[var(--bg-canvas)]/90 backdrop-blur-sm border-[var(--border-hairline)]'
+            }`}
+          >
+            <div className="px-3 sm:px-6 lg:px-8 h-14 flex items-center justify-between gap-2 max-w-7xl mx-auto w-full">
+              <div className="flex items-center gap-2 min-w-0">
                 <button
                   onClick={() => onNavigate('dashboard')}
-                  className="lg:hidden flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br from-rose-500/20 to-sky-500/20 border border-white/20 text-xs font-black text-rose-500 dark:text-rose-300 shrink-0"
+                  className="lg:hidden flex h-8 w-8 items-center justify-center cp-cut-sm bg-[#fcee0a] text-[#07080c] font-display text-sm font-bold shrink-0"
                   aria-label="Go to Dashboard"
                 >
                   VI
                 </button>
                 <div className="min-w-0">
-                  <h1 className="text-sm sm:text-base font-semibold tracking-tight truncate">
-                    {NAV_ITEMS.find((n) => n.id === activeSection)?.label ?? 'Dashboard'}
+                  <h1 className="font-display text-base sm:text-xl font-bold uppercase tracking-wider truncate">
+                    {activeItem.label}
                   </h1>
+                  <p className="hidden sm:block text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                    {activeItem.subtitle}
+                  </p>
                 </div>
               </div>
 
-              <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+              <div className="flex items-center gap-1 sm:gap-2 shrink-0">
                 <button
                   onClick={onOpenSearch}
-                  className="glass-pill lg:hidden flex h-8 w-8 items-center justify-center rounded-full text-slate-600 dark:text-slate-300"
+                  className="glass-pill lg:hidden flex h-8 w-8 items-center justify-center rounded-xl text-slate-600 dark:text-slate-300"
                   aria-label="Global search"
                   title="Search"
                 >
@@ -310,7 +374,7 @@ export function AppShell({
 
                 <button
                   onClick={onOpenCheatSheet}
-                  className="glass-pill inline-flex items-center gap-1 rounded-full px-2.5 py-1.5 text-[11px] font-medium text-amber-600 dark:text-amber-300"
+                  className="glass-pill inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-[11px] font-semibold text-amber-600 dark:text-amber-300"
                   title="Quick-Reference Guide"
                   aria-label="Open Reference Guide"
                 >
@@ -320,7 +384,7 @@ export function AppShell({
 
                 <button
                   onClick={onOpenSession}
-                  className={`relative inline-flex items-center gap-1 rounded-full border px-2.5 py-1.5 text-[11px] font-medium transition ${
+                  className={`relative inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-[11px] font-semibold transition ${
                     sessionActive
                       ? 'bg-emerald-500/15 border-emerald-500/35 text-emerald-700 dark:text-emerald-300'
                       : 'glass-pill text-slate-600 dark:text-slate-300'
@@ -337,9 +401,9 @@ export function AppShell({
 
                 <button
                   onClick={onToggleSpoilerFree}
-                  className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-[11px] font-medium transition ${
+                  className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-[11px] font-semibold transition ${
                     spoilerFree
-                      ? 'bg-indigo-500/15 border-indigo-500/25 text-indigo-700 dark:text-indigo-300'
+                      ? 'bg-indigo-500/15 border-indigo-500/30 text-indigo-700 dark:text-indigo-300'
                       : 'glass-pill text-slate-600 dark:text-slate-300'
                   }`}
                   title={spoilerFree ? 'Spoiler-Free Mode ON' : 'Spoiler-Free Mode OFF'}
@@ -350,9 +414,9 @@ export function AppShell({
 
                 <button
                   onClick={onToggleCompact}
-                  className={`hidden sm:inline-flex items-center gap-1 rounded-full border px-2.5 py-1.5 text-[11px] font-medium transition ${
+                  className={`hidden sm:inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-[11px] font-semibold transition ${
                     compactMode
-                      ? 'bg-sky-500/15 border-sky-500/25 text-sky-700 dark:text-sky-300'
+                      ? 'bg-sky-500/15 border-sky-500/30 text-sky-700 dark:text-sky-300'
                       : 'glass-pill text-slate-600 dark:text-slate-300'
                   }`}
                   title={compactMode ? 'Compact Mode ON' : 'Compact Mode OFF'}
@@ -363,7 +427,7 @@ export function AppShell({
 
                 <button
                   onClick={onCycleTheme}
-                  className="glass-pill flex h-8 w-8 items-center justify-center rounded-full text-slate-600 dark:text-slate-300"
+                  className="glass-pill flex h-8 w-8 items-center justify-center rounded-xl text-slate-600 dark:text-slate-300"
                   aria-label={`Theme: ${theme}`}
                   title={`Theme: ${theme} (click to cycle)`}
                 >
@@ -373,7 +437,7 @@ export function AppShell({
                 {/* Tablet-only inline quick links (sm..lg) */}
                 <button
                   onClick={() => onNavigate('guides')}
-                  className="glass-pill hidden sm:flex lg:hidden h-8 w-8 items-center justify-center rounded-full text-slate-600 dark:text-slate-300"
+                  className="glass-pill hidden sm:flex lg:hidden h-8 w-8 items-center justify-center rounded-xl text-slate-600 dark:text-slate-300"
                   aria-label="Complete Guides"
                   title="Complete Guides"
                 >
@@ -382,7 +446,7 @@ export function AppShell({
 
                 <button
                   onClick={() => onNavigate('missables')}
-                  className="glass-pill hidden sm:flex lg:hidden h-8 w-8 items-center justify-center rounded-full text-slate-600 dark:text-slate-300"
+                  className="glass-pill hidden sm:flex lg:hidden h-8 w-8 items-center justify-center rounded-xl text-slate-600 dark:text-slate-300"
                   aria-label="Save Strategy"
                   title="Manual Save Strategy"
                 >
@@ -391,7 +455,7 @@ export function AppShell({
 
                 <button
                   onClick={() => onNavigate('journal')}
-                  className="glass-pill hidden sm:flex lg:hidden h-8 w-8 items-center justify-center rounded-full text-slate-600 dark:text-slate-300"
+                  className="glass-pill hidden sm:flex lg:hidden h-8 w-8 items-center justify-center rounded-xl text-slate-600 dark:text-slate-300"
                   aria-label="Journal"
                   title="Journal & History"
                 >
@@ -400,18 +464,18 @@ export function AppShell({
 
                 <button
                   onClick={() => onNavigate('settings')}
-                  className="glass-pill hidden sm:flex lg:hidden h-8 w-8 items-center justify-center rounded-full text-slate-600 dark:text-slate-300"
+                  className="glass-pill hidden sm:flex lg:hidden h-8 w-8 items-center justify-center rounded-xl text-slate-600 dark:text-slate-300"
                   aria-label="Settings"
                   title="Settings"
                 >
                   <Settings className="h-3.5 w-3.5" />
                 </button>
 
-                {/* Mobile-only clean overflow menu (< sm) so header never crowds or collides */}
+                {/* Mobile-only clean overflow menu */}
                 <div className="relative sm:hidden">
                   <button
                     onClick={() => setMoreMenuOpen((v) => !v)}
-                    className="glass-pill flex h-8 w-8 items-center justify-center rounded-full text-slate-600 dark:text-slate-300"
+                    className="glass-pill flex h-8 w-8 items-center justify-center rounded-xl text-slate-600 dark:text-slate-300"
                     aria-label="More navigation"
                     title="More"
                   >
@@ -420,7 +484,7 @@ export function AppShell({
                   {moreMenuOpen && (
                     <>
                       <div className="fixed inset-0 z-40" onClick={() => setMoreMenuOpen(false)} />
-                      <div className="glass-panel-strong absolute right-0 mt-2 w-48 rounded-2xl p-1.5 z-50 space-y-0.5 animate-fade-up">
+                      <div role="menu" aria-label="More navigation" className="glass-panel-strong absolute right-0 mt-2 w-48 rounded-2xl p-1.5 z-50 space-y-0.5 animate-fade-up">
                         {(
                           [
                             ['guides', 'Complete Guides', BookOpen],
@@ -431,6 +495,7 @@ export function AppShell({
                         ).map(([id, label, Icon]) => (
                           <button
                             key={id}
+                            role="menuitem"
                             onClick={() => {
                               onNavigate(id);
                               setMoreMenuOpen(false);
@@ -453,22 +518,22 @@ export function AppShell({
             </div>
 
             {storageError && (
-              <div className="mt-2 rounded-2xl border border-rose-500/30 bg-rose-500/12 px-3.5 py-2 text-xs text-rose-700 dark:text-rose-200 backdrop-blur-md">
+              <div className="mx-3.5 sm:mx-6 mb-2 rounded-xl border border-rose-500/30 bg-rose-500/12 px-3.5 py-2 text-xs text-rose-700 dark:text-rose-200">
                 {storageError}
               </div>
             )}
           </header>
 
           {/* Page Content */}
-          <main className="flex-1 px-3 sm:px-6 pt-4 pb-28 lg:pb-10 max-w-6xl w-full mx-auto">
+          <main className="flex-1 px-3.5 sm:px-6 lg:px-8 pt-5 pb-28 lg:pb-12 max-w-7xl w-full mx-auto">
             {children}
           </main>
         </div>
       </div>
 
-      {/* Mobile Floating Glass Bottom Tab Bar */}
+      {/* Mobile Floating Dock */}
       <nav className="lg:hidden fixed bottom-2.5 inset-x-3 z-40 safe-bottom">
-        <div className="glass-panel-strong rounded-[26px] px-1.5 py-1.5 flex items-center justify-around">
+        <div className="glass-panel-strong rounded-2xl px-1.5 py-1.5 flex items-center justify-around">
           {MOBILE_PRIMARY.map((id) => {
             const item = NAV_ITEMS.find((n) => n.id === id)!;
             const Icon = item.icon;
@@ -477,14 +542,14 @@ export function AppShell({
               <button
                 key={id}
                 onClick={() => onNavigate(id)}
-                className={`relative flex flex-col items-center justify-center gap-0.5 rounded-2xl px-3 py-1.5 min-w-[58px] transition ${
+                className={`relative flex flex-col items-center justify-center gap-0.5 cp-cut-sm px-3 py-1.5 min-w-[58px] transition-all duration-150 active:scale-95 ${
                   active
-                    ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-950'
-                    : 'text-slate-500 dark:text-slate-400'
+                    ? 'bg-[#fcee0a] text-[#07080c] shadow-[0_0_12px_rgba(252,238,10,0.4)]'
+                    : 'text-zinc-500 dark:text-[#00f0ff]/75'
                 }`}
               >
                 <Icon className="h-4 w-4" />
-                <span className="text-[10px] font-medium leading-none">{item.shortLabel}</span>
+                <span className="text-[10px] font-semibold leading-none">{item.shortLabel}</span>
               </button>
             );
           })}
