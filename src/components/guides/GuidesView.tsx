@@ -1,3 +1,15 @@
+/*
+ * ============================================================================
+ * FILE: src/components/guides/GuidesView.tsx — Story & Platinum Walkthroughs
+ * ============================================================================
+ * In plain English:
+ *   Houses two separate reading tracks:
+ *     1. Story 100% Guide (chronological tips from Chapter 1 to cleanup).
+ *     2. Platinum Trophy Guide (strategy, warnings, and trophy walkthroughs).
+ *   Lets you bookmark important sections and jump directly from any guide
+ *   section to its matching trophy or checklist item.
+ * ============================================================================
+ */
 import { useEffect, useState } from 'react';
 import {
   Bookmark,

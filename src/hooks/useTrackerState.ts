@@ -1,3 +1,22 @@
+/*
+ * ============================================================================
+ * FILE: src/hooks/useTrackerState.ts — The Memory Brain of the Tracker
+ * ============================================================================
+ * In plain English:
+ *   Every time you press a button to increment a counter, mark a mission done,
+ *   unlock a trophy, add a map pin, write a journal entry, or change a setting,
+ *   this file updates the app's live memory safely.
+ *
+ *   It also handles smart extras automatically:
+ *     - Auto-syncs linked trophies when checklist targets are reached.
+ *     - Auto-unlocks the Platinum trophy once all other 54 trophies are earned.
+ *     - Records recent activity history and progress chart points.
+ *     - Supports "Undo" after resets or backup imports.
+ *     - Plays subtle Cyberpunk 2077 HUD sound effects for key actions.
+ *     - Wipes any old browser local-save data so cloud stays the single source
+ *       of truth.
+ * ============================================================================
+ */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CHECKLIST_ITEMS, CHECKLIST_MAP } from '../data/checklist';
 import { DRONE_VANS, WAINK_CATEGORIES } from '../data/companion';

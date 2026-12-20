@@ -1,3 +1,12 @@
+/*
+ * ============================================================================
+ * FILE: src/components/common/GlassBadge.tsx — Small Colored Status Label Pill
+ * ============================================================================
+ * In plain English:
+ *   A reusable mini label (like "Story 100%", "Unlocked", "Confirmed", or
+ *   "Slot 1-2") with consistent colors so badges look unified across all views.
+ * ============================================================================
+ */
 import type { ReactNode } from 'react';
 
 type BadgeTone = 'neutral' | 'success' | 'warning' | 'danger' | 'amber' | 'info' | 'vice' | 'platinum';

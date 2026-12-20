@@ -1,3 +1,20 @@
+/*
+ * ============================================================================
+ * FILE: src/components/map/MapView.tsx — Interactive Leonida Map Screen
+ * ============================================================================
+ * In plain English:
+ *   Powers the zoomable, pannable map of Leonida built with the Leaflet map
+ *   library and crisp multi-resolution map tiles (credited to gtadb.org, CC BY 4.0).
+ *   Lets you:
+ *     - Zoom from the full island down to individual Vice City streets.
+ *     - Group nearby pins into numbered clusters when zoomed out.
+ *     - Click any pin to open its detail card, copy coordinates, mark it done,
+ *       or jump to its matching Checklist / Trophy entry.
+ *     - Add your own custom pins, move pins, measure distances, and build
+ *       shortest-path collection routes (like the 8-stop Vault Loop).
+ *     - Safely escape all user text so imported pins can never run harmful code.
+ * ============================================================================
+ */
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { useEffect, useMemo, useRef, useState } from 'react';

@@ -1,3 +1,14 @@
+/*
+ * ============================================================================
+ * FILE: src/components/planner/PlannerView.tsx — Post-Story Cleanup Planner
+ * ============================================================================
+ * In plain English:
+ *   Helps you finish remaining activities efficiently after the main story.
+ *   Groups incomplete requirements and trophies by map region (like Vice City,
+ *   Port Gellhorn, Leonida Keys) and highlights "high efficiency" tasks that
+ *   advance both Story 100% and a trophy at the same time.
+ * ============================================================================
+ */
 import { useMemo, useState } from 'react';
 import {
   Check,

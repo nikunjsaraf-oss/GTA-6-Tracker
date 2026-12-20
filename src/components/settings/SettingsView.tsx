@@ -1,3 +1,18 @@
+/*
+ * ============================================================================
+ * FILE: src/components/settings/SettingsView.tsx — App Settings, Backups & Reset
+ * ============================================================================
+ * In plain English:
+ *   Controls how the app looks, sounds, and manages your cloud-synced data:
+ *     - Google Sign-In & instant Firebase Cloud Sync card.
+ *     - Theme (Light / Dark / System), Auto-Sync, Spoiler-Free, Compact Mode,
+ *       Milestone Celebrations, and Cyberpunk HUD Sound Effects (+ Test button).
+ *     - Export/Import JSON backups (safely validated and capped at 2 MB).
+ *     - Printable PDF summary of remaining Story 100% & Trophy items.
+ *     - Reset buttons (with confirmation dialogs and instant Undo support).
+ *     - Session Milestone Snapshots (save/restore quick checkpoints).
+ * ============================================================================
+ */
 import { useRef, useState } from 'react';
 import {
   Camera,

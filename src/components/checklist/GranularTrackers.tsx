@@ -1,3 +1,16 @@
+/*
+ * ============================================================================
+ * FILE: src/components/checklist/GranularTrackers.tsx — Detailed Sub-Trackers
+ * ============================================================================
+ * In plain English:
+ *   Inside certain Story 100% checklist cards, a single number isn't enough.
+ *   This file provides mini check-grids for:
+ *     - All 14 Drone Race vans (Races 1, 2, and 3 for each van).
+ *     - Shooting Range medal tiers across venues.
+ *     - WAiNK photography categories (landmarks, sculptures, billboards, etc.).
+ *   Updating any cell automatically updates the parent requirement's total.
+ * ============================================================================
+ */
 import { Check, Minus, Plus } from 'lucide-react';
 import { DRONE_VANS, SHOOTING_COURSES, WAINK_CATEGORIES } from '../../data/companion';
 

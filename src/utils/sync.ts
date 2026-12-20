@@ -1,3 +1,17 @@
+/*
+ * ============================================================================
+ * FILE: src/utils/sync.ts — Smart Link Between Story 100% and Trophies
+ * ============================================================================
+ * In plain English:
+ *   Many GTA VI activities count toward BOTH Story 100% and a PS5 trophy at
+ *   the same time (for example: scanning 100 vehicles unlocks "Whip It Good",
+ *   clearing 5 bank vaults unlocks "Maximum Withdrawal", and completing all
+ *   35 checklist requirements unlocks "A Long Road").
+ *
+ *   This file holds those exact rules and automatically updates or unlocks
+ *   the matching trophy so you don't have to mark the same work twice.
+ * ============================================================================
+ */
 import { CHECKLIST_ITEMS } from '../data/checklist';
 import { TROPHY_MAP } from '../data/trophies';
 import type { TrackerState } from '../types';

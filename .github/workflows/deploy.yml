@@ -1,4 +1,16 @@
 
+# =============================================================================
+# FILE: .github/workflows/deploy.yml — Automatic Website Check & Publisher
+# =============================================================================
+# In plain English:
+#   Whenever new code is pushed to the "main" branch on GitHub, this robot
+#   automatically:
+#     1. Downloads the code and installs the required packages.
+#     2. Checks for typing mistakes (typecheck).
+#     3. Runs all 27 automated safety, math, and data tests (npm test).
+#     4. Builds the finished website (npm run build).
+#     5. Publishes the live site to GitHub Pages only if every step succeeds.
+# =============================================================================
 name: Deploy GTA 6 Tracker
 
 on:

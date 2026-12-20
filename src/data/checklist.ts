@@ -1,3 +1,14 @@
+/*
+ * ============================================================================
+ * FILE: src/data/checklist.ts — Master Database of All 35 Story 100% Items
+ * ============================================================================
+ * In plain English:
+ *   The complete list of every requirement that counts toward 100% Story
+ *   Completion in GTA VI. Each entry stores its name, exact official menu
+ *   order, group weight (adding up to exactly 100%), required count, step-by-step
+ *   instructions, tips, linked trophies, and guide sources.
+ * ============================================================================
+ */
 import type { ChecklistItem } from '../types';
 
 // Exact 35 requirements from GTA VI's official in-game 100% Completion Checklist

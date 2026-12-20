@@ -1,3 +1,15 @@
+/*
+ * ============================================================================
+ * FILE: src/components/dashboard/AnalyticsCharts.tsx — Visual Progress Graphs
+ * ============================================================================
+ * In plain English:
+ *   Draws the lightweight built-in charts shown on the Dashboard:
+ *     - A line graph tracking your Story 100% and Trophy climb over time.
+ *     - A donut chart estimating how much remaining time falls into each
+ *       major category (Robberies, Collectibles, Skill/Races, Discovery).
+ *   Drawn with simple SVG shapes so no heavy charting library is needed.
+ * ============================================================================
+ */
 import { useMemo } from 'react';
 import { CHECKLIST_ITEMS } from '../../data/checklist';
 import type { TrackerState } from '../../types';

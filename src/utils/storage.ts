@@ -1,3 +1,20 @@
+/*
+ * ============================================================================
+ * FILE: src/utils/storage.ts — Safe Data Creation, Cleaning & Backup Helpers
+ * ============================================================================
+ * In plain English:
+ *   This file builds a brand-new blank tracker, exports your progress as a
+ *   downloadable JSON backup file, converts backups to/from portable Sync Codes,
+ *   and acts as a strict "security guard" whenever data is imported.
+ *
+ *   Why the security guard matters:
+ *     If someone uploads a broken, outdated, or tampered backup file, our
+ *     cleaner checks every number (blocking impossible values like infinity or
+ *     negatives), verifies every date and category name, blocks dangerous
+ *     property names, trims oversized text, and drops malformed map pins so
+ *     the app can never crash or lose sync with the cloud.
+ * ============================================================================
+ */
 import { CHECKLIST_ITEMS } from '../data/checklist';
 import { TROPHIES } from '../data/trophies';
 import type {

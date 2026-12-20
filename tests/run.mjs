@@ -1,3 +1,13 @@
+/*
+ * ============================================================================
+ * FILE: tests/run.mjs — Automated Test Launcher
+ * ============================================================================
+ * In plain English:
+ *   When you run "npm test" (or when GitHub builds the website automatically),
+ *   this script temporarily prepares our test file (tests/regression.ts) in a
+ *   clean scratch folder, runs every automated check, and cleans up after itself.
+ * ============================================================================
+ */
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';

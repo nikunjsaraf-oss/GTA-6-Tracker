@@ -1,3 +1,16 @@
+/*
+ * ============================================================================
+ * FILE: src/components/trophies/TrophiesView.tsx — All 55 PS5 Trophies Screen
+ * ============================================================================
+ * In plain English:
+ *   Shows the complete GTA VI PS5 trophy list (1 Platinum, 2 Gold, 6 Silver,
+ *   46 Bronze). Supports searching, filtering by grade/status/hidden/missable,
+ *   Spoiler-Free blurring for the 28 hidden trophies, status tracking
+ *   (Not Started / In Progress / Unlocked), expandable walkthrough guides,
+ *   personal notes, and direct links to matching checklist items and map pins.
+ *   The Platinum trophy unlocks automatically once the other 54 are checked.
+ * ============================================================================
+ */
 import { useEffect, useMemo, useState } from 'react';
 import {
   Award,

@@ -1,3 +1,17 @@
+/*
+ * ============================================================================
+ * FILE: src/index.css — Visual Design & Cyberpunk 2077 Theme Stylesheet
+ * ============================================================================
+ * In plain English:
+ *   Controls the entire look and feel of the app:
+ *     - Colors for Dark Mode (Night City Cyber Yellow #fcee0a, Cyan #00f0ff,
+ *       Crimson #ff2a6d on void black) and Light Mode (clean daylight variant).
+ *     - Futuristic fonts (Rajdhani headings, JetBrains Mono counters, Inter text).
+ *     - Chamfered 45-degree angled corners and corner L-bracket HUD accents.
+ *     - Smooth scroll-in animations (respecting "Reduce Motion" preferences).
+ *     - Clean Leaflet map styling (without blurry GPU filters on zoom tiles).
+ * ============================================================================
+ */
 @import "tailwindcss";
 
 @custom-variant dark (&:where(.dark, .dark *));

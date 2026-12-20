@@ -1,3 +1,13 @@
+/*
+ * ============================================================================
+ * FILE: src/data/trophySubChecklists.ts — Mini Checklists Inside Trophy Cards
+ * ============================================================================
+ * In plain English:
+ *   Some trophies require visiting multiple spots or finishing a small set of
+ *   steps. This file stores those individual mini checkboxes so you can track
+ *   exactly which ones you already completed.
+ * ============================================================================
+ */
 import type { ChecklistSubItem } from '../types';
 
 export const TROPHY_SUB_CHECKLISTS: Record<string, ChecklistSubItem[]> = {

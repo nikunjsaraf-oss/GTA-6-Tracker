@@ -1,3 +1,14 @@
+/*
+ * ============================================================================
+ * FILE: src/utils/format.ts — Friendly Text, Numbers, Time & Color Labels
+ * ============================================================================
+ * In plain English:
+ *   This small helper turns raw data values into clean, human-readable text
+ *   and matching badge colors (for example: showing "$250,000" instead of
+ *   "250000", "2h ago" instead of a raw timestamp, "3h 30m" instead of "210",
+ *   and consistent labels/colors for Platinum, Gold, Silver, and Bronze).
+ * ============================================================================
+ */
 import type { ConfidenceLabel, MissableRisk, TrophyGrade } from '../types';
 
 export function formatNumber(value: number, isCurrency?: boolean): string {

@@ -1,3 +1,14 @@
+/*
+ * ============================================================================
+ * FILE: src/data/mapPins.ts — Map Pin Coordinates, Categories & Route Logic
+ * ============================================================================
+ * In plain English:
+ *   Contains the 64 built-in Leonida map pins (calibrated to real in-game
+ *   positions using CC BY 4.0 data from gtadb.org), category icons/colors,
+ *   region zoom presets (Vice City, Port Gellhorn, Keys, etc.), pin clustering
+ *   for clean zoomed-out views, and the shortest-path route builder.
+ * ============================================================================
+ */
 import type { MapPin, MapPinCategory, TrackerState } from '../types';
 
 export const MAP_WIDTH = 768;
