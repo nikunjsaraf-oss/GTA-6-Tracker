@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://gta-6-tracker.nikunjsaraf2001.workers.dev/sitemap.xml
+Sitemap: https://gta-6-tracker.nikk22.workers.dev/sitemap.xml

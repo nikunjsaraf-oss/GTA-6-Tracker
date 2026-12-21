@@ -2,7 +2,7 @@
 
 A modern, open-source companion web app for tracking **GTA VI 100% Story Completion** and **all 55 PlayStation 5 trophies**, featuring an interactive Leonida map, **9 customizable visual themes**, instant Google/Firebase cloud sync with Stale-While-Revalidate instant reload, synthesized Web Audio HUD sound effects, and automated regression testing.
 
-**Live App:** https://gta-6-tracker.nikunjsaraf2001.workers.dev/ *(hosted on Cloudflare Pages)*  
+**Live App:** https://gta-6-tracker.nikk22.workers.dev/ *(hosted on Cloudflare Pages)*  
 **Creator:** Nikunj Saraf — [Instagram (@nikunj.saraf.22)](https://www.instagram.com/nikunj.saraf.22/) · [GitHub](https://github.com/nikunjsaraf-oss)
 
 ---
