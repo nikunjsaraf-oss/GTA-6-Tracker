@@ -233,6 +233,10 @@ export function App() {
     tracker.notify(`Theme: ${next}`, undefined, 'info');
   };
 
+  // Show shimmer skeletons ONLY when there is no instant SWR mirror cache yet and cloud is still resolving.
+  const isHydrating =
+    (!cloud.authReady || (Boolean(cloud.user) && !cloud.cloudHydrated)) && !tracker.hasSwrCache;
+
   return (
     <>
       <AppShell
@@ -268,6 +272,8 @@ export function App() {
         analytics={tracker.analytics}
         storageError={tracker.storageError}
         cloudUser={cloud.user}
+        authReady={cloud.authReady}
+        isHydrating={isHydrating}
         cloudStatus={cloud.status}
         onCloudSignIn={cloud.signIn}
         onCloudSyncNow={cloud.syncNow}
@@ -278,6 +284,7 @@ export function App() {
             <DashboardView
               state={tracker.state}
               analytics={tracker.analytics}
+              isHydrating={isHydrating}
               onNavigate={navigate}
               onChangeChapter={tracker.setCurrentChapter}
               onJumpToChecklist={jumpToChecklist}

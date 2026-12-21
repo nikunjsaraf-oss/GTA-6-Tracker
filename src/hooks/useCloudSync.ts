@@ -27,6 +27,7 @@ import {
   watchAuthState,
 } from '../lib/firebase';
 import type { TrackerState } from '../types';
+import { clearSwrCache, writeSwrCache } from '../utils/swrCache';
 
 export type CloudSyncStatus =
   | 'signed_out'
@@ -57,7 +58,9 @@ export function useCloudSync({
   onNotify: (title: string, detail?: string, tone?: 'info' | 'success' | 'warning') => void;
 }) {
   const [user, setUser] = useState<User | null>(null);
-  const [status, setStatus] = useState<CloudSyncStatus>('signed_out');
+  const [authReady, setAuthReady] = useState(false);
+  const [cloudHydrated, setCloudHydrated] = useState(false);
+  const [status, setStatus] = useState<CloudSyncStatus>('connecting');
   const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isOnline, setIsOnline] = useState(() =>
@@ -107,13 +110,20 @@ export function useCloudSync({
         const prevUid = lastUidRef.current;
         const nextUid = u?.uid ?? null;
         if (prevUid !== null && prevUid !== nextUid) {
-          // Wipe previous user's in-memory progress/notes on sign-out or account switch
+          // Wipe previous user's in-memory progress and SWR mirror on sign-out or account switch
+          clearSwrCache(prevUid);
+          onResetSessionState();
+        } else if (nextUid === null) {
+          // Signed out on boot: clear any stale SWR mirror immediately
+          clearSwrCache();
           onResetSessionState();
         }
         lastUidRef.current = nextUid;
         setUser(u);
+        setAuthReady(true);
         if (!u) {
           initialHydratedRef.current = false;
+          setCloudHydrated(false);
           lastPushedSavedAtRef.current = null;
           lastAppliedCloudSavedAtRef.current = null;
           queuedPushStateRef.current = null;
@@ -121,6 +131,7 @@ export function useCloudSync({
           setErrorMsg(null);
           setStatus('signed_out');
         } else {
+          setCloudHydrated(false);
           setStatus(navigator.onLine ? 'connecting' : 'offline');
         }
       });
@@ -151,6 +162,8 @@ export function useCloudSync({
         queuedPushStateRef.current = null;
         const savedAt = await pushCloudState(u.uid, current);
         lastPushedSavedAtRef.current = savedAt;
+        // Keep the instant-load SWR mirror cache synced with the latest verified cloud write.
+        writeSwrCache(u.uid, current);
         current = queuedPushStateRef.current;
       }
       setLastSyncedAt(new Date().toISOString());
@@ -176,11 +189,13 @@ export function useCloudSync({
         // First snapshot after sign-in: always hydrate from cloud if a cloud save exists
         if (!initialHydratedRef.current) {
           initialHydratedRef.current = true;
+          setCloudHydrated(true);
           if (!cloud) {
             void doPush(user, local);
             return;
           }
           lastAppliedCloudSavedAtRef.current = cloud.summary.savedAt;
+          writeSwrCache(user.uid, cloud.state);
           if (cloud.summary.savedAt !== local.lastSavedAt) {
             onApplyCloudState(cloud.state);
           }
@@ -201,6 +216,7 @@ export function useCloudSync({
           return;
         }
         lastAppliedCloudSavedAtRef.current = cloud.summary.savedAt;
+        writeSwrCache(user.uid, cloud.state);
         onApplyCloudState(cloud.state);
         setLastSyncedAt(new Date().toISOString());
         setStatus('synced');
@@ -315,6 +331,8 @@ export function useCloudSync({
 
   return {
     user,
+    authReady,
+    cloudHydrated,
     status,
     lastSyncedAt,
     errorMsg,

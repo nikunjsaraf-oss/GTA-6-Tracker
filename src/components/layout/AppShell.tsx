@@ -68,6 +68,8 @@ interface AppShellProps {
   analytics: TrackerAnalytics;
   storageError: string | null;
   cloudUser: User | null;
+  authReady: boolean;
+  isHydrating: boolean;
   cloudStatus: CloudSyncStatus;
   onCloudSignIn: () => void;
   onCloudSyncNow: () => void;
@@ -114,6 +116,8 @@ export function AppShell({
   analytics,
   storageError,
   cloudUser,
+  authReady,
+  isHydrating,
   cloudStatus,
   onCloudSignIn,
   onCloudSyncNow,
@@ -218,6 +222,11 @@ export function AppShell({
     <div className="relative min-h-screen">
       <div className="ambient-backdrop" aria-hidden="true" />
 
+      {/* Subtle Apple/Netflix-style background revalidation bar while syncing live cloud data */}
+      {(cloudStatus === 'connecting' || cloudStatus === 'syncing' || isHydrating) && (
+        <div className="sync-pulse-bar" aria-hidden="true" />
+      )}
+
       {/* Apple-style Scroll Progress Bar */}
       <div
         aria-hidden="true"
@@ -277,14 +286,18 @@ export function AppShell({
               <div className="space-y-1">
                 <div className="flex items-center justify-between text-[11px]">
                   <span className="text-slate-500 dark:text-slate-400 font-medium">Story 100%</span>
-                  <span className="font-bold tabular-nums">
-                    {analytics.story100WeightedPercent.toFixed(1)}%
-                  </span>
+                  {isHydrating ? (
+                    <span className="hud-skeleton h-3.5 w-11" aria-label="Loading Story 100%" />
+                  ) : (
+                    <span className="font-bold tabular-nums">
+                      {analytics.story100WeightedPercent.toFixed(1)}%
+                    </span>
+                  )}
                 </div>
                 <div className="relative h-1.5 bg-zinc-500/20 overflow-hidden">
                   <div
-                    className="relative h-full bg-[#d91c52] dark:bg-[#ff2a6d] shadow-[0_0_8px_rgba(255,42,109,0.55)] transition-all duration-500"
-                    style={{ width: `${Math.min(100, analytics.story100WeightedPercent)}%` }}
+                    className={`relative h-full bg-[#d91c52] dark:bg-[#ff2a6d] shadow-[0_0_8px_rgba(255,42,109,0.55)] transition-all duration-500 ${isHydrating ? 'opacity-40' : ''}`}
+                    style={{ width: `${isHydrating ? 100 : Math.min(100, analytics.story100WeightedPercent)}%` }}
                   />
                 </div>
               </div>
@@ -292,9 +305,13 @@ export function AppShell({
               <div className="space-y-1">
                 <div className="flex items-center justify-between text-[11px]">
                   <span className="text-slate-500 dark:text-slate-400 font-medium">Platinum</span>
-                  <span className="font-bold tabular-nums">
-                    {analytics.trophiesUnlocked}/{analytics.trophiesTotal}
-                  </span>
+                  {isHydrating ? (
+                    <span className="hud-skeleton h-3.5 w-11" aria-label="Loading Platinum progress" />
+                  ) : (
+                    <span className="font-bold tabular-nums">
+                      {analytics.trophiesUnlocked}/{analytics.trophiesTotal}
+                    </span>
+                  )}
                 </div>
                 <div className="relative h-1.5 bg-zinc-500/20 overflow-hidden">
                   <div
@@ -519,7 +536,7 @@ export function AppShell({
               </div>
             </div>
 
-            {!cloudUser && cloudStatus !== 'connecting' && (
+            {authReady && !cloudUser && (
               <div className="mx-3.5 sm:mx-6 mb-2 flex flex-wrap items-center justify-between gap-2 border border-[#c7a800]/50 dark:border-[#fcee0a]/45 bg-[#fcee0a]/10 px-3.5 py-2 text-xs text-zinc-900 dark:text-[#fcee0a]">
                 <span className="font-mono text-[11px]">
                   NOT SIGNED IN // Progress is session-only until you sign in with Google.
@@ -630,7 +647,7 @@ export function AppShell({
                         return (
                           <button
                             key={item.id}
-                            style={{ animationDelay: `${(gi * 3 + idx) * 24}ms` }}
+                            style={{ animationDelay: `${(gi * 3 + idx) * 12}ms` }}
                             onClick={() => {
                               playSfx('nav');
                               onNavigate(item.id);
@@ -797,8 +814,8 @@ export function AppShell({
         </div>
       )}
 
-      {/* Mobile Floating Dock */}
-      <nav className="lg:hidden fixed bottom-2.5 inset-x-3 z-40 safe-bottom">
+      {/* Mobile Floating Dock (safe-area aware for iPhone Safari & standalone PWA) */}
+      <nav className="lg:hidden fixed bottom-[max(0.75rem,env(safe-area-inset-bottom))] inset-x-3 z-40">
         <div className="hud-panel-strong rounded-2xl px-1.5 py-1.5 flex items-center justify-around">
           {MOBILE_PRIMARY.map((id) => {
             const item = NAV_ITEMS.find((n) => n.id === id)!;

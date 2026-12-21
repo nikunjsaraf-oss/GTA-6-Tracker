@@ -27,7 +27,6 @@ import type {
   HistoryEntry,
   JournalEntry,
   MapPin,
-  SnapshotEntry,
   ThemeMode,
   TrackerState,
   TrophyStatus,
@@ -35,11 +34,11 @@ import type {
 import { computeAnalytics, PLATINUM_TROPHY_ID } from '../utils/progress';
 import {
   createInitialState,
-  sanitizeAndMergeState,
   sanitizeCustomPins,
   sanitizePinOverrides,
   STORAGE_KEY,
 } from '../utils/storage';
+import { clearSwrCache, readSwrCache } from '../utils/swrCache';
 import { applyChecklistToTrophySync } from '../utils/sync';
 import { playSfx, setSfxEnabled } from '../utils/sfx';
 
@@ -69,7 +68,15 @@ function pushHistory(
 }
 
 export function useTrackerState() {
-  const [state, setState] = useState<TrackerState>(() => createInitialState());
+  const initialSwrRef = useRef<{ uid: string; state: TrackerState } | null>(null);
+  if (initialSwrRef.current === null) {
+    // Load the read-only cloud mirror once on boot so returning users never see a 0% flash.
+    initialSwrRef.current = readSwrCache();
+  }
+  const [hasSwrCache, setHasSwrCache] = useState<boolean>(() => initialSwrRef.current !== null);
+  const [state, setState] = useState<TrackerState>(
+    () => initialSwrRef.current?.state ?? createInitialState()
+  );
   const [storageError] = useState<string | null>(null);
   const [toasts, setToasts] = useState<ToastNotice[]>([]);
   const [celebration, setCelebration] = useState<{ title: string; subtitle: string } | null>(null);
@@ -1033,66 +1040,6 @@ export function useTrackerState() {
     }));
   }, []);
 
-  const saveSnapshot = useCallback(
-    (rawName: string) => {
-      const name = rawName.trim() || `Snapshot (${new Date().toLocaleDateString()})`;
-      setState((prev) => {
-        const snapAnalytics = computeAnalytics(prev);
-        const lean: TrackerState = { ...prev, snapshots: [] };
-        const entry: SnapshotEntry = {
-          id: makeId('snap'),
-          name,
-          createdAt: new Date().toISOString(),
-          storyPercent: snapAnalytics.story100WeightedPercent,
-          trophiesUnlocked: snapAnalytics.trophiesUnlocked,
-          stateJson: JSON.stringify(lean),
-        };
-        return {
-          ...prev,
-          lastSavedAt: new Date().toISOString(),
-          snapshots: [entry, ...prev.snapshots].slice(0, 10),
-        };
-      });
-      notify('Snapshot saved', name, 'success');
-    },
-    [notify]
-  );
-
-  const restoreSnapshot = useCallback(
-    (snapshotId: string) => {
-      setState((prev) => {
-        const found = prev.snapshots.find((s) => s.id === snapshotId);
-        if (!found) return prev;
-        stashUndo(prev);
-        try {
-          const parsed = sanitizeAndMergeState(JSON.parse(found.stateJson));
-          const { next } = withAutoPlatinum({
-            ...parsed,
-            snapshots: prev.snapshots,
-            lastSavedAt: new Date().toISOString(),
-          });
-          notify('Snapshot restored', found.name, 'success', {
-            label: 'Undo',
-            onClick: undoLastAction,
-          });
-          return next;
-        } catch {
-          notify('Restore failed', 'Snapshot data could not be read.', 'warning');
-          return prev;
-        }
-      });
-    },
-    [notify, stashUndo, undoLastAction]
-  );
-
-  const deleteSnapshot = useCallback((snapshotId: string) => {
-    setState((prev) => ({
-      ...prev,
-      lastSavedAt: new Date().toISOString(),
-      snapshots: prev.snapshots.filter((s) => s.id !== snapshotId),
-    }));
-  }, []);
-
   const updateSettings = useCallback(
     (patch: Partial<TrackerState['settings']>) => {
       setState((prev) => ({
@@ -1140,6 +1087,7 @@ export function useTrackerState() {
 
   // Silent cloud-state apply (preserves incoming.lastSavedAt so it never triggers a push-back loop)
   const applyCloudState = useCallback((incoming: TrackerState) => {
+    setHasSwrCache(true);
     setState((prev) => {
       let draft: TrackerState = {
         ...incoming,
@@ -1154,6 +1102,8 @@ export function useTrackerState() {
   }, []);
 
   const clearSessionState = useCallback(() => {
+    clearSwrCache();
+    setHasSwrCache(false);
     undoBufferRef.current = null;
     setCanUndo(false);
     setState(createInitialState());
@@ -1212,6 +1162,7 @@ export function useTrackerState() {
 
   return {
     state,
+    hasSwrCache,
     analytics,
     storageError,
     toasts,
@@ -1251,9 +1202,6 @@ export function useTrackerState() {
     toggleManualSaveSlot,
     addJournalEntry,
     deleteJournalEntry,
-    saveSnapshot,
-    restoreSnapshot,
-    deleteSnapshot,
     updateSettings,
     markExported,
     setCurrentChapter,
