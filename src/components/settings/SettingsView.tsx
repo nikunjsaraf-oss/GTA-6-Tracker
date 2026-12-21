@@ -5,12 +5,12 @@
  * In plain English:
  *   Controls how the app looks, sounds, and manages your cloud-synced data:
  *     - Google Sign-In & instant Firebase Cloud Sync card.
- *     - Theme (Light / Dark / System), Auto-Sync, Spoiler-Free, Compact Mode,
- *       Milestone Celebrations, and Cyberpunk HUD Sound Effects (+ Test button).
+ *     - Appearance (Light / Dark / System), 9 Visual Themes, Auto-Sync,
+ *       Spoiler-Free, Compact Mode, Celebrations, and HUD Sound Effects.
  *     - Export/Import JSON backups (safely validated and capped at 2 MB).
  *     - Printable PDF summary of remaining Story 100% & Trophy items.
  *     - Reset buttons (with confirmation dialogs and instant Undo support).
- *     - Session Milestone Snapshots (save/restore quick checkpoints).
+ *     - Creator attribution (Nikunj Saraf · Instagram & GitHub).
  * ============================================================================
  */
 import { useRef, useState } from 'react';
@@ -445,7 +445,7 @@ ${remainingTrophies
             onChange={(val) => onUpdateSettings({ celebrationsEnabled: val })}
           />
           <ToggleRow
-            label="Cyberpunk HUD Sound Effects"
+            label="HUD Sound Effects"
             description="Synthesized Web Audio UI feedback for tabs, counters, trophy unlocks, and contract completions (zero external downloads)."
             checked={state.settings.soundEnabled !== false}
             onChange={(val) => {
@@ -515,7 +515,7 @@ ${remainingTrophies
               onMarkExported();
               onNotify('Backup exported', 'Saved JSON snapshot to your downloads.', 'success');
             }}
-            className="inline-flex items-center gap-2 rounded-full bg-slate-900 text-white dark:bg-white dark:text-slate-950 px-4 py-2 text-xs font-semibold hover:opacity-90 transition"
+            className="inline-flex items-center gap-2 rounded-[var(--radius-btn)] bg-[var(--accent-primary-btn)] text-[var(--accent-on-primary)] px-4 py-2 text-xs font-semibold hover:opacity-90 transition"
           >
             <Download className="h-3.5 w-3.5" />
             Export Backup (JSON)
@@ -578,8 +578,29 @@ ${remainingTrophies
         </div>
       </section>
 
-      <div className="text-center text-[11px] font-mono text-[var(--text-muted)] py-1">
-        GTA VI // OS · Build v{APP_VERSION} · Theme <code>{activeVisualTheme}</code> · Cache <code>{SW_CACHE_NAME}</code>
+      <div className="text-center space-y-1.5 py-2 text-[11px] font-mono text-[var(--text-muted)]">
+        <div>
+          GTA VI Tracker · Build v{APP_VERSION} · Theme <code>{activeVisualTheme}</code> · Cache <code>{SW_CACHE_NAME}</code>
+        </div>
+        <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
+          <span>Created by <strong className="text-[var(--text-primary)] font-semibold">Nikunj Saraf</strong></span>
+          <a
+            href="https://www.instagram.com/nikunj.saraf.22/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-[var(--accent-secondary-ink)] hover:underline"
+          >
+            Instagram (@nikunj.saraf.22)
+          </a>
+          <a
+            href="https://github.com/nikunjsaraf-oss/GTA-6-Tracker"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-[var(--accent-secondary-ink)] hover:underline"
+          >
+            GitHub
+          </a>
+        </div>
       </div>
 
       {/* Confirm Reset Modal */}

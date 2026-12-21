@@ -73,7 +73,6 @@ export function createInitialState(): TrackerState {
     bookmarkedGuideIds: [],
     history: [],
     journal: [],
-    snapshots: [],
     droneMatrix: {},
     shootingMatrix: {},
     wainkCounts: {
@@ -288,19 +287,6 @@ export function sanitizeAndMergeState(input: unknown): TrackerState {
     ? obj.journal
         .filter((j) => j && typeof j === 'object' && typeof j.id === 'string' && typeof j.title === 'string')
         .slice(0, 200)
-    : [];
-
-  base.snapshots = Array.isArray(obj.snapshots)
-    ? obj.snapshots
-        .filter(
-          (sn) =>
-            sn &&
-            typeof sn === 'object' &&
-            typeof sn.id === 'string' &&
-            typeof sn.name === 'string' &&
-            typeof sn.stateJson === 'string'
-        )
-        .slice(0, 12)
     : [];
 
   if (obj.droneMatrix && typeof obj.droneMatrix === 'object') {

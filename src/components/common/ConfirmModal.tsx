@@ -4,8 +4,8 @@
  * ============================================================================
  * In plain English:
  *   A reusable confirmation dialog shown before risky actions like resetting
- *   your checklist, clearing your journal, restoring a snapshot, or overwriting
- *   progress with an imported backup file.
+ *   your checklist, clearing your journal, or overwriting progress with an
+ *   imported backup file.
  * ============================================================================
  */
 import { AlertTriangle, X } from 'lucide-react';

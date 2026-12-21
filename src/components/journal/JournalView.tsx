@@ -94,7 +94,7 @@ export function JournalView({
               onClick={() => setSubTab(id)}
               className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition ${
                 subTab === id
-                  ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-950'
+                  ? 'bg-[var(--accent-primary-btn)] text-[var(--accent-on-primary)]'
                   : 'text-slate-600 dark:text-slate-300 hover:bg-slate-500/10'
               }`}
             >

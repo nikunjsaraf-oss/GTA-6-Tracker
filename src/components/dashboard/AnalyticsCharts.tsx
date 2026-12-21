@@ -24,15 +24,10 @@ export function AnalyticsCharts({
   currentStoryPct: number;
   currentTrophies: number;
 }) {
-  // Build timeline from recorded progressHistory + snapshots + current state
+  // Build timeline from recorded progressHistory + current state
   const points = useMemo(() => {
     const merged = [
       ...state.progressHistory,
-      ...state.snapshots.map((s) => ({
-        timestamp: s.createdAt,
-        storyPercent: s.storyPercent,
-        trophiesUnlocked: s.trophiesUnlocked,
-      })),
       {
         timestamp: new Date().toISOString(),
         storyPercent: currentStoryPct,
@@ -49,7 +44,7 @@ export function AnalyticsCharts({
       ];
     }
     return trimmed;
-  }, [state.progressHistory, state.snapshots, currentStoryPct, currentTrophies]);
+  }, [state.progressHistory, currentStoryPct, currentTrophies]);
 
   // Remaining hours donut breakdown across 4 clean buckets
   const buckets = useMemo(() => {
@@ -104,7 +99,7 @@ export function AnalyticsCharts({
           <div>
             <h2 className="text-sm font-bold tracking-tight">Progress Trajectory</h2>
             <p className="text-[11px] text-slate-500 dark:text-slate-400">
-              Recorded automatically as you update tasks &amp; snapshots.
+              Recorded automatically as you update your progress.
             </p>
           </div>
           <div className="flex items-center gap-3 text-[10px] font-medium">

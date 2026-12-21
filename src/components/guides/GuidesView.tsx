@@ -86,7 +86,7 @@ export function GuidesView({
               onClick={() => setTab('story_100')}
               className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
                 tab === 'story_100'
-                  ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-950'
+                  ? 'bg-[var(--accent-primary-btn)] text-[var(--accent-on-primary)]'
                   : 'text-slate-600 dark:text-slate-300 hover:bg-slate-500/10'
               }`}
             >
@@ -96,7 +96,7 @@ export function GuidesView({
               onClick={() => setTab('platinum')}
               className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
                 tab === 'platinum'
-                  ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-950'
+                  ? 'bg-[var(--accent-primary-btn)] text-[var(--accent-on-primary)]'
                   : 'text-slate-600 dark:text-slate-300 hover:bg-slate-500/10'
               }`}
             >
@@ -106,7 +106,7 @@ export function GuidesView({
               onClick={() => setTab('community')}
               className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
                 tab === 'community'
-                  ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-950'
+                  ? 'bg-[var(--accent-primary-btn)] text-[var(--accent-on-primary)]'
                   : 'text-slate-600 dark:text-slate-300 hover:bg-slate-500/10'
               }`}
             >

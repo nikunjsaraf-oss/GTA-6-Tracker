@@ -313,7 +313,7 @@ export function TrophiesView({
               onClick={() => setStatusFilter(v)}
               className={`rounded-full px-3 py-1 text-[11px] font-medium transition ${
                 statusFilter === v
-                  ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-950'
+                  ? 'bg-[var(--accent-primary-btn)] text-[var(--accent-on-primary)]'
                   : 'hud-btn text-slate-600 dark:text-slate-300'
               }`}
             >

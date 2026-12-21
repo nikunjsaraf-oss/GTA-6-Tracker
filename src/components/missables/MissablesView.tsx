@@ -120,7 +120,7 @@ export function MissablesView({
             onClick={() => setFilter(opt.id)}
             className={`rounded-full px-3 py-1.5 text-xs font-medium transition ${
               filter === opt.id
-                ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-950'
+                ? 'bg-[var(--accent-primary-btn)] text-[var(--accent-on-primary)]'
                 : 'hud-btn text-slate-600 dark:text-slate-300'
             }`}
           >

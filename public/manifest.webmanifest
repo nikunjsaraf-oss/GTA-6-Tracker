@@ -1,15 +1,16 @@
 {
   "name": "GTA VI Platinum & 100% Tracker",
   "short_name": "GTA VI Tracker",
-  "description": "Offline-ready personal GTA VI PS5 Platinum Trophy and 100% Story Completion tracker.",
-  "start_url": "/",
+  "description": "Free GTA VI PS5 Platinum Trophy checklist, weighted 100% Story Completion tracker, interactive Leonida map, and guides synced via Firebase Cloud.",
+  "start_url": "./",
+  "scope": "./",
   "display": "standalone",
-  "background_color": "#0b0e14",
-  "theme_color": "#0b0e14",
+  "background_color": "#07080c",
+  "theme_color": "#07080c",
   "orientation": "portrait-primary",
   "icons": [
     {
-      "src": "/icon.svg",
+      "src": "./icon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any maskable"

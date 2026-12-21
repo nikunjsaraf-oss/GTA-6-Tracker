@@ -312,15 +312,6 @@ export interface JournalEntry {
   tags: string[];
 }
 
-export interface SnapshotEntry {
-  id: string;
-  name: string;
-  createdAt: string;
-  storyPercent: number;
-  trophiesUnlocked: number;
-  stateJson: string;
-}
-
 export interface TrackerSettings {
   theme: ThemeMode;
   visualTheme?: VisualThemeId;
@@ -356,7 +347,6 @@ export interface TrackerState {
   bookmarkedGuideIds: string[];
   history: HistoryEntry[];
   journal: JournalEntry[];
-  snapshots: SnapshotEntry[];
   droneMatrix: Record<string, boolean>; // key: `${vanIndex}-${raceNum}` (raceNum 1..3)
   shootingMatrix: Record<string, boolean>; // key: `${courseId}-${tier}`
   wainkCounts: Record<string, number>; // key: landmarks|curiosities|sculptures|billboards|tags
