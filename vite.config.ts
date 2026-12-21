@@ -20,4 +20,20 @@ export default defineConfig({
     port: 5173,
     host: true,
   },
+  build: {
+    chunkSizeWarningLimit: 550,
+    rolldownOptions: {
+      output: {
+        // Split heavy libraries into dedicated cacheable chunks for faster initial mobile loads.
+        manualChunks(id) {
+          if (id.includes('node_modules/firebase')) return 'vendor-firebase';
+          if (id.includes('node_modules/leaflet')) return 'vendor-leaflet';
+          if (id.includes('node_modules/react') || id.includes('node_modules/lucide-react')) {
+            return 'vendor-react';
+          }
+          if (id.includes('/src/data/')) return 'game-data';
+        },
+      },
+    },
+  },
 });

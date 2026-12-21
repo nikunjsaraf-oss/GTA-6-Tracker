@@ -75,6 +75,8 @@ export function useCloudSync({
   const userRef = useRef<User | null>(null);
   userRef.current = user;
   const lastUidRef = useRef<string | null>(null);
+  // Tracks edits made while offline so reconnecting pushes them before accepting an older cloud snapshot.
+  const dirtyOfflineRef = useRef(false);
 
   // Track online/offline transitions
   useEffect(() => {
@@ -115,6 +117,7 @@ export function useCloudSync({
           lastPushedSavedAtRef.current = null;
           lastAppliedCloudSavedAtRef.current = null;
           queuedPushStateRef.current = null;
+          dirtyOfflineRef.current = false;
           setErrorMsg(null);
           setStatus('signed_out');
         } else {
@@ -188,6 +191,8 @@ export function useCloudSync({
 
         // Subsequent live snapshots from another device
         if (!cloud) return;
+        // If this tab has unsynced offline edits, let the pending push win instead of overwriting them.
+        if (dirtyOfflineRef.current) return;
         if (
           cloud.summary.savedAt === lastPushedSavedAtRef.current ||
           cloud.summary.savedAt === lastAppliedCloudSavedAtRef.current ||
@@ -225,10 +230,12 @@ export function useCloudSync({
     if (state.lastSavedAt === lastPushedSavedAtRef.current) return;
 
     if (!isOnline) {
+      dirtyOfflineRef.current = true;
       setStatus('offline');
       return;
     }
 
+    dirtyOfflineRef.current = false;
     void doPush(user, stateRef.current);
   }, [state.lastSavedAt, user, isOnline, doPush]);
 
