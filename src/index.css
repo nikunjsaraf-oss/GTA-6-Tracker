@@ -64,9 +64,9 @@
   --accent-soft-secondary: rgba(0, 140, 163, 0.1);
   --accent-soft-red: rgba(217, 28, 82, 0.1);
 
-  /* Typography */
-  --font-body: "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
-  --font-display: "Rajdhani", "Inter", system-ui, sans-serif;
+  /* Typography (Cyberpunk default: Rajdhani + Chakra Petch) */
+  --font-body: "Chakra Petch", "Inter", system-ui, sans-serif;
+  --font-display: "Rajdhani", "Chakra Petch", system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
   --display-tracking: 0.03em;
   --display-transform: uppercase;
@@ -214,7 +214,8 @@
   --accent-soft-primary: rgba(229, 58, 130, 0.12);
   --accent-soft-secondary: rgba(0, 156, 155, 0.11);
   --accent-soft-red: rgba(242, 108, 47, 0.12);
-  --font-display: "Barlow Condensed", "Rajdhani", sans-serif;
+  --font-display: "Barlow Condensed", "Montserrat", sans-serif;
+  --font-body: "Montserrat", "Inter", system-ui, sans-serif;
   --display-tracking: 0.04em;
   --radius-panel: 16px;
   --radius-well: 12px;
@@ -331,8 +332,8 @@
   --accent-soft-primary: rgba(251, 208, 0, 0.32);
   --accent-soft-secondary: rgba(67, 176, 71, 0.16);
   --accent-soft-red: rgba(229, 37, 33, 0.13);
-  --font-display: "Fredoka", "Inter", system-ui, sans-serif;
-  --font-body: "Fredoka", "Inter", system-ui, sans-serif;
+  --font-display: "Fredoka", "Nunito", system-ui, sans-serif;
+  --font-body: "Nunito", "Inter", system-ui, sans-serif;
   --display-tracking: 0.01em;
   --display-transform: none;
   --btn-transform: none;
@@ -457,7 +458,7 @@
   --accent-soft-secondary: rgba(11, 122, 128, 0.14);
   --accent-soft-red: rgba(184, 59, 94, 0.14);
   --font-display: "Silkscreen", "JetBrains Mono", monospace;
-  --font-body: "JetBrains Mono", ui-monospace, monospace;
+  --font-body: "Pixelify Sans", "JetBrains Mono", monospace;
   --display-tracking: -0.02em;
   --btn-transform: uppercase;
   --radius-panel: 0px;
@@ -545,6 +546,8 @@
  * 5. SYNTHWAVE — 1984 OUTRUN HORIZON
  * ========================================================================== */
 :root[data-theme="synthwave"] {
+  --font-display: "Audiowide", "Exo 2", sans-serif;
+  --font-body: "Exo 2", "Inter", system-ui, sans-serif;
   --bg-canvas: #f5effe;
   --bg-elevated: #fbf8ff;
   --bg-surface: #ffffff;
@@ -691,8 +694,9 @@
   --accent-soft-primary: rgba(21, 128, 61, 0.12);
   --accent-soft-secondary: rgba(15, 118, 110, 0.12);
   --accent-soft-red: rgba(180, 83, 9, 0.12);
-  --font-display: "JetBrains Mono", ui-monospace, monospace;
-  --font-body: "JetBrains Mono", ui-monospace, monospace;
+  --font-display: "Fira Code", ui-monospace, monospace;
+  --font-body: "Fira Code", ui-monospace, monospace;
+  --font-mono: "Fira Code", ui-monospace, monospace;
   --display-tracking: 0.01em;
   --display-transform: none;
   --btn-transform: uppercase;
@@ -807,7 +811,8 @@
   --accent-soft-primary: rgba(79, 70, 229, 0.1);
   --accent-soft-secondary: rgba(2, 132, 199, 0.09);
   --accent-soft-red: rgba(225, 29, 72, 0.09);
-  --font-display: "Inter", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  --font-display: "Plus Jakarta Sans", "Inter", system-ui, sans-serif;
+  --font-body: "Inter", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
   --display-tracking: -0.025em;
   --display-transform: none;
   --btn-transform: none;
@@ -918,7 +923,8 @@
   --accent-soft-primary: rgba(37, 99, 235, 0.11);
   --accent-soft-secondary: rgba(2, 132, 199, 0.1);
   --accent-soft-red: rgba(225, 29, 72, 0.1);
-  --font-display: "Inter", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  --font-display: "DM Sans", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  --font-body: "DM Sans", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
   --display-tracking: -0.02em;
   --display-transform: none;
   --btn-transform: none;
@@ -1029,7 +1035,8 @@
   --accent-soft-primary: #f4f4f5;
   --accent-soft-secondary: #f4f4f5;
   --accent-soft-red: #f4f4f5;
-  --font-display: "Inter", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  --font-display: "Instrument Sans", "IBM Plex Sans", system-ui, sans-serif;
+  --font-body: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
   --display-tracking: -0.03em;
   --display-transform: none;
   --btn-transform: none;

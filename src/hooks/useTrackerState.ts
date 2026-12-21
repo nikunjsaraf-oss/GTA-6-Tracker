@@ -12,7 +12,7 @@
  *     - Auto-unlocks the Platinum trophy once all other 54 trophies are earned.
  *     - Records recent activity history and progress chart points.
  *     - Supports "Undo" after resets or backup imports.
- *     - Plays subtle Cyberpunk 2077 HUD sound effects for key actions.
+ *     - Plays subtle Web Audio HUD sound effects for key actions.
  *     - Wipes any old browser local-save data so cloud stays the single source
  *       of truth.
  * ============================================================================

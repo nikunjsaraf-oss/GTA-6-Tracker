@@ -19,7 +19,7 @@ import { Component, lazy, Suspense, useEffect, useState, type ReactNode } from '
 import { CelebrationModal, ToastStack } from './components/common/OverlayFeedback';
 import { AppShell } from './components/layout/AppShell';
 import { SearchModal } from './components/layout/SearchModal';
-import { CheatSheetModal } from './components/session/CheatSheetModal';
+import { ReferenceModal } from './components/session/ReferenceModal';
 import { SessionDrawer } from './components/session/SessionDrawer';
 import { useTrackerState } from './hooks/useTrackerState';
 import { useCloudSync } from './hooks/useCloudSync';
@@ -459,7 +459,7 @@ export function App() {
         onNavigate={navigate}
       />
 
-      <CheatSheetModal open={cheatSheetOpen} onClose={() => setCheatSheetOpen(false)} />
+      <ReferenceModal open={cheatSheetOpen} onClose={() => setCheatSheetOpen(false)} />
 
       <SessionDrawer
         open={sessionOpen}

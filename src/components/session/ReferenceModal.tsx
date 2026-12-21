@@ -1,10 +1,10 @@
 /*
  * ============================================================================
- * FILE: src/components/session/CheatSheetModal.tsx — Quick-Reference Popup
+ * FILE: src/components/session/ReferenceModal.tsx — Quick-Reference Popup
  * ============================================================================
  * In plain English:
- *   A fast popup card (opened via the "Codes" / Quick-Reference button in the
- *   top bar) summarizing handy GTA VI mechanics, thresholds, and completion
+ *   A fast popup card (opened via the "Ref" button in the top bar or mobile
+ *   drawer) summarizing handy GTA VI mechanics, thresholds, and completion
  *   reminders so you don't have to leave your current screen to check them.
  * ============================================================================
  */
@@ -12,7 +12,7 @@ import { KeyRound, X } from 'lucide-react';
 import { CHEAT_SHEET_CARDS } from '../../data/companion';
 import { GlassBadge } from '../common/GlassBadge';
 
-export function CheatSheetModal({
+export function ReferenceModal({
   open,
   onClose,
 }: {
@@ -40,7 +40,7 @@ export function CheatSheetModal({
             <div>
               <h2 className="text-base font-bold tracking-tight">Quick-Reference Guide</h2>
               <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                Fast mid-game codes, prerequisites &amp; bug reminders.
+                Fast mid-game thresholds, prerequisites &amp; bug reminders.
               </p>
             </div>
           </div>
@@ -86,7 +86,7 @@ export function CheatSheetModal({
                 ['3', 'Guides'],
                 ['M', 'Interactive Map'],
                 ['P', 'Cleanup Planner'],
-                ['C', 'Codes / Sheet'],
+                ['C', 'Quick Ref'],
                 ['S', 'Session Timer'],
                 ['Esc', 'Close Modal / FS'],
               ].map(([key, label]) => (

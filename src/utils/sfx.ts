@@ -1,10 +1,10 @@
 /*
  * ============================================================================
- * FILE: src/utils/sfx.ts — Cyberpunk 2077 Foley & Neural-HUD Audio Engine (v2)
+ * FILE: src/utils/sfx.ts — Web Audio HUD Foley Synthesizer (v2)
  * ============================================================================
  * In plain English:
  *   Instead of loading external MP3 files, this file generates crisp, tactile
- *   Cyberpunk 2077-style sound effects right inside your browser using the
+ *   tactile UI sound effects right inside your browser using the
  *   built-in Web Audio synthesizer.
  *
  *   Version 2 upgrades every sound with real layered foley textures:
