@@ -39,6 +39,7 @@ import { AnalyticsCharts } from './AnalyticsCharts';
 interface DashboardViewProps {
   state: TrackerState;
   analytics: TrackerAnalytics;
+  isHydrating?: boolean;
   onNavigate: (section: NavSection) => void;
   onChangeChapter: (ch: ChapterId) => void;
   onJumpToChecklist: (id: string) => void;
@@ -48,6 +49,7 @@ interface DashboardViewProps {
 export function DashboardView({
   state,
   analytics,
+  isHydrating = false,
   onNavigate,
   onChangeChapter,
   onJumpToChecklist,
@@ -129,12 +131,21 @@ export function DashboardView({
               <div className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#ff2a6d]">
                 01 // Story 100%
               </div>
-              <div className="mt-1 font-display text-3xl sm:text-4xl font-bold tabular-nums tracking-tight text-white">
-                {analytics.story100WeightedPercent.toFixed(1)}%
-              </div>
-              <div className="mt-0.5 font-mono text-[10px] text-[#9aa7b8] tabular-nums">
-                {analytics.story100ItemsCompleted} / {analytics.story100ItemsTotal} DONE
-              </div>
+              {isHydrating ? (
+                <>
+                  <div className="mt-2 hud-skeleton h-8 w-24" aria-label="Syncing Story 100%" />
+                  <div className="mt-1.5 hud-skeleton h-3 w-20" />
+                </>
+              ) : (
+                <>
+                  <div className="mt-1 font-display text-3xl sm:text-4xl font-bold tabular-nums tracking-tight text-white">
+                    {analytics.story100WeightedPercent.toFixed(1)}%
+                  </div>
+                  <div className="mt-0.5 font-mono text-[10px] text-[#9aa7b8] tabular-nums">
+                    {analytics.story100ItemsCompleted} / {analytics.story100ItemsTotal} DONE
+                  </div>
+                </>
+              )}
             </button>
 
             <button
@@ -144,13 +155,22 @@ export function DashboardView({
               <div className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#00f0ff]">
                 02 // Platinum
               </div>
-              <div className="mt-1 font-display text-3xl sm:text-4xl font-bold tabular-nums tracking-tight text-white">
-                {analytics.trophiesUnlocked}
-                <span className="text-lg font-semibold text-[#00f0ff]/60">/{analytics.trophiesTotal}</span>
-              </div>
-              <div className="mt-0.5 font-mono text-[10px] text-[#9aa7b8] tabular-nums">
-                {analytics.platinumUnlocked ? 'PLATINUM EARNED' : `${analytics.nonPlatinumTotal - analytics.nonPlatinumUnlocked} LEFT`}
-              </div>
+              {isHydrating ? (
+                <>
+                  <div className="mt-2 hud-skeleton h-8 w-20" aria-label="Syncing Platinum progress" />
+                  <div className="mt-1.5 hud-skeleton h-3 w-16" />
+                </>
+              ) : (
+                <>
+                  <div className="mt-1 font-display text-3xl sm:text-4xl font-bold tabular-nums tracking-tight text-white">
+                    {analytics.trophiesUnlocked}
+                    <span className="text-lg font-semibold text-[#00f0ff]/60">/{analytics.trophiesTotal}</span>
+                  </div>
+                  <div className="mt-0.5 font-mono text-[10px] text-[#9aa7b8] tabular-nums">
+                    {analytics.platinumUnlocked ? 'PLATINUM EARNED' : `${analytics.nonPlatinumTotal - analytics.nonPlatinumUnlocked} LEFT`}
+                  </div>
+                </>
+              )}
             </button>
           </div>
         </div>

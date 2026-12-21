@@ -341,7 +341,59 @@
 }
 
 .drawer-item-stagger {
-  animation: drawerItemIn 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: drawerItemIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Meta / Apple / Netflix-style SWR Skeleton Shimmer & Background Revalidation Bar */
+@keyframes hudSkeletonSweep {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.hud-skeleton {
+  display: inline-block;
+  border-radius: 4px;
+  background: linear-gradient(
+    90deg,
+    rgba(148, 163, 184, 0.14) 25%,
+    rgba(0, 240, 255, 0.18) 50%,
+    rgba(148, 163, 184, 0.14) 75%
+  );
+  background-size: 200% 100%;
+  animation: hudSkeletonSweep 1.35s ease-in-out infinite;
+}
+
+@keyframes syncPulseSlide {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(300%);
+  }
+}
+
+.sync-pulse-bar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  z-index: 60;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.sync-pulse-bar::after {
+  content: "";
+  display: block;
+  width: 34%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, #00f0ff, #fcee0a, transparent);
+  animation: syncPulseSlide 1.15s cubic-bezier(0.4, 0, 0.2, 1) infinite;
 }
 
 .cp-hamburger-line {

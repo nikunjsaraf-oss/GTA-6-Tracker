@@ -8,5 +8,5 @@
  *   (Keep public/sw.js CACHE_NAME matching SW_CACHE_NAME when bumping.)
  * ============================================================================
  */
-export const APP_VERSION = '1.0.26';
-export const SW_CACHE_NAME = 'gta6-tracker-v26';
+export const APP_VERSION = '1.0.27';
+export const SW_CACHE_NAME = 'gta6-tracker-v27';
