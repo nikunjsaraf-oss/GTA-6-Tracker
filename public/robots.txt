@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://nikunjsaraf-oss.github.io/GTA-6-Tracker/sitemap.xml
+Sitemap: https://gta-6-tracker.pages.dev/sitemap.xml
