@@ -61,6 +61,17 @@ export type PriorityLevel = 'critical' | 'high' | 'medium' | 'low';
 
 export type ThemeMode = 'system' | 'light' | 'dark';
 
+export type VisualThemeId =
+  | 'cyberpunk'
+  | 'gta'
+  | 'mario'
+  | 'pixelated'
+  | 'synthwave'
+  | 'terminal'
+  | 'professional'
+  | 'standard'
+  | 'minimalistic';
+
 export type NavSection =
   | 'dashboard'
   | 'checklist'
@@ -312,6 +323,7 @@ export interface SnapshotEntry {
 
 export interface TrackerSettings {
   theme: ThemeMode;
+  visualTheme?: VisualThemeId;
   spoilerFree: boolean;
   compactMode: boolean;
   currentChapter: ChapterId;

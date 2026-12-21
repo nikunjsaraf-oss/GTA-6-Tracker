@@ -38,6 +38,7 @@ import {
   validateBackupJson,
 } from '../src/utils/storage';
 import { APP_VERSION, SW_CACHE_NAME } from '../src/constants/version';
+import { DEFAULT_VISUAL_THEME, isValidVisualTheme, VISUAL_THEMES } from '../src/constants/themes';
 import { applyChecklistToTrophySync, AUTO_SYNC_RULES } from '../src/utils/sync';
 
 interface TestResult {
@@ -241,6 +242,23 @@ check(
   'APP_VERSION & SW_CACHE_NAME defined cleanly',
   /^\d+\.\d+\.\d+$/.test(APP_VERSION) && SW_CACHE_NAME.startsWith('gta6-tracker-v'),
   `${APP_VERSION} / ${SW_CACHE_NAME}`
+);
+
+const badThemePayload = createInitialState() as unknown as Record<string, any>;
+badThemePayload.settings.visualTheme = 'hacked-theme';
+const badThemeCleaned = sanitizeAndMergeState(badThemePayload);
+const goodThemePayload = createInitialState() as unknown as Record<string, any>;
+goodThemePayload.settings.visualTheme = 'mario';
+const goodThemeCleaned = sanitizeAndMergeState(goodThemePayload);
+check(
+  'TC-THEME-01',
+  'Visual theme catalog valid (9 unique themes) & sanitized',
+  VISUAL_THEMES.length === 9 &&
+    new Set(VISUAL_THEMES.map((t) => t.id)).size === 9 &&
+    VISUAL_THEMES.every((t) => isValidVisualTheme(t.id)) &&
+    badThemeCleaned.settings.visualTheme === DEFAULT_VISUAL_THEME &&
+    goodThemeCleaned.settings.visualTheme === 'mario',
+  `count=${VISUAL_THEMES.length}, fallback=${badThemeCleaned.settings.visualTheme}`
 );
 
 const uni = createInitialState();

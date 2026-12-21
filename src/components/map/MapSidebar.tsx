@@ -173,7 +173,7 @@ export function MapSidebar({
           <div className="px-3.5 pt-3.5 pb-2.5 space-y-2.5 border-b border-white/8">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 min-w-0">
-                <div className="flex h-7 w-7 items-center justify-center cp-cut-sm bg-[#fcee0a] text-[12px] font-display font-bold text-[#07080c] shadow-[0_0_10px_rgba(252,238,10,0.4)] shrink-0">
+                <div className="flex h-7 w-7 items-center justify-center cp-cut-sm rounded-[var(--radius-btn)] bg-[var(--hero-accent)] text-[12px] font-display font-bold text-[#07080c] shadow-sm shrink-0">
                   VI
                 </div>
                 <span className="text-[13px] font-bold tracking-tight truncate">
@@ -200,7 +200,7 @@ export function MapSidebar({
                 onChange={(e) => onSearchChange(e.target.value)}
                 aria-label="Search map pins or counties"
                 placeholder="Search pins or counties"
-                className="w-full rounded bg-[#0c0f16] border border-[#00f0ff]/25 pl-8 pr-7 py-1.5 font-mono text-xs text-zinc-100 outline-none placeholder:text-zinc-500 focus:border-[#fcee0a]/70"
+                className="w-full rounded bg-[#0c0f16] border border-white/15 pl-8 pr-7 py-1.5 font-mono text-xs text-zinc-100 outline-none placeholder:text-zinc-500 focus:border-[var(--hero-accent)]"
               />
               {search && (
                 <button
@@ -220,7 +220,7 @@ export function MapSidebar({
                   onClick={() => onModeChange('explore')}
                   className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition ${
                     mode === 'explore'
-                      ? 'bg-[#fcee0a] text-[#07080c] font-display font-bold uppercase tracking-wider shadow-[0_0_10px_rgba(252,238,10,0.35)]'
+                      ? 'bg-[var(--accent-primary-btn)] text-[var(--accent-on-primary)] font-display font-bold uppercase tracking-wider shadow-sm'
                       : 'bg-[#161923] text-slate-300 border border-white/10 hover:text-white'
                   }`}
                 >
@@ -230,7 +230,7 @@ export function MapSidebar({
                   onClick={() => onModeChange('routes')}
                   className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-semibold transition ${
                     mode === 'routes'
-                      ? 'bg-[#fcee0a] text-[#07080c] font-display font-bold uppercase tracking-wider shadow-[0_0_10px_rgba(252,238,10,0.35)]'
+                      ? 'bg-[var(--accent-primary-btn)] text-[var(--accent-on-primary)] font-display font-bold uppercase tracking-wider shadow-sm'
                       : 'bg-[#161923] text-slate-300 border border-white/10 hover:text-white'
                   }`}
                 >
@@ -248,7 +248,7 @@ export function MapSidebar({
                 onClick={() => setFiltersOpen((v) => !v)}
                 className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium transition ${
                   filtersOpen || hideCompleted || addMode || moveMode || measureMode
-                    ? 'text-[#00f0ff] bg-[#00f0ff]/15 border border-[#00f0ff]/35'
+                    ? 'text-[var(--hero-secondary)] bg-white/10 border border-white/25'
                     : 'text-slate-300 hover:bg-white/5'
                 }`}
               >
@@ -266,7 +266,7 @@ export function MapSidebar({
                     type="checkbox"
                     checked={hideCompleted}
                     onChange={onToggleHideCompleted}
-                    className="accent-[#fcee0a]"
+                    className="accent-[var(--hero-accent)]"
                   />
                 </label>
                 <div className="grid grid-cols-3 gap-1 pt-0.5">

@@ -15,6 +15,7 @@
  *     the app can never crash or lose sync with the cloud.
  * ============================================================================
  */
+import { DEFAULT_VISUAL_THEME, isValidVisualTheme } from '../constants/themes';
 import { CHECKLIST_ITEMS } from '../data/checklist';
 import { TROPHIES } from '../data/trophies';
 import type {
@@ -58,6 +59,7 @@ export function createInitialState(): TrackerState {
     lastSavedAt: new Date().toISOString(),
     settings: {
       theme: 'system',
+      visualTheme: DEFAULT_VISUAL_THEME,
       spoilerFree: true,
       compactMode: false,
       currentChapter: 1,
@@ -189,6 +191,7 @@ export function sanitizeAndMergeState(input: unknown): TrackerState {
     const s = obj.settings;
     base.settings = {
       theme: s.theme === 'light' || s.theme === 'dark' || s.theme === 'system' ? s.theme : 'system',
+      visualTheme: isValidVisualTheme(s.visualTheme) ? s.visualTheme : DEFAULT_VISUAL_THEME,
       spoilerFree: typeof s.spoilerFree === 'boolean' ? s.spoilerFree : true,
       compactMode: typeof s.compactMode === 'boolean' ? s.compactMode : false,
       currentChapter:

@@ -15,10 +15,12 @@
  */
 import { useRef, useState } from 'react';
 import {
+  Check,
   Download,
   HardDrive,
   Monitor,
   Moon,
+  Palette,
   Printer,
   RefreshCw,
   RotateCcw,
@@ -27,11 +29,17 @@ import {
   Upload,
   Volume2,
 } from 'lucide-react';
+import {
+  DEFAULT_VISUAL_THEME,
+  VISUAL_THEME_MAP,
+  VISUAL_THEMES,
+  type VisualThemeMeta,
+} from '../../constants/themes';
 import { APP_VERSION, SW_CACHE_NAME } from '../../constants/version';
 import { playSfx } from '../../utils/sfx';
 import { CHECKLIST_ITEMS } from '../../data/checklist';
 import { TROPHIES } from '../../data/trophies';
-import type { ThemeMode, TrackerState } from '../../types';
+import type { ThemeMode, TrackerState, VisualThemeId } from '../../types';
 import { formatDateTime, formatNumber } from '../../utils/format';
 import {
   exportStateAsJson,
@@ -85,7 +93,19 @@ export function SettingsView({
   onCloudDeleteCopy,
 }: SettingsViewProps) {
   const fileRef = useRef<HTMLInputElement>(null);
+  const [themeFilter, setThemeFilter] = useState<'All' | VisualThemeMeta['group']>('All');
   const [resetTarget, setResetTarget] = useState<'checklist' | 'trophies' | 'journal' | 'all' | null>(null);
+  const activeVisualTheme: VisualThemeId = state.settings.visualTheme ?? DEFAULT_VISUAL_THEME;
+  const activeThemeMeta = VISUAL_THEME_MAP[activeVisualTheme] ?? VISUAL_THEMES[0];
+  const isDarkActive =
+    state.settings.theme === 'dark' ||
+    (state.settings.theme === 'system' &&
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-color-scheme: dark)').matches);
+  const filteredThemes =
+    themeFilter === 'All'
+      ? VISUAL_THEMES
+      : VISUAL_THEMES.filter((t) => t.group === themeFilter);
   const [pendingImport, setPendingImport] = useState<{
     state: TrackerState;
     summary: { trophies: number; checklist: number; journal: number; savedAt: string };
@@ -212,7 +232,7 @@ ${remainingTrophies
 
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <div className="text-sm font-medium">Theme</div>
+            <div className="text-sm font-medium">Appearance</div>
             <div className="text-xs text-slate-500 dark:text-slate-400">Choose Light, Dark, or follow system.</div>
           </div>
           <div className="hud-well inline-flex rounded-full p-1 gap-1">
@@ -226,16 +246,176 @@ ${remainingTrophies
               <button
                 key={mode}
                 onClick={() => onUpdateSettings({ theme: mode })}
-                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition ${
+                className={`inline-flex items-center gap-1.5 rounded-[var(--radius-btn)] px-3 py-1.5 text-xs font-medium transition ${
                   state.settings.theme === mode
-                    ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-950'
-                    : 'text-slate-600 dark:text-slate-300'
+                    ? 'bg-[var(--accent-primary-btn)] text-[var(--accent-on-primary)]'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
                 <Icon className="h-3.5 w-3.5" />
                 {label}
               </button>
             ))}
+          </div>
+        </div>
+
+        {/* Visual Theme Gallery */}
+        <div className="pt-3 border-t border-[var(--border-hairline)] space-y-3">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Palette className="h-4 w-4 text-[var(--accent-primary-ink)]" />
+              <div>
+                <div className="text-sm font-medium">Visual Theme</div>
+                <div className="text-xs text-[var(--text-muted)]">
+                  Transforms colors, typography, card corners, shadows, and textures across every screen.
+                </div>
+              </div>
+            </div>
+            <span className="inline-flex items-center gap-1.5 rounded-[var(--radius-well)] border border-[var(--border-strong)] bg-[var(--accent-soft-primary)] px-2.5 py-1 text-[11px] font-semibold text-[var(--accent-primary-ink)]">
+              <Check className="h-3 w-3" />
+              {activeThemeMeta.name}
+            </span>
+          </div>
+
+          {/* Filter Pills */}
+          <div className="flex flex-wrap items-center gap-1.5">
+            {(['All', 'Gaming', 'Retro', 'Clean'] as const).map((grp) => {
+              const selected = themeFilter === grp;
+              const count = grp === 'All' ? VISUAL_THEMES.length : VISUAL_THEMES.filter((t) => t.group === grp).length;
+              return (
+                <button
+                  key={grp}
+                  type="button"
+                  onClick={() => {
+                    playSfx('click');
+                    setThemeFilter(grp);
+                  }}
+                  className={`rounded-[var(--radius-btn)] border px-2.5 py-1 text-[11px] font-semibold transition ${
+                    selected
+                      ? 'bg-[var(--accent-primary-btn)] text-[var(--accent-on-primary)] border-transparent'
+                      : 'border-[var(--border-hairline)] bg-[var(--bg-surface-subtle)] text-[var(--text-secondary)] hover:border-[var(--border-strong)]'
+                  }`}
+                >
+                  {grp} <span className="opacity-70">({count})</span>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Theme Swatch Cards */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3" role="radiogroup" aria-label="Visual Theme">
+            {filteredThemes.map((t) => {
+              const active = activeVisualTheme === t.id;
+              const p = t.preview;
+              const bg = isDarkActive ? p.bgDark : p.bgLight;
+              const surface = isDarkActive ? p.surfaceDark : p.surfaceLight;
+              const border = isDarkActive ? p.borderDark : p.borderLight;
+              const cutClip = p.cut
+                ? 'polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 10px 100%, 0 calc(100% - 10px))'
+                : undefined;
+
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  onClick={() => {
+                    playSfx('toggleOn');
+                    onUpdateSettings({ visualTheme: t.id });
+                    onNotify(`Theme: ${t.name}`, t.tagline, 'info');
+                  }}
+                  className={`group text-left p-2.5 transition-all duration-150 rounded-[var(--radius-well)] border ${
+                    active
+                      ? 'border-[var(--border-strong)] bg-[var(--accent-soft-primary)] ring-2 ring-[var(--cp-yellow)]/40'
+                      : 'border-[var(--border-hairline)] bg-[var(--bg-surface-subtle)]/60 hover:border-[var(--border-strong)] hover:-translate-y-0.5'
+                  }`}
+                >
+                  {/* Miniature Live Preview */}
+                  <div
+                    className="relative h-20 w-full overflow-hidden p-2.5 flex flex-col justify-between transition-transform duration-150 group-hover:scale-[1.01]"
+                    style={{
+                      background: bg,
+                      border: `${p.borderWidth ?? '1px'} solid ${border}`,
+                      borderRadius: p.radius,
+                      clipPath: cutClip,
+                      boxShadow: p.shadow,
+                    }}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5">
+                        <span
+                          className="inline-flex h-5 w-5 items-center justify-center text-[9px] font-bold"
+                          style={{
+                            background: p.primary,
+                            color: t.id === 'minimalistic' || t.id === 'mario' || t.id === 'gta' || t.id === 'synthwave' || t.id === 'professional' || t.id === 'standard' ? '#ffffff' : '#0b0e14',
+                            borderRadius: p.radius === '0px' ? '0px' : '4px',
+                            fontFamily: p.fontFamily,
+                          }}
+                        >
+                          VI
+                        </span>
+                        <span
+                          className="text-[11px] font-bold tracking-tight"
+                          style={{
+                            color: isDarkActive ? '#f8fafc' : '#0f172a',
+                            fontFamily: p.fontFamily,
+                          }}
+                        >
+                          {t.name}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-1">
+                        <span className="h-2.5 w-2.5 rounded-full" style={{ background: p.primary }} />
+                        <span className="h-2.5 w-2.5 rounded-full" style={{ background: p.secondary }} />
+                        <span className="h-2.5 w-2.5 rounded-full" style={{ background: p.accent }} />
+                      </div>
+                    </div>
+
+                    <div
+                      className="p-1.5 space-y-1"
+                      style={{
+                        background: surface,
+                        border: `1px solid ${border}`,
+                        borderRadius: p.radius === '0px' ? '0px' : '6px',
+                      }}
+                    >
+                      <div className="h-1.5 w-4/5 overflow-hidden" style={{ background: isDarkActive ? 'rgba(255,255,255,0.12)' : 'rgba(15,23,42,0.1)', borderRadius: p.radius === '0px' ? '0px' : '999px' }}>
+                        <div className="h-full w-3/4" style={{ background: p.primary }} />
+                      </div>
+                      <div className="h-1.5 w-3/5 overflow-hidden" style={{ background: isDarkActive ? 'rgba(255,255,255,0.12)' : 'rgba(15,23,42,0.1)', borderRadius: p.radius === '0px' ? '0px' : '999px' }}>
+                        <div className="h-full w-2/3" style={{ background: p.secondary }} />
+                      </div>
+                    </div>
+
+                    {active && (
+                      <span
+                        className="absolute bottom-2 right-2 inline-flex h-4 w-4 items-center justify-center rounded-full shadow"
+                        style={{ background: p.primary, color: t.id === 'mario' || t.id === 'gta' || t.id === 'synthwave' || t.id === 'professional' || t.id === 'standard' || t.id === 'minimalistic' ? '#ffffff' : '#0b0e14' }}
+                        aria-hidden="true"
+                      >
+                        <Check className="h-2.5 w-2.5 stroke-[3]" />
+                      </span>
+                    )}
+                  </div>
+
+                  {/* Card Caption */}
+                  <div className="mt-2 px-0.5 flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="text-xs font-bold truncate" style={{ fontFamily: p.fontFamily }}>
+                        {t.name}
+                      </div>
+                      <div className="text-[10px] text-[var(--text-muted)] line-clamp-1">
+                        {t.tagline}
+                      </div>
+                    </div>
+                    <span className="shrink-0 rounded-[var(--radius-well)] border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-1.5 py-0.5 font-mono text-[9px] text-[var(--text-muted)]">
+                      {t.group}
+                    </span>
+                  </div>
+                </button>
+              );
+            })}
           </div>
         </div>
 
@@ -278,10 +458,10 @@ ${remainingTrophies
         <div className="pt-1 flex flex-wrap gap-2">
           <button
             onClick={() => playSfx('complete', true)}
-            className="hud-btn inline-flex items-center gap-2 rounded-full px-3.5 py-2 text-xs font-semibold text-[#008ca3] dark:text-[#00f0ff]"
+            className="hud-btn inline-flex items-center gap-2 rounded-full px-3.5 py-2 text-xs font-semibold text-[var(--accent-secondary-ink)]"
           >
             <Volume2 className="h-3.5 w-3.5" />
-            Test Cyberpunk SFX
+            Test HUD SFX
           </button>
           <button
             onClick={onRunAutoSync}
@@ -398,8 +578,8 @@ ${remainingTrophies
         </div>
       </section>
 
-      <div className="text-center text-[11px] font-mono text-zinc-400 dark:text-[#00f0ff]/60 py-1">
-        GTA VI // OS · Build v{APP_VERSION} · Cache <code>{SW_CACHE_NAME}</code>
+      <div className="text-center text-[11px] font-mono text-[var(--text-muted)] py-1">
+        GTA VI // OS · Build v{APP_VERSION} · Theme <code>{activeVisualTheme}</code> · Cache <code>{SW_CACHE_NAME}</code>
       </div>
 
       {/* Confirm Reset Modal */}

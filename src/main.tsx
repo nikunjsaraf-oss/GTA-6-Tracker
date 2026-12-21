@@ -13,7 +13,22 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
+import { DEFAULT_VISUAL_THEME, isValidVisualTheme } from './constants/themes';
+import { readSwrCache } from './utils/swrCache';
 import './index.css';
+
+// Synchronously apply cached visual theme & dark/light class before first paint (zero flash).
+try {
+  const cached = readSwrCache();
+  const root = document.documentElement;
+  const visual = cached?.state.settings.visualTheme;
+  root.setAttribute('data-theme', isValidVisualTheme(visual) ? visual : DEFAULT_VISUAL_THEME);
+  const mode = cached?.state.settings.theme ?? 'system';
+  const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+  root.classList.toggle('dark', mode === 'dark' || (mode === 'system' && prefersDark));
+} catch {
+  document.documentElement.setAttribute('data-theme', DEFAULT_VISUAL_THEME);
+}
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
