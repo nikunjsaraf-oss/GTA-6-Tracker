@@ -49,7 +49,7 @@ export const VISUAL_THEMES: VisualThemeMeta[] = [
     name: 'Cyberpunk',
     tagline: 'Night City HUD · neon grid & chamfers',
     group: 'Gaming',
-    fontLabel: 'Rajdhani + Mono',
+    fontLabel: 'Rajdhani + Chakra Petch',
     themeColorLight: '#eceef2',
     themeColorDark: '#07080c',
     preview: {
@@ -64,7 +64,7 @@ export const VISUAL_THEMES: VisualThemeMeta[] = [
       borderLight: 'rgba(0,140,163,0.4)',
       radius: '4px',
       cut: true,
-      fontFamily: '"Rajdhani", sans-serif',
+      fontFamily: '"Audiowide", sans-serif',
     },
   },
   {
@@ -72,7 +72,7 @@ export const VISUAL_THEMES: VisualThemeMeta[] = [
     name: 'GTA VI',
     tagline: 'Leonida sunset · palm pink & ocean teal',
     group: 'Gaming',
-    fontLabel: 'Barlow Condensed',
+    fontLabel: 'Barlow + Montserrat',
     themeColorLight: '#fcf3ee',
     themeColorDark: '#0f0817',
     preview: {
@@ -94,7 +94,7 @@ export const VISUAL_THEMES: VisualThemeMeta[] = [
     name: 'Super Mario',
     tagline: 'Arcade kingdom · bouncy chunky cards',
     group: 'Gaming',
-    fontLabel: 'Fredoka Rounded',
+    fontLabel: 'Fredoka + Nunito',
     themeColorLight: '#dff2ff',
     themeColorDark: '#101b38',
     preview: {
@@ -118,7 +118,7 @@ export const VISUAL_THEMES: VisualThemeMeta[] = [
     name: 'Pixelated',
     tagline: '8-bit cartridge · sharp edges & grid',
     group: 'Retro',
-    fontLabel: 'Silkscreen Pixel',
+    fontLabel: 'Silkscreen + Pixelify',
     themeColorLight: '#ece7d5',
     themeColorDark: '#12131c',
     preview: {
@@ -142,7 +142,7 @@ export const VISUAL_THEMES: VisualThemeMeta[] = [
     name: 'Synthwave',
     tagline: '1984 outrun · magenta & laser horizon',
     group: 'Retro',
-    fontLabel: 'Rajdhani + Glow',
+    fontLabel: 'Audiowide + Exo 2',
     themeColorLight: '#f5effe',
     themeColorDark: '#0d051f',
     preview: {
@@ -156,7 +156,7 @@ export const VISUAL_THEMES: VisualThemeMeta[] = [
       borderDark: 'rgba(255,46,151,0.45)',
       borderLight: 'rgba(155,93,229,0.35)',
       radius: '10px',
-      fontFamily: '"Rajdhani", sans-serif',
+      fontFamily: '"Audiowide", sans-serif',
     },
   },
   {
@@ -164,7 +164,7 @@ export const VISUAL_THEMES: VisualThemeMeta[] = [
     name: 'Terminal',
     tagline: 'Phosphor CRT · full monospace shell',
     group: 'Retro',
-    fontLabel: 'JetBrains Mono',
+    fontLabel: 'Fira Code Mono',
     themeColorLight: '#edf2eb',
     themeColorDark: '#040905',
     preview: {
@@ -178,7 +178,7 @@ export const VISUAL_THEMES: VisualThemeMeta[] = [
       borderDark: 'rgba(57,255,20,0.4)',
       borderLight: 'rgba(21,128,61,0.4)',
       radius: '2px',
-      fontFamily: '"JetBrains Mono", monospace',
+      fontFamily: '"Fira Code", monospace',
     },
   },
   {
@@ -186,7 +186,7 @@ export const VISUAL_THEMES: VisualThemeMeta[] = [
     name: 'Professional',
     tagline: 'Executive slate · crisp indigo polish',
     group: 'Clean',
-    fontLabel: 'Inter Clean',
+    fontLabel: 'Plus Jakarta + Inter',
     themeColorLight: '#f5f6f8',
     themeColorDark: '#0b0d12',
     preview: {
@@ -200,7 +200,7 @@ export const VISUAL_THEMES: VisualThemeMeta[] = [
       borderDark: 'rgba(148,163,184,0.2)',
       borderLight: 'rgba(15,23,42,0.1)',
       radius: '10px',
-      fontFamily: '"Inter", sans-serif',
+      fontFamily: '"Plus Jakarta Sans", sans-serif',
     },
   },
   {
@@ -208,7 +208,7 @@ export const VISUAL_THEMES: VisualThemeMeta[] = [
     name: 'Standard',
     tagline: 'Balanced classic OS · soft & familiar',
     group: 'Clean',
-    fontLabel: 'Inter Sans',
+    fontLabel: 'DM Sans',
     themeColorLight: '#f1f5f9',
     themeColorDark: '#0f172a',
     preview: {
@@ -222,7 +222,7 @@ export const VISUAL_THEMES: VisualThemeMeta[] = [
       borderDark: 'rgba(148,163,184,0.22)',
       borderLight: 'rgba(15,23,42,0.1)',
       radius: '14px',
-      fontFamily: '"Inter", sans-serif',
+      fontFamily: '"DM Sans", sans-serif',
     },
   },
   {
@@ -230,7 +230,7 @@ export const VISUAL_THEMES: VisualThemeMeta[] = [
     name: 'Minimalistic',
     tagline: 'Swiss monochrome · zero glow or noise',
     group: 'Clean',
-    fontLabel: 'Inter Editorial',
+    fontLabel: 'Instrument + IBM Plex',
     themeColorLight: '#fafafa',
     themeColorDark: '#0a0a0a',
     preview: {
@@ -244,7 +244,7 @@ export const VISUAL_THEMES: VisualThemeMeta[] = [
       borderDark: '#2a2a2a',
       borderLight: '#e4e4e7',
       radius: '8px',
-      fontFamily: '"Inter", sans-serif',
+      fontFamily: '"Instrument Sans", sans-serif',
     },
   },
 ];

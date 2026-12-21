@@ -1,8 +1,7 @@
 {
   "name": "gta-6-tracker",
   "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "description": "Personal GTA VI Platinum Trophy & 100% Story Completion tracker with 9 customizable themes, interactive Leonida map, and instant Firebase cloud sync.",
   "type": "module",
   "scripts": {
     "dev": "vite",
