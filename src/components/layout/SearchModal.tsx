@@ -107,7 +107,7 @@ export function SearchModal({
       onClick={onClose}
     >
       <div
-        className="glass-panel-strong w-full max-w-2xl rounded-[28px] overflow-hidden animate-fade-up"
+        className="hud-panel-strong w-full max-w-2xl rounded-[28px] overflow-hidden animate-fade-up"
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"

@@ -76,7 +76,7 @@ export function MapRoutePanel({
 
   return (
     <div
-      className="absolute top-14 right-3 z-[530] w-[calc(100%-1.5rem)] sm:w-80 max-h-[calc(100%-4.5rem)] flex flex-col glass-panel-strong rounded-2xl border border-white/20 shadow-2xl overflow-hidden animate-fade-up"
+      className="absolute top-14 right-3 z-[530] w-[calc(100%-1.5rem)] sm:w-80 max-h-[calc(100%-4.5rem)] flex flex-col hud-panel-strong rounded-2xl border border-white/20 shadow-2xl overflow-hidden animate-fade-up"
       aria-label="Route Planner"
     >
       <div className="flex items-center justify-between px-4 py-2.5 border-b border-white/10">
@@ -113,13 +113,13 @@ export function MapRoutePanel({
         <div className="grid grid-cols-2 gap-1.5">
           <button
             onClick={() => onLoadPreset('vault')}
-            className="glass-pill rounded-xl py-1.5 text-[11px] font-semibold text-amber-300 hover:bg-amber-500/15 transition"
+            className="hud-btn rounded-xl py-1.5 text-[11px] font-semibold text-amber-300 hover:bg-amber-500/15 transition"
           >
             ⚡ Vault Loop (8)
           </button>
           <button
             onClick={() => onLoadPreset('drone')}
-            className="glass-pill rounded-xl py-1.5 text-[11px] font-semibold text-pink-300 hover:bg-pink-500/15 transition"
+            className="hud-btn rounded-xl py-1.5 text-[11px] font-semibold text-pink-300 hover:bg-pink-500/15 transition"
           >
             🛸 Drone Loop (14)
           </button>
@@ -158,7 +158,7 @@ export function MapRoutePanel({
             <select
               value={strategy}
               onChange={(e) => onStrategyChange(e.target.value as RouteStrategy)}
-              className="glass-subtle w-full rounded-xl px-2 py-1.5 text-[11px] outline-none"
+              className="hud-well w-full rounded-xl px-2 py-1.5 text-[11px] outline-none"
             >
               <option value="nearest">Nearest first</option>
               <option value="region">Group by region</option>
@@ -171,7 +171,7 @@ export function MapRoutePanel({
               onChange={(e) =>
                 onMaxStopsChange(e.target.value === 'all' ? null : Number(e.target.value))
               }
-              className="glass-subtle w-full rounded-xl px-2 py-1.5 text-[11px] outline-none"
+              className="hud-well w-full rounded-xl px-2 py-1.5 text-[11px] outline-none"
             >
               <option value="25">25 stops</option>
               <option value="50">50 stops</option>
@@ -188,7 +188,7 @@ export function MapRoutePanel({
             onChange={(e) =>
               onStartModeChange(e.target.value as 'first' | 'center' | 'custom')
             }
-            className="glass-subtle w-full rounded-xl px-2 py-1.5 text-[11px] outline-none"
+            className="hud-well w-full rounded-xl px-2 py-1.5 text-[11px] outline-none"
           >
             <option value="first">First stop</option>
             <option value="center">Current map center</option>

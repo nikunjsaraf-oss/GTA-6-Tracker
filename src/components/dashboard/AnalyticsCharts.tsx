@@ -99,7 +99,7 @@ export function AnalyticsCharts({
   return (
     <section className="grid grid-cols-1 lg:grid-cols-2 gap-3.5 sm:gap-4">
       {/* Progress Curve */}
-      <div className="glass-panel rounded-[26px] p-5">
+      <div className="hud-panel rounded-[26px] p-5">
         <div className="flex items-center justify-between gap-2">
           <div>
             <h2 className="text-sm font-bold tracking-tight">Progress Trajectory</h2>
@@ -116,7 +116,7 @@ export function AnalyticsCharts({
             </span>
           </div>
         </div>
-        <div className="mt-3 glass-subtle rounded-2xl p-3">
+        <div className="mt-3 hud-well rounded-2xl p-3">
           <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-28 overflow-visible">
             {[0, 50, 100].map((v) => (
               <line
@@ -139,7 +139,7 @@ export function AnalyticsCharts({
       </div>
 
       {/* Remaining Effort Donut */}
-      <div className="glass-panel rounded-[26px] p-5">
+      <div className="hud-panel rounded-[26px] p-5">
         <div>
           <h2 className="text-sm font-bold tracking-tight">Remaining Work Breakdown</h2>
           <p className="text-[11px] text-slate-500 dark:text-slate-400">

@@ -45,7 +45,7 @@ export function ToastStack({
         return (
           <div
             key={t.id}
-            className="glass-panel-strong pointer-events-auto rounded-2xl px-3.5 py-2.5 flex items-start gap-2.5 animate-fade-up"
+            className="hud-panel-strong pointer-events-auto rounded-2xl px-3.5 py-2.5 flex items-start gap-2.5 animate-fade-up"
           >
             <Icon className={`h-4 w-4 shrink-0 mt-0.5 ${accent}`} />
             <div className="min-w-0 flex-1">
@@ -96,7 +96,7 @@ export function CelebrationModal({
       onClick={onClose}
     >
       <div
-        className="glass-panel-strong max-w-md w-full rounded-[28px] p-8 text-center animate-fade-up"
+        className="hud-panel-strong max-w-md w-full rounded-[28px] p-8 text-center animate-fade-up"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-3xl bg-gradient-to-br from-rose-500/20 via-fuchsia-500/20 to-sky-500/20 border border-white/25">

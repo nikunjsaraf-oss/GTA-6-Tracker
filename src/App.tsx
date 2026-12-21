@@ -76,7 +76,7 @@ class ViewErrorBoundary extends Component<
     if (this.state.hasError) {
       const isChunkError = /dynamically imported module|Loading chunk/i.test(this.state.message);
       return (
-        <div className="glass-panel rounded-2xl p-8 text-center space-y-3">
+        <div className="hud-panel rounded-2xl p-8 text-center space-y-3">
           <div className="text-sm font-semibold">
             {isChunkError ? 'A new build is available' : 'This view encountered an error'}
           </div>
@@ -100,7 +100,7 @@ class ViewErrorBoundary extends Component<
 
 function ViewFallback() {
   return (
-    <div className="glass-panel rounded-2xl p-10 text-center text-xs text-zinc-400">
+    <div className="hud-panel rounded-2xl p-10 text-center text-xs text-zinc-400">
       Loading view…
     </div>
   );
@@ -396,9 +396,6 @@ export function App() {
               onUndo={tracker.undoLastAction}
               onUpdateSettings={tracker.updateSettings}
               onRunAutoSync={tracker.runAutoSyncNow}
-              onSaveSnapshot={tracker.saveSnapshot}
-              onRestoreSnapshot={tracker.restoreSnapshot}
-              onDeleteSnapshot={tracker.deleteSnapshot}
               onMarkExported={tracker.markExported}
               onImportState={tracker.importFullState}
               onResetSection={tracker.resetSection}

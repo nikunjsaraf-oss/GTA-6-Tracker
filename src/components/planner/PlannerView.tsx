@@ -145,7 +145,7 @@ export function PlannerView({
   return (
     <div className="space-y-4 animate-fade-up">
       {/* Header Summary */}
-      <div className="glass-panel rounded-[26px] p-5">
+      <div className="hud-panel rounded-[26px] p-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-amber-600 dark:text-amber-300">
@@ -158,19 +158,19 @@ export function PlannerView({
             </p>
           </div>
           <div className="grid grid-cols-3 gap-2 shrink-0">
-            <div className="glass-subtle rounded-2xl px-3 py-2 text-center">
+            <div className="hud-well rounded-2xl px-3 py-2 text-center">
               <div className="text-base font-bold tabular-nums text-rose-500">
                 {totalRemainingPct.toFixed(1)}%
               </div>
               <div className="text-[10px] text-slate-500 dark:text-slate-400">100% Left</div>
             </div>
-            <div className="glass-subtle rounded-2xl px-3 py-2 text-center">
+            <div className="hud-well rounded-2xl px-3 py-2 text-center">
               <div className="text-base font-bold tabular-nums text-sky-500">
                 {platinumOnlyTrophies.length}
               </div>
               <div className="text-[10px] text-slate-500 dark:text-slate-400">Plat-Only</div>
             </div>
-            <div className="glass-subtle rounded-2xl px-3 py-2 text-center">
+            <div className="hud-well rounded-2xl px-3 py-2 text-center">
               <div className="text-base font-bold tabular-nums">~{totalEstHours}h</div>
               <div className="text-[10px] text-slate-500 dark:text-slate-400">Est. Time</div>
             </div>
@@ -179,7 +179,7 @@ export function PlannerView({
 
         {/* Pace + Mode Toggle */}
         <div className="mt-4 flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-500/12">
-          <div className="glass-subtle inline-flex rounded-full p-1 gap-1">
+          <div className="hud-well inline-flex rounded-full p-1 gap-1">
             <button
               onClick={() => setViewMode('roi')}
               className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
@@ -223,7 +223,7 @@ export function PlannerView({
                 className={`rounded-full px-3 py-1 text-[11px] font-medium transition ${
                   region === r
                     ? 'bg-sky-600 text-white'
-                    : 'glass-pill text-slate-600 dark:text-slate-300'
+                    : 'hud-btn text-slate-600 dark:text-slate-300'
                 }`}
               >
                 {r}
@@ -232,7 +232,7 @@ export function PlannerView({
           </div>
 
           {roiItems.length === 0 ? (
-            <div className="glass-panel rounded-[26px] p-10 text-center">
+            <div className="hud-panel rounded-[26px] p-10 text-center">
               <Sparkles className="h-7 w-7 text-emerald-500 mx-auto" />
               <p className="mt-2 text-sm font-semibold">Nothing left in {region === 'All' ? 'Story 100%' : region}!</p>
             </div>
@@ -245,7 +245,7 @@ export function PlannerView({
                   <button
                     key={item.id}
                     onClick={() => onJumpToChecklist(item.id)}
-                    className="glass-panel w-full rounded-[22px] p-4 text-left hover:translate-y-[-1px] transition flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                    className="hud-panel w-full rounded-[22px] p-4 text-left hover:translate-y-[-1px] transition flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                   >
                     <div className="flex items-start gap-3 min-w-0 flex-1">
                       <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-slate-500/12 text-xs font-bold tabular-nums">
@@ -287,14 +287,14 @@ export function PlannerView({
         </>
       ) : (
         <div className="space-y-2.5">
-          <div className="glass-subtle rounded-2xl p-3.5 text-xs text-slate-600 dark:text-slate-300 flex items-start gap-2">
+          <div className="hud-well rounded-2xl p-3.5 text-xs text-slate-600 dark:text-slate-300 flex items-start gap-2">
             <Compass className="h-4 w-4 text-sky-500 shrink-0 mt-0.5" />
             <span>
               These remaining trophies are <strong>NOT</strong> checked off by reaching Story 100% — sweep them separately to unlock the Platinum trophy.
             </span>
           </div>
           {platinumOnlyTrophies.length === 0 ? (
-            <div className="glass-panel rounded-[26px] p-10 text-center">
+            <div className="hud-panel rounded-[26px] p-10 text-center">
               <Sparkles className="h-7 w-7 text-emerald-500 mx-auto" />
               <p className="mt-2 text-sm font-semibold">Every Platinum-only trophy is already unlocked!</p>
             </div>
@@ -306,7 +306,7 @@ export function PlannerView({
                   <button
                     key={t.id}
                     onClick={() => onJumpToTrophy(t.id)}
-                    className="glass-panel rounded-[22px] p-4 text-left hover:translate-y-[-1px] transition flex flex-col gap-1.5"
+                    className="hud-panel rounded-[22px] p-4 text-left hover:translate-y-[-1px] transition flex flex-col gap-1.5"
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-sm font-bold flex items-center gap-1.5">
@@ -329,7 +329,7 @@ export function PlannerView({
         </div>
       )}
       {/* County-by-County Sweep Sheet */}
-      <section className="glass-panel rounded-[26px] p-5 space-y-3">
+      <section className="hud-panel rounded-[26px] p-5 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <MapPin className="h-4 w-4 text-rose-500" />
@@ -346,7 +346,7 @@ export function PlannerView({
               <button
                 key={c.id}
                 onClick={() => onToggleCompletedRegion(c.id)}
-                className={`glass-subtle rounded-2xl p-3 text-left flex items-start gap-2.5 transition ${
+                className={`hud-well rounded-2xl p-3 text-left flex items-start gap-2.5 transition ${
                   checked ? 'bg-emerald-500/10 border-emerald-500/30' : 'hover:bg-slate-500/8'
                 }`}
               >

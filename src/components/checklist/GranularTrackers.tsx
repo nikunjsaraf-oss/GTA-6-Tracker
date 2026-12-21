@@ -34,7 +34,7 @@ export function DroneRaceMatrix({
           R1: {race1Checked}/14 · Total: {totalChecked}/42
         </span>
       </div>
-      <div className="glass-subtle rounded-2xl overflow-hidden divide-y divide-slate-500/10">
+      <div className="hud-well rounded-2xl overflow-hidden divide-y divide-slate-500/10">
         {DRONE_VANS.map((van, idx) => (
           <div key={van.id} className="px-3 py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div className="min-w-0">
@@ -59,7 +59,7 @@ export function DroneRaceMatrix({
                         ? 'bg-emerald-500 border-emerald-500 text-white'
                         : r === 1
                           ? 'bg-amber-500/10 border-amber-500/30 text-amber-700 dark:text-amber-300 hover:bg-amber-500/20'
-                          : 'glass-subtle hover:bg-slate-500/10 text-slate-500 dark:text-slate-300'
+                          : 'hud-well hover:bg-slate-500/10 text-slate-500 dark:text-slate-300'
                     }`}
                   >
                     {checked && <Check className="h-2.5 w-2.5 stroke-[3]" />}
@@ -107,7 +107,7 @@ export function ShootingRangeMatrix({
           0
         );
         return (
-          <div key={venue} className="glass-subtle rounded-2xl overflow-hidden">
+          <div key={venue} className="hud-well rounded-2xl overflow-hidden">
             <div className="bg-slate-500/8 px-3 py-1.5 flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-300">
               <span>{venue}</span>
               <span className="tabular-nums">{venueDone}/{venueMax}</span>
@@ -127,7 +127,7 @@ export function ShootingRangeMatrix({
                           className={`rounded-lg border px-2 py-1 text-[10px] font-semibold transition inline-flex items-center gap-0.5 ${
                             checked
                               ? 'bg-amber-500 border-amber-500 text-white'
-                              : 'glass-subtle text-slate-500 dark:text-slate-300 hover:bg-amber-500/15'
+                              : 'hud-well text-slate-500 dark:text-slate-300 hover:bg-amber-500/15'
                           }`}
                         >
                           {checked && <Check className="h-2.5 w-2.5 stroke-[3]" />}
@@ -171,7 +171,7 @@ export function WainkCategoryCounters({
           return (
             <div
               key={cat.id}
-              className={`glass-subtle rounded-2xl px-3 py-2 flex items-center justify-between gap-2 ${
+              className={`hud-well rounded-2xl px-3 py-2 flex items-center justify-between gap-2 ${
                 done ? 'bg-emerald-500/10 border-emerald-500/25' : ''
               }`}
             >

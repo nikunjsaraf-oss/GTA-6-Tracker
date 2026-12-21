@@ -71,7 +71,7 @@ export function GuidesView({
   return (
     <div className="space-y-4 animate-fade-up">
       {/* Header & Track Switcher */}
-      <div className="glass-panel rounded-[26px] p-5">
+      <div className="hud-panel rounded-[26px] p-5">
         <div className="text-[11px] font-semibold uppercase tracking-wider text-indigo-600 dark:text-indigo-300">
           Section 03 · Complete Walkthroughs
         </div>
@@ -81,7 +81,7 @@ export function GuidesView({
         </p>
 
         <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
-          <div className="glass-subtle inline-flex rounded-full p-1 gap-1">
+          <div className="hud-well inline-flex rounded-full p-1 gap-1">
             <button
               onClick={() => setTab('story_100')}
               className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
@@ -120,7 +120,7 @@ export function GuidesView({
               className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition ${
                 bookmarkedOnly
                   ? 'bg-amber-500 text-white'
-                  : 'glass-pill text-slate-600 dark:text-slate-300'
+                  : 'hud-btn text-slate-600 dark:text-slate-300'
               }`}
             >
               <Bookmark className="h-3.5 w-3.5" />
@@ -134,7 +134,7 @@ export function GuidesView({
       {tab !== 'community' ? (
         <div className="space-y-3.5">
           {visibleSections.length === 0 ? (
-            <div className="glass-panel rounded-[26px] p-10 text-center text-sm text-slate-500 dark:text-slate-400">
+            <div className="hud-panel rounded-[26px] p-10 text-center text-sm text-slate-500 dark:text-slate-400">
               No bookmarked sections in this track yet. Tap the bookmark icon on any guide card to save it.
             </div>
           ) : (
@@ -145,7 +145,7 @@ export function GuidesView({
                 <article
                   key={section.id}
                   id={`guide-${section.id}`}
-                  className={`glass-panel rounded-[26px] p-5 space-y-4 ${
+                  className={`hud-panel rounded-[26px] p-5 space-y-4 ${
                     highlighted ? 'ring-2 ring-indigo-500/70' : ''
                   }`}
                 >
@@ -166,7 +166,7 @@ export function GuidesView({
                     </div>
                     <button
                       onClick={() => onToggleBookmark(section.id, section.title)}
-                      className={`glass-pill flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${
+                      className={`hud-btn flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${
                         bookmarked ? 'text-amber-500 bg-amber-500/12 border-amber-500/30' : 'text-slate-400'
                       }`}
                       aria-label={bookmarked ? 'Remove bookmark' : 'Bookmark guide'}
@@ -198,7 +198,7 @@ export function GuidesView({
                   </ol>
 
                   {section.tips && section.tips.length > 0 && (
-                    <div className="glass-subtle rounded-2xl p-3 space-y-1">
+                    <div className="hud-well rounded-2xl p-3 space-y-1">
                       <div className="flex items-center gap-1.5 text-[11px] font-semibold text-sky-600 dark:text-sky-300">
                         <Sparkles className="h-3 w-3" /> Efficiency Tips
                       </div>
@@ -219,7 +219,7 @@ export function GuidesView({
                           <button
                             key={cid}
                             onClick={() => onJumpToChecklist(cid)}
-                            className="glass-pill inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium hover:text-rose-600 dark:hover:text-rose-300"
+                            className="hud-btn inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium hover:text-rose-600 dark:hover:text-rose-300"
                           >
                             <CheckSquare className="h-3 w-3 text-rose-500" />
                             {c.name}
@@ -233,7 +233,7 @@ export function GuidesView({
                           <button
                             key={tid}
                             onClick={() => onJumpToTrophy(tid)}
-                            className="glass-pill inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium hover:text-amber-600 dark:hover:text-amber-300"
+                            className="hud-btn inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium hover:text-amber-600 dark:hover:text-amber-300"
                           >
                             <Trophy className="h-3 w-3 text-amber-500" />
                             {t.name}
@@ -255,7 +255,7 @@ export function GuidesView({
           {COMMUNITY_DISCOVERIES.map((d) => {
             const conf = CONFIDENCE_META[d.confidence];
             return (
-              <div key={d.id} className="glass-panel rounded-[26px] p-5 flex flex-col gap-3">
+              <div key={d.id} className="hud-panel rounded-[26px] p-5 flex flex-col gap-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <GlassBadge tone={d.category === 'Bug & Workaround' ? 'danger' : d.category === 'Disputed Fact' ? 'warning' : 'info'}>
                     <MessageSquareText className="h-3 w-3" />
