@@ -33,12 +33,11 @@ import {
 } from '../src/utils/progress';
 import {
   createInitialState,
-  decodeSyncCode,
-  encodeSyncCode,
   sanitizeAndMergeState,
   sanitizeCustomPins,
   validateBackupJson,
 } from '../src/utils/storage';
+import { APP_VERSION, SW_CACHE_NAME } from '../src/constants/version';
 import { applyChecklistToTrophySync, AUTO_SYNC_RULES } from '../src/utils/sync';
 
 interface TestResult {
@@ -239,15 +238,15 @@ check(
 
 check(
   'TC-SEC-07',
-  'Rejects oversized sync code (>1.2MB)',
-  !decodeSyncCode(`GTA6V1:${'A'.repeat(1_300_000)}`).valid,
-  'rejected'
+  'APP_VERSION & SW_CACHE_NAME defined cleanly',
+  /^\d+\.\d+\.\d+$/.test(APP_VERSION) && SW_CACHE_NAME.startsWith('gta6-tracker-v'),
+  `${APP_VERSION} / ${SW_CACHE_NAME}`
 );
 
 const uni = createInitialState();
 uni.journal = [{ id: 'j1', createdAt: new Date().toISOString(), chapter: 1, title: 'Vice City 🌴', body: 'Test <tag>', tags: ['qa'] }];
-const dec = decodeSyncCode(encodeSyncCode(uni));
-check('TC-DATA-13', 'Unicode sync code round-trip preserves journal', Boolean(dec.valid && dec.state?.journal[0]?.title === 'Vice City 🌴'), 'ok');
+const dec = validateBackupJson(JSON.stringify(uni));
+check('TC-DATA-13', 'Unicode JSON backup round-trip preserves journal', Boolean(dec.valid && dec.state?.journal[0]?.title === 'Vice City 🌴'), 'ok');
 
 const capObj = createInitialState() as unknown as Record<string, any>;
 capObj.settings.currentChapter = 2.5;
