@@ -154,9 +154,12 @@ export function useTrackerState() {
     }
   }, []);
 
-  // Apply theme class to <html>
+  // Apply light/dark mode class and visual theme data-attribute to <html>
   useEffect(() => {
     const root = document.documentElement;
+    const visualTheme = state.settings.visualTheme ?? 'cyberpunk';
+    root.setAttribute('data-theme', visualTheme);
+
     const apply = (mode: ThemeMode) => {
       if (mode === 'dark') {
         root.classList.add('dark');
@@ -175,7 +178,7 @@ export function useTrackerState() {
       mq.addEventListener('change', handler);
       return () => mq.removeEventListener('change', handler);
     }
-  }, [state.settings.theme]);
+  }, [state.settings.theme, state.settings.visualTheme]);
 
   const analytics = useMemo(() => computeAnalytics(state), [state]);
 

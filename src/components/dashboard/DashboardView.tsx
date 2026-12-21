@@ -65,35 +65,57 @@ export function DashboardView({
 
   return (
     <div className="space-y-6 sm:space-y-7">
-      {/* Cyberpunk 2077 Night City Telemetry Hero */}
+      {/* Theme-Aware Hero Banner */}
       <section
-        className="relative overflow-hidden cp-cut cp-bracket border border-[#00f0ff]/35 bg-[#090c12] text-[#f4f7fb] p-6 sm:p-8 shadow-[0_0_40px_-16px_rgba(0,240,255,0.3)] animate-fade-up"
+        className="relative overflow-hidden cp-cut cp-bracket rounded-[var(--radius-panel)] p-6 sm:p-8 animate-fade-up"
         style={{
+          background: 'var(--hero-bg)',
+          color: 'var(--hero-text)',
+          border: 'var(--border-width-panel) solid var(--hero-border)',
+          boxShadow: 'var(--hero-shadow)',
           transform: `translate3d(0, ${parallaxY * 0.22}px, 0) scale(${heroScale})`,
           transformOrigin: 'center top',
         }}
       >
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_right,rgba(0,240,255,0.06)_1px,transparent_1px),linear-gradient(to_bottom,rgba(0,240,255,0.06)_1px,transparent_1px)] bg-[size:32px_32px]"
+          className="pointer-events-none absolute inset-0"
+          style={{
+            backgroundImage: 'var(--hero-grid)',
+            backgroundSize: 'var(--hero-grid-size)',
+          }}
         />
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-[radial-gradient(600px_circle_at_95%_0%,rgba(252,238,10,0.14),transparent_55%),radial-gradient(500px_circle_at_0%_100%,rgba(255,42,109,0.12),transparent_55%)]"
+          className="pointer-events-none absolute inset-0"
+          style={{ background: 'var(--hero-glow)' }}
         />
 
         <div className="relative z-10 flex flex-col lg:flex-row lg:items-end justify-between gap-6">
           <div className="space-y-3 max-w-2xl">
-            <div className="inline-flex items-center gap-2 border border-[#fcee0a]/45 bg-[#fcee0a]/10 px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#fcee0a]">
-              <Compass className="h-3.5 w-3.5 text-[#fcee0a]" />
+            <div
+              className="inline-flex items-center gap-2 rounded-[var(--radius-well)] px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.16em]"
+              style={{
+                background: 'var(--hero-chip-bg)',
+                border: '1px solid var(--hero-chip-border)',
+                color: 'var(--hero-chip-text)',
+              }}
+            >
+              <Compass className="h-3.5 w-3.5" />
               <span>SYS.ACT // {currentChapter.name} · {currentChapter.location}</span>
             </div>
 
-            <h2 className="font-display text-3xl sm:text-5xl font-bold uppercase tracking-wider leading-[0.98] text-white">
-              Road to <span className="text-[#fcee0a] drop-shadow-[0_0_16px_rgba(252,238,10,0.35)]">100% &amp; Platinum</span>
+            <h2
+              className="hero-display-title font-display text-3xl sm:text-5xl font-bold leading-[0.98]"
+              style={{ color: 'var(--hero-text)' }}
+            >
+              Road to{' '}
+              <span style={{ color: 'var(--hero-accent)' }}>
+                100% &amp; Platinum
+              </span>
             </h2>
 
-            <p className="text-xs sm:text-sm text-[#9aa7b8] leading-relaxed max-w-xl">
+            <p className="text-xs sm:text-sm leading-relaxed max-w-xl" style={{ color: 'var(--hero-muted)' }}>
               {currentChapter.subtitle} — track every Story 100% contract, PS5 trophy, and Leonida grid sector with instant cloud telemetry.
             </p>
 
@@ -107,14 +129,24 @@ export function DashboardView({
               </button>
               <button
                 onClick={() => onNavigate('map')}
-                className="cp-cut-sm inline-flex items-center gap-2 border border-[#00f0ff]/45 bg-[#00f0ff]/10 px-4 py-2 text-xs font-mono font-semibold uppercase tracking-wider text-[#00f0ff] hover:bg-[#00f0ff]/20 active:scale-[0.98] transition"
+                className="cp-cut-sm rounded-[var(--radius-btn)] inline-flex items-center gap-2 px-4 py-2 text-xs font-mono font-semibold uppercase tracking-wider hover:opacity-90 active:scale-[0.98] transition"
+                style={{
+                  border: '1px solid var(--hero-secondary)',
+                  background: 'var(--hero-ghost-bg)',
+                  color: 'var(--hero-secondary)',
+                }}
               >
                 <MapIcon className="h-3.5 w-3.5" />
                 Leonida Map
               </button>
               <button
                 onClick={() => onNavigate('planner')}
-                className="cp-cut-sm inline-flex items-center gap-2 border border-white/15 bg-white/[0.04] px-4 py-2 text-xs font-mono font-semibold uppercase tracking-wider text-zinc-200 hover:border-[#fcee0a]/60 hover:text-[#fcee0a] active:scale-[0.98] transition"
+                className="cp-cut-sm rounded-[var(--radius-btn)] inline-flex items-center gap-2 px-4 py-2 text-xs font-mono font-semibold uppercase tracking-wider hover:opacity-90 active:scale-[0.98] transition"
+                style={{
+                  border: '1px solid var(--hero-ghost-border)',
+                  background: 'var(--hero-ghost-bg)',
+                  color: 'var(--hero-ghost-text)',
+                }}
               >
                 <TrendingUp className="h-3.5 w-3.5" />
                 Cleanup Planner
@@ -126,9 +158,13 @@ export function DashboardView({
           <div className="grid grid-cols-2 gap-3 shrink-0">
             <button
               onClick={() => onNavigate('checklist')}
-              className="cp-cut-sm border border-[#ff2a6d]/40 bg-[#ff2a6d]/[0.08] p-4 text-left hover:bg-[#ff2a6d]/[0.14] transition min-w-[144px]"
+              className="cp-cut-sm rounded-[var(--radius-well)] p-4 text-left hover:opacity-95 transition min-w-[144px]"
+              style={{
+                background: 'var(--hero-stat-a-bg)',
+                border: '1px solid var(--hero-stat-a-border)',
+              }}
             >
-              <div className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#ff2a6d]">
+              <div className="font-mono text-[10px] font-bold uppercase tracking-[0.14em]" style={{ color: 'var(--hero-red)' }}>
                 01 // Story 100%
               </div>
               {isHydrating ? (
@@ -138,10 +174,10 @@ export function DashboardView({
                 </>
               ) : (
                 <>
-                  <div className="mt-1 font-display text-3xl sm:text-4xl font-bold tabular-nums tracking-tight text-white">
+                  <div className="mt-1 font-display text-3xl sm:text-4xl font-bold tabular-nums tracking-tight" style={{ color: 'var(--hero-text)' }}>
                     {analytics.story100WeightedPercent.toFixed(1)}%
                   </div>
-                  <div className="mt-0.5 font-mono text-[10px] text-[#9aa7b8] tabular-nums">
+                  <div className="mt-0.5 font-mono text-[10px] tabular-nums" style={{ color: 'var(--hero-muted)' }}>
                     {analytics.story100ItemsCompleted} / {analytics.story100ItemsTotal} DONE
                   </div>
                 </>
@@ -150,9 +186,13 @@ export function DashboardView({
 
             <button
               onClick={() => onNavigate('trophies')}
-              className="cp-cut-sm border border-[#00f0ff]/40 bg-[#00f0ff]/[0.08] p-4 text-left hover:bg-[#00f0ff]/[0.14] transition min-w-[144px]"
+              className="cp-cut-sm rounded-[var(--radius-well)] p-4 text-left hover:opacity-95 transition min-w-[144px]"
+              style={{
+                background: 'var(--hero-stat-b-bg)',
+                border: '1px solid var(--hero-stat-b-border)',
+              }}
             >
-              <div className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#00f0ff]">
+              <div className="font-mono text-[10px] font-bold uppercase tracking-[0.14em]" style={{ color: 'var(--hero-secondary)' }}>
                 02 // Platinum
               </div>
               {isHydrating ? (
@@ -162,11 +202,11 @@ export function DashboardView({
                 </>
               ) : (
                 <>
-                  <div className="mt-1 font-display text-3xl sm:text-4xl font-bold tabular-nums tracking-tight text-white">
+                  <div className="mt-1 font-display text-3xl sm:text-4xl font-bold tabular-nums tracking-tight" style={{ color: 'var(--hero-text)' }}>
                     {analytics.trophiesUnlocked}
-                    <span className="text-lg font-semibold text-[#00f0ff]/60">/{analytics.trophiesTotal}</span>
+                    <span className="text-lg font-semibold opacity-65" style={{ color: 'var(--hero-secondary)' }}>/{analytics.trophiesTotal}</span>
                   </div>
-                  <div className="mt-0.5 font-mono text-[10px] text-[#9aa7b8] tabular-nums">
+                  <div className="mt-0.5 font-mono text-[10px] tabular-nums" style={{ color: 'var(--hero-muted)' }}>
                     {analytics.platinumUnlocked ? 'PLATINUM EARNED' : `${analytics.nonPlatinumTotal - analytics.nonPlatinumUnlocked} LEFT`}
                   </div>
                 </>
@@ -186,14 +226,14 @@ export function DashboardView({
           >
             <ProgressRing
               percent={analytics.story100WeightedPercent}
-              strokeColor="#ff2a6d"
+              strokeColor="var(--cp-red)"
               size={88}
               strokeWidth={7}
               label={`${analytics.story100WeightedPercent.toFixed(1)}%`}
               sublabel="weighted"
             />
             <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase tracking-wider text-[#d91c52] dark:text-[#ff2a6d]">
+              <div className="flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase tracking-wider text-[var(--accent-red-ink)]">
                 <span>01 //</span>
                 <span>Story 100%</span>
               </div>
@@ -216,14 +256,14 @@ export function DashboardView({
           >
             <ProgressRing
               percent={analytics.trophiesPercent}
-              strokeColor="#00f0ff"
+              strokeColor="var(--cp-cyan)"
               size={88}
               strokeWidth={7}
               label={`${analytics.trophiesUnlocked}/${analytics.trophiesTotal}`}
               sublabel="trophies"
             />
             <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase tracking-wider text-[#008ca3] dark:text-[#00f0ff]">
+              <div className="flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase tracking-wider text-[var(--accent-secondary-ink)]">
                 <span>02 //</span>
                 <span>Platinum Hunt</span>
               </div>
@@ -243,14 +283,14 @@ export function DashboardView({
           <div className="hud-panel bento-interactive cp-bracket p-5 flex items-center gap-4">
             <ProgressRing
               percent={analytics.personalTrackerPercent}
-              strokeColor="#fcee0a"
+              strokeColor="var(--cp-yellow)"
               size={88}
               strokeWidth={7}
               label={`${analytics.personalTrackerPercent}%`}
               sublabel="combined"
             />
             <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase tracking-wider text-[#c7a800] dark:text-[#fcee0a]">
+              <div className="flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase tracking-wider text-[var(--accent-primary-ink)]">
                 <span>03 // Tracker Index</span>
               </div>
               <div className="mt-1 text-base font-bold tracking-tight">
@@ -306,9 +346,9 @@ export function DashboardView({
                     <span className="truncate">{g.group}</span>
                     <span className="tabular-nums font-bold text-slate-800 dark:text-slate-100">{g.percent}%</span>
                   </div>
-                  <div className="mt-2 h-1.5 bg-zinc-500/20 overflow-hidden">
+                  <div className="mt-2 h-1.5 rounded-[var(--radius-well)] bg-zinc-500/20 overflow-hidden">
                     <div
-                      className="h-full bg-[#ff2a6d] shadow-[0_0_8px_rgba(255,42,109,0.5)] transition-all duration-500"
+                      className="h-full bg-[var(--cp-red)] transition-all duration-500"
                       style={{ width: `${g.percent}%` }}
                     />
                   </div>
@@ -341,9 +381,9 @@ export function DashboardView({
                   {state.settings.manualSavesCreated.length} / {MANUAL_SAVE_PLAN.length}
                 </span>
               </div>
-              <div className="mt-2 h-1.5 bg-zinc-500/20 overflow-hidden">
+              <div className="mt-2 h-1.5 rounded-[var(--radius-well)] bg-zinc-500/20 overflow-hidden">
                 <div
-                  className="h-full bg-[#00f0ff] shadow-[0_0_8px_rgba(0,240,255,0.5)] transition-all duration-500"
+                  className="h-full bg-[var(--cp-cyan)] transition-all duration-500"
                   style={{
                     width: `${Math.min(100, (state.settings.manualSavesCreated.length / MANUAL_SAVE_PLAN.length) * 100)}%`,
                   }}

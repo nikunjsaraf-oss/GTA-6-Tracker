@@ -293,7 +293,7 @@ export function SearchModal({
                     className="w-full flex items-center justify-between gap-2.5 rounded-2xl px-3 py-2 text-left hover:bg-slate-500/10 transition"
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
-                      <MapPin className="h-4 w-4 text-[#00f0ff] shrink-0" />
+                      <MapPin className="h-4 w-4 text-[var(--accent-secondary-ink)] shrink-0" />
                       <div className="min-w-0">
                         <div className="text-sm font-medium truncate">{p.title}</div>
                         <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">

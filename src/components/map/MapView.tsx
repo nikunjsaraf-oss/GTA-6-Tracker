@@ -1096,7 +1096,7 @@ export function MapView({
             onClick={() => setSidebarOpen(true)}
             className="lg:hidden absolute top-3 left-3 z-[460] flex items-center gap-1.5 rounded-xl bg-[#12151f]/95 backdrop-blur-xl border border-white/15 px-3 py-2 text-xs font-semibold text-white shadow-lg"
           >
-            <Layers className="h-3.5 w-3.5 text-[#fcee0a]" />
+            <Layers className="h-3.5 w-3.5 text-[var(--hero-accent)]" />
             Layers
           </button>
         )}
@@ -1110,7 +1110,7 @@ export function MapView({
                 onClick={() => jumpToRegion(preset.id)}
                 className={`rounded-xl px-2.5 py-1 text-[11px] font-semibold transition ${
                   activeRegion === preset.id
-                    ? 'bg-[#fcee0a] text-[#07080c] font-display font-bold uppercase tracking-wider'
+                    ? 'bg-[var(--accent-primary-btn)] text-[var(--accent-on-primary)] font-display font-bold uppercase tracking-wider'
                     : 'text-slate-300 hover:bg-white/10 hover:text-white'
                 }`}
               >
@@ -1148,7 +1148,7 @@ export function MapView({
                 setMeasureMode(false);
                 setMeasurePts([]);
               }}
-              className="text-[#00f0ff] hover:underline text-[11px]"
+              className="text-[var(--hero-secondary)] hover:underline text-[11px]"
             >
               Done
             </button>
@@ -1192,7 +1192,7 @@ export function MapView({
               setMorePopoverOpen(false);
             }}
             className={`flex h-9 w-9 items-center justify-center rounded-xl transition ${
-              layersPopoverOpen ? 'bg-[#fcee0a]/20 text-[#fcee0a]' : 'hover:bg-[#00f0ff]/10 hover:text-[#00f0ff]'
+              layersPopoverOpen ? 'bg-white/15 text-[var(--hero-accent)]' : 'hover:bg-white/10 hover:text-[var(--hero-secondary)]'
             }`}
             title="Map style & appearance"
             aria-label="Map style & appearance"
@@ -1205,7 +1205,7 @@ export function MapView({
               setLayersPopoverOpen(false);
             }}
             className={`flex h-9 w-9 items-center justify-center rounded-xl transition ${
-              morePopoverOpen ? 'bg-[#fcee0a]/20 text-[#fcee0a]' : 'hover:bg-[#00f0ff]/10 hover:text-[#00f0ff]'
+              morePopoverOpen ? 'bg-white/15 text-[var(--hero-accent)]' : 'hover:bg-white/10 hover:text-[var(--hero-secondary)]'
             }`}
             title="More map options"
             aria-label="More map options"
@@ -1237,7 +1237,7 @@ export function MapView({
                   onClick={() => updatePrefs({ baseStyle: style })}
                   className={`rounded-xl py-1.5 text-[11px] font-semibold capitalize transition ${
                     prefs.baseStyle === style
-                      ? 'bg-[#fcee0a] text-[#07080c] font-display font-bold uppercase tracking-wider'
+                      ? 'bg-[var(--accent-primary-btn)] text-[var(--accent-on-primary)] font-display font-bold uppercase tracking-wider'
                       : 'bg-white/8 text-slate-300 hover:bg-white/15'
                   }`}
                 >
@@ -1252,7 +1252,7 @@ export function MapView({
                 type="checkbox"
                 checked={prefs.showGrid}
                 onChange={(e) => updatePrefs({ showGrid: e.target.checked })}
-                className="accent-[#fcee0a]"
+                className="accent-[var(--hero-accent)]"
               />
             </label>
 
@@ -1262,14 +1262,14 @@ export function MapView({
                 type="checkbox"
                 checked={prefs.separateOverlaps}
                 onChange={(e) => updatePrefs({ separateOverlaps: e.target.checked })}
-                className="accent-[#fcee0a]"
+                className="accent-[var(--hero-accent)]"
               />
             </label>
 
             <label className="block space-y-1">
               <div className="flex items-center justify-between text-[11px]">
                 <span>Marker size</span>
-                <span className="tabular-nums font-mono font-bold text-[#fcee0a]">
+                <span className="tabular-nums font-mono font-bold text-[var(--hero-accent)]">
                   {Math.round(prefs.markerScale * 100)}%
                 </span>
               </div>
@@ -1280,7 +1280,7 @@ export function MapView({
                 step={0.1}
                 value={prefs.markerScale}
                 onChange={(e) => updatePrefs({ markerScale: Number(e.target.value) })}
-                className="w-full accent-[#fcee0a]"
+                className="w-full accent-[var(--hero-accent)]"
               />
             </label>
           </div>
@@ -1508,7 +1508,7 @@ export function MapView({
                 className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition ${
                   isPinCompleted(selectedPin, state)
                     ? 'bg-emerald-600 text-white'
-                    : 'bg-[#fcee0a] text-[#07080c] font-display font-bold uppercase tracking-wider shadow-[0_0_12px_rgba(252,238,10,0.4)]'
+                    : 'bg-[var(--accent-primary-btn)] text-[var(--accent-on-primary)] font-display font-bold uppercase tracking-wider shadow-md'
                 }`}
               >
                 <Check className="h-3.5 w-3.5" />
@@ -1784,7 +1784,7 @@ export function MapView({
                     step={0.1}
                     value={newScale}
                     onChange={(e) => setNewScale(Number(e.target.value))}
-                    className="w-full accent-[#fcee0a]"
+                    className="w-full accent-[var(--hero-accent)]"
                   />
                 </label>
               </div>
