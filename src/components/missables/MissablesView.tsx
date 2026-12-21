@@ -61,7 +61,7 @@ export function MissablesView({
   return (
     <div className="space-y-4 animate-fade-up">
       {/* 15-Slot Manual Save Planner */}
-      <section className="glass-panel rounded-[26px] p-5">
+      <section className="hud-panel rounded-[26px] p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Save className="h-4 w-4 text-sky-500" />
@@ -79,7 +79,7 @@ export function MissablesView({
               <button
                 key={key}
                 onClick={() => onToggleSaveSlot(key)}
-                className={`glass-subtle rounded-2xl p-3 text-left flex items-start gap-2.5 transition ${
+                className={`hud-well rounded-2xl p-3 text-left flex items-start gap-2.5 transition ${
                   checked ? 'bg-emerald-500/10 border-emerald-500/30' : 'hover:bg-slate-500/8'
                 }`}
               >
@@ -121,7 +121,7 @@ export function MissablesView({
             className={`rounded-full px-3 py-1.5 text-xs font-medium transition ${
               filter === opt.id
                 ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-950'
-                : 'glass-pill text-slate-600 dark:text-slate-300'
+                : 'hud-btn text-slate-600 dark:text-slate-300'
             }`}
           >
             {opt.label}
@@ -136,7 +136,7 @@ export function MissablesView({
           const conf = CONFIDENCE_META[entry.confidence];
           const isSafe = entry.classification === 'safe_post_game';
           return (
-            <div key={entry.id} className="glass-panel rounded-[26px] p-5 space-y-3">
+            <div key={entry.id} className="hud-panel rounded-[26px] p-5 space-y-3">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
                   <div className="flex flex-wrap items-center gap-1.5">
@@ -159,15 +159,15 @@ export function MissablesView({
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 text-xs">
-                <div className="glass-subtle rounded-2xl p-3">
+                <div className="hud-well rounded-2xl p-3">
                   <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">What Can Be Missed</div>
                   <p className="mt-1 text-slate-600 dark:text-slate-300 leading-relaxed">{entry.whatCanBeMissed}</p>
                 </div>
-                <div className="glass-subtle rounded-2xl p-3">
+                <div className="hud-well rounded-2xl p-3">
                   <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">When Unavailable</div>
                   <p className="mt-1 text-slate-600 dark:text-slate-300 leading-relaxed">{entry.whenUnavailable}</p>
                 </div>
-                <div className="glass-subtle rounded-2xl p-3">
+                <div className="hud-well rounded-2xl p-3">
                   <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">How To Prevent</div>
                   <p className="mt-1 text-slate-600 dark:text-slate-300 leading-relaxed">{entry.howToPrevent}</p>
                 </div>
@@ -198,7 +198,7 @@ export function MissablesView({
                       <button
                         key={tid}
                         onClick={() => onJumpToTrophy(tid)}
-                        className="glass-pill inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium"
+                        className="hud-btn inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium"
                       >
                         <Trophy className="h-3 w-3 text-amber-500" />
                         {t.name}
@@ -212,7 +212,7 @@ export function MissablesView({
                       <button
                         key={cid}
                         onClick={() => onJumpToChecklist(cid)}
-                        className="glass-pill inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium"
+                        className="hud-btn inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium"
                       >
                         <CheckSquare className="h-3 w-3 text-rose-500" />
                         {c.name}

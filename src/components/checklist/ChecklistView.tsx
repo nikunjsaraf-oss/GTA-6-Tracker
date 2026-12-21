@@ -224,7 +224,7 @@ export function ChecklistView({
   return (
     <div className="space-y-4 animate-fade-up">
       {/* Header Summary Card */}
-      <div className="glass-panel rounded-[26px] p-5">
+      <div className="hud-panel rounded-[26px] p-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <div className="text-[11px] font-semibold uppercase tracking-wider text-rose-500 dark:text-rose-300">
@@ -244,7 +244,7 @@ export function ChecklistView({
                 {analytics.story100ItemsCompleted} / {analytics.story100ItemsTotal} requirements done
               </div>
             </div>
-            <div className="glass-subtle inline-flex rounded-full p-0.5 gap-0.5 w-fit">
+            <div className="hud-well inline-flex rounded-full p-0.5 gap-0.5 w-fit">
               <button
                 onClick={() => setMirrorMode(false)}
                 className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium transition ${
@@ -283,7 +283,7 @@ export function ChecklistView({
       </div>
 
       {mirrorMode ? (
-        <div className="glass-panel rounded-[26px] overflow-hidden">
+        <div className="hud-panel rounded-[26px] overflow-hidden">
           <div className="px-4 py-3 border-b border-slate-500/12 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
             <span>
               Quick-entry table mirroring your PS5 <strong>Progress &gt; Stats &gt; 100% Completion</strong> screen top-to-bottom. Press <kbd className="rounded border border-slate-500/20 px-1 py-0.5 text-[10px]">Tab</kbd> to jump down rows.
@@ -320,7 +320,7 @@ export function ChecklistView({
                           const v = Number(e.target.value);
                           onSetValue(item.id, Number.isNaN(v) ? 0 : v);
                         }}
-                        className="glass-subtle w-20 rounded-xl px-2 py-1 text-right text-xs font-semibold tabular-nums outline-none focus:ring-1 focus:ring-rose-500/40"
+                        className="hud-well w-20 rounded-xl px-2 py-1 text-right text-xs font-semibold tabular-nums outline-none focus:ring-1 focus:ring-rose-500/40"
                         aria-label={`${item.name} value`}
                       />
                       <span className="text-[11px] text-slate-400 tabular-nums w-18 text-left">
@@ -345,9 +345,9 @@ export function ChecklistView({
       ) : (
         <>
           {/* Filter Toolbar */}
-          <div className="glass-panel rounded-[24px] p-3.5 space-y-3">
+          <div className="hud-panel rounded-[24px] p-3.5 space-y-3">
         <div className="flex flex-col sm:flex-row gap-2">
-          <div className="glass-subtle flex-1 flex items-center gap-2 rounded-2xl px-3 py-2">
+          <div className="hud-well flex-1 flex items-center gap-2 rounded-2xl px-3 py-2">
             <Search className="h-4 w-4 text-slate-400 shrink-0" />
             <input
               value={search}
@@ -365,7 +365,7 @@ export function ChecklistView({
           <select
             value={category}
             onChange={(e) => setCategory(e.target.value as 'All' | ChecklistCategory)}
-            className="glass-pill rounded-2xl px-3 py-2 text-xs font-medium outline-none"
+            className="hud-btn rounded-2xl px-3 py-2 text-xs font-medium outline-none"
             aria-label="Filter by category"
           >
             {CATEGORIES.map((c) => (
@@ -377,7 +377,7 @@ export function ChecklistView({
           <select
             value={region}
             onChange={(e) => setRegion(e.target.value as 'All' | RegionTag)}
-            className="glass-pill rounded-2xl px-3 py-2 text-xs font-medium outline-none"
+            className="hud-btn rounded-2xl px-3 py-2 text-xs font-medium outline-none"
             aria-label="Filter by region"
           >
             {REGIONS.map((r) => (
@@ -389,7 +389,7 @@ export function ChecklistView({
           <select
             value={chapter}
             onChange={(e) => setChapter(e.target.value === 'all' ? 'all' : Number(e.target.value))}
-            className="glass-pill rounded-2xl px-3 py-2 text-xs font-medium outline-none"
+            className="hud-btn rounded-2xl px-3 py-2 text-xs font-medium outline-none"
             aria-label="Filter by chapter"
           >
             <option value="all" className="bg-white dark:bg-slate-900">All Chapters</option>
@@ -402,7 +402,7 @@ export function ChecklistView({
           <select
             value={sortMode}
             onChange={(e) => setSortMode(e.target.value as SortMode)}
-            className="glass-pill rounded-2xl px-3 py-2 text-xs font-medium outline-none"
+            className="hud-btn rounded-2xl px-3 py-2 text-xs font-medium outline-none"
             aria-label="Sort checklist"
           >
             <option value="official" className="bg-white dark:bg-slate-900">Game&apos;s Official Order</option>
@@ -432,7 +432,7 @@ export function ChecklistView({
               className={`rounded-full px-3 py-1 text-[11px] font-medium transition ${
                 statusFilter === val
                   ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-950'
-                  : 'glass-pill text-slate-600 dark:text-slate-300'
+                  : 'hud-btn text-slate-600 dark:text-slate-300'
               }`}
             >
               {label}
@@ -443,7 +443,7 @@ export function ChecklistView({
             className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-[11px] font-medium transition ${
               hideCompleted
                 ? 'bg-emerald-600 text-white'
-                : 'glass-pill text-slate-600 dark:text-slate-300'
+                : 'hud-btn text-slate-600 dark:text-slate-300'
             }`}
           >
             <EyeOff className="h-3 w-3" /> Hide Completed
@@ -453,7 +453,7 @@ export function ChecklistView({
             className={`rounded-full px-3 py-1 text-[11px] font-medium transition ${
               missableOnly
                 ? 'bg-rose-600 text-white'
-                : 'glass-pill text-slate-600 dark:text-slate-300'
+                : 'hud-btn text-slate-600 dark:text-slate-300'
             }`}
           >
             Missable Only
@@ -463,7 +463,7 @@ export function ChecklistView({
             className={`rounded-full px-3 py-1 text-[11px] font-medium transition ${
               numericalOnly
                 ? 'bg-sky-600 text-white'
-                : 'glass-pill text-slate-600 dark:text-slate-300'
+                : 'hud-btn text-slate-600 dark:text-slate-300'
             }`}
           >
             Numerical Only
@@ -483,11 +483,11 @@ export function ChecklistView({
       {/* Item List */}
       <div className="space-y-2.5">
         {filtered.length === 0 ? (
-          <div className="glass-panel rounded-[26px] p-10 text-center">
+          <div className="hud-panel rounded-[26px] p-10 text-center">
             <p className="text-sm font-medium text-slate-600 dark:text-slate-300">
               No checklist requirements match your filters.
             </p>
-            <button onClick={clearFilters} className="mt-3 glass-pill rounded-full px-4 py-1.5 text-xs font-medium">
+            <button onClick={clearFilters} className="mt-3 hud-btn rounded-full px-4 py-1.5 text-xs font-medium">
               Reset Filters
             </button>
           </div>
@@ -616,7 +616,7 @@ function ChecklistCard({
   return (
     <div
       id={`chk-${item.id}`}
-      className={`glass-panel rounded-[24px] transition ${compact ? 'p-3' : 'p-4 sm:p-5'} ${
+      className={`hud-panel rounded-[24px] transition ${compact ? 'p-3' : 'p-4 sm:p-5'} ${
         highlighted ? 'ring-2 ring-rose-500/70' : ''
       } ${done ? 'opacity-90' : ''}`}
     >
@@ -682,7 +682,7 @@ function ChecklistCard({
 
         {/* Right: Interactive Numerical Counter + Expand */}
         <div className="flex items-center justify-between sm:justify-end gap-1.5 pl-9 sm:pl-0 shrink-0">
-          <div className="glass-subtle inline-flex items-center rounded-full p-0.5">
+          <div className="hud-well inline-flex items-center rounded-full p-0.5">
             <button
               onClick={() => onSetValue(current - step)}
               className="flex h-7 w-7 items-center justify-center rounded-full hover:bg-slate-500/15 transition"
@@ -717,7 +717,7 @@ function ChecklistCard({
           {!done && item.requiredCount >= 20 && !item.isCurrency && (
             <button
               onClick={() => onSetValue(current + (item.requiredCount >= 100 ? 10 : 5))}
-              className="hidden sm:inline-flex glass-pill rounded-full px-2 py-1.5 text-[11px] font-semibold tabular-nums text-sky-600 dark:text-sky-300"
+              className="hidden sm:inline-flex hud-btn rounded-full px-2 py-1.5 text-[11px] font-semibold tabular-nums text-sky-600 dark:text-sky-300"
               title={`Add ${item.requiredCount >= 100 ? 10 : 5}`}
             >
               +{item.requiredCount >= 100 ? 10 : 5}
@@ -726,7 +726,7 @@ function ChecklistCard({
           {!done && item.isCurrency && (
             <button
               onClick={() => onSetValue(current + 25000)}
-              className="hidden sm:inline-flex glass-pill rounded-full px-2 py-1.5 text-[11px] font-semibold tabular-nums text-sky-600 dark:text-sky-300"
+              className="hidden sm:inline-flex hud-btn rounded-full px-2 py-1.5 text-[11px] font-semibold tabular-nums text-sky-600 dark:text-sky-300"
               title="Add $25,000"
             >
               +$25k
@@ -736,7 +736,7 @@ function ChecklistCard({
           {!done && (
             <button
               onClick={() => onSetValue(item.requiredCount)}
-              className="glass-pill rounded-full px-2.5 py-1.5 text-[11px] font-medium"
+              className="hud-btn rounded-full px-2.5 py-1.5 text-[11px] font-medium"
               title="Set to target"
             >
               Max
@@ -745,7 +745,7 @@ function ChecklistCard({
 
           <button
             onClick={onToggleExpand}
-            className="glass-pill flex h-8 w-8 items-center justify-center rounded-full"
+            className="hud-btn flex h-8 w-8 items-center justify-center rounded-full"
             aria-label={expanded ? 'Collapse details' : 'Expand details'}
           >
             {expanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
@@ -757,17 +757,17 @@ function ChecklistCard({
       {expanded && (
         <div className="mt-4 pt-4 border-t border-slate-500/15 space-y-4 text-xs animate-fade-up">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-            <div className="glass-subtle rounded-2xl p-2.5">
+            <div className="hud-well rounded-2xl p-2.5">
               <div className="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Official Group</div>
               <div className="mt-0.5 font-medium">{item.officialGroup} ({item.weightPercent}% weight)</div>
             </div>
-            <div className="glass-subtle rounded-2xl p-2.5">
+            <div className="hud-well rounded-2xl p-2.5">
               <div className="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Total in Game</div>
               <div className="mt-0.5 font-medium tabular-nums">
                 {formatNumber(item.requiredCount, item.isCurrency)} needed / {formatNumber(item.totalAvailable, item.isCurrency)} available
               </div>
             </div>
-            <div className="glass-subtle rounded-2xl p-2.5">
+            <div className="hud-well rounded-2xl p-2.5">
               <div className="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Recommended Stage</div>
               <div className="mt-0.5 font-medium">{item.recommendedStage}</div>
             </div>
@@ -830,7 +830,7 @@ function ChecklistCard({
                       )}
                       <button
                         onClick={() => onToggleSubItem(sub.id)}
-                        className={`glass-subtle rounded-xl p-2 text-left flex items-start gap-2 transition ${
+                        className={`hud-well rounded-xl p-2 text-left flex items-start gap-2 transition ${
                           checked ? 'bg-emerald-500/10 border-emerald-500/25' : 'hover:bg-slate-500/8'
                         }`}
                       >
@@ -875,7 +875,7 @@ function ChecklistCard({
               className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-semibold transition ${
                 inSession
                   ? 'bg-rose-500/15 border border-rose-500/30 text-rose-600 dark:text-rose-300'
-                  : 'glass-pill text-slate-600 dark:text-slate-300'
+                  : 'hud-btn text-slate-600 dark:text-slate-300'
               }`}
             >
               <Timer className="h-3 w-3" />
@@ -896,7 +896,7 @@ function ChecklistCard({
                 href={lnk.url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="glass-pill inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-[11px] font-medium text-sky-600 dark:text-sky-300"
+                className="hud-btn inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-[11px] font-medium text-sky-600 dark:text-sky-300"
               >
                 Open {lnk.label}
                 <ExternalLink className="h-3 w-3 opacity-75" />
@@ -905,7 +905,7 @@ function ChecklistCard({
           </div>
 
           {item.tips.length > 0 && (
-            <div className="glass-subtle rounded-2xl p-3">
+            <div className="hud-well rounded-2xl p-3">
               <div className="flex items-center gap-1.5 text-[11px] font-semibold text-sky-600 dark:text-sky-300 mb-1">
                 <Sparkles className="h-3 w-3" /> Efficiency Tips
               </div>
@@ -930,7 +930,7 @@ function ChecklistCard({
                     <button
                       key={tid}
                       onClick={() => onJumpToTrophy(tid)}
-                      className="glass-pill inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium hover:text-amber-600 dark:hover:text-amber-300"
+                      className="hud-btn inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium hover:text-amber-600 dark:hover:text-amber-300"
                     >
                       <Trophy className="h-3 w-3 text-amber-500" />
                       {t.name}
@@ -953,7 +953,7 @@ function ChecklistCard({
                 aria-label={`Personal notes for ${item.name}`}
                 rows={2}
                 placeholder="Track specific missing regions, unmarked gang ops, or tips…"
-                className="glass-subtle w-full rounded-2xl p-2.5 text-xs outline-none resize-none placeholder:text-slate-400 focus:ring-1 focus:ring-sky-500/40"
+                className="hud-well w-full rounded-2xl p-2.5 text-xs outline-none resize-none placeholder:text-slate-400 focus:ring-1 focus:ring-sky-500/40"
               />
             </div>
             <div>
@@ -968,7 +968,7 @@ function ChecklistCard({
                     className={`rounded-full px-2.5 py-1 text-[11px] font-medium capitalize transition ${
                       (progress.customStatus ?? 'default') === s
                         ? 'bg-sky-600 text-white'
-                        : 'glass-pill text-slate-600 dark:text-slate-300'
+                        : 'hud-btn text-slate-600 dark:text-slate-300'
                     }`}
                   >
                     {s}

@@ -162,7 +162,7 @@ export function DashboardView({
           {/* 1. Story 100% Weighted */}
           <button
             onClick={() => onNavigate('checklist')}
-            className="glass-panel bento-interactive cp-bracket p-5 text-left flex items-center gap-4 group"
+            className="hud-panel bento-interactive cp-bracket p-5 text-left flex items-center gap-4 group"
           >
             <ProgressRing
               percent={analytics.story100WeightedPercent}
@@ -192,7 +192,7 @@ export function DashboardView({
           {/* 2. Trophy Unlock Progress */}
           <button
             onClick={() => onNavigate('trophies')}
-            className="glass-panel bento-interactive cp-bracket p-5 text-left flex items-center gap-4 group"
+            className="hud-panel bento-interactive cp-bracket p-5 text-left flex items-center gap-4 group"
           >
             <ProgressRing
               percent={analytics.trophiesPercent}
@@ -220,7 +220,7 @@ export function DashboardView({
           </button>
 
           {/* 3. Overall Personal Tracker */}
-          <div className="glass-panel bento-interactive cp-bracket p-5 flex items-center gap-4">
+          <div className="hud-panel bento-interactive cp-bracket p-5 flex items-center gap-4">
             <ProgressRing
               percent={analytics.personalTrackerPercent}
               strokeColor="#fcee0a"
@@ -251,7 +251,7 @@ export function DashboardView({
       {/* Current Chapter & Manual Save Strategy */}
       <ScrollReveal delayMs={60}>
         <section className="grid grid-cols-1 lg:grid-cols-5 gap-4">
-          <div className="glass-panel lg:col-span-3 rounded-2xl p-5 sm:p-6">
+          <div className="hud-panel lg:col-span-3 rounded-2xl p-5 sm:p-6">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
@@ -264,7 +264,7 @@ export function DashboardView({
               <select
                 value={state.settings.currentChapter}
                 onChange={(e) => onChangeChapter(Number(e.target.value) as ChapterId)}
-                className="glass-pill rounded-xl px-3 py-1.5 text-xs font-semibold outline-none cursor-pointer"
+                className="hud-btn rounded-xl px-3 py-1.5 text-xs font-semibold outline-none cursor-pointer"
                 aria-label="Select current chapter"
               >
                 {CHAPTERS.map((c) => (
@@ -281,7 +281,7 @@ export function DashboardView({
             {/* Story 100% Official Groups */}
             <div className="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-2.5">
               {analytics.story100GroupStats.map((g) => (
-                <div key={g.group} className="glass-subtle rounded-xl p-3.5">
+                <div key={g.group} className="hud-well rounded-xl p-3.5">
                   <div className="flex items-center justify-between text-[11px] font-medium text-slate-500 dark:text-slate-400">
                     <span className="truncate">{g.group}</span>
                     <span className="tabular-nums font-bold text-slate-800 dark:text-slate-100">{g.percent}%</span>
@@ -301,7 +301,7 @@ export function DashboardView({
           </div>
 
           {/* Manual Save Strategy Snapshot */}
-          <div className="glass-panel lg:col-span-2 rounded-2xl p-5 sm:p-6 flex flex-col">
+          <div className="hud-panel lg:col-span-2 rounded-2xl p-5 sm:p-6 flex flex-col">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <Save className="h-4 w-4 text-sky-500" />
@@ -314,7 +314,7 @@ export function DashboardView({
                 View All
               </button>
             </div>
-            <div className="mt-3 glass-subtle rounded-xl p-3">
+            <div className="mt-3 hud-well rounded-xl p-3">
               <div className="flex items-center justify-between text-xs font-semibold">
                 <span>15-Slot Save Milestones</span>
                 <span className="tabular-nums text-sky-500">
@@ -335,7 +335,7 @@ export function DashboardView({
                 <button
                   key={slot.slotRange}
                   onClick={() => onNavigate('missables')}
-                  className="w-full glass-subtle rounded-xl p-3 text-left hover:border-[var(--border-strong)] transition"
+                  className="w-full hud-well rounded-xl p-3 text-left hover:border-[var(--border-strong)] transition"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-semibold truncate">{slot.label}</span>
@@ -366,7 +366,7 @@ export function DashboardView({
       <ScrollReveal delayMs={80}>
         <section className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           {/* Trophy Grade Distribution */}
-          <div className="glass-panel rounded-2xl p-5 sm:p-6">
+          <div className="hud-panel rounded-2xl p-5 sm:p-6">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <Trophy className="h-4 w-4 text-amber-500" />
@@ -413,7 +413,7 @@ export function DashboardView({
           </div>
 
           {/* Recommended Next Activities */}
-          <div className="glass-panel rounded-2xl p-5 sm:p-6 flex flex-col gap-3">
+          <div className="hud-panel rounded-2xl p-5 sm:p-6 flex flex-col gap-3">
             <div className="flex items-center gap-2">
               <Sparkles className="h-4 w-4 text-rose-500" />
               <h2 className="text-sm font-bold tracking-tight">Recommended Next Up</h2>
@@ -422,7 +422,7 @@ export function DashboardView({
             {analytics.recommendedChecklist && (
               <button
                 onClick={() => onJumpToChecklist(analytics.recommendedChecklist!.id)}
-                className="glass-subtle rounded-xl p-3.5 text-left hover:border-[var(--border-strong)] transition"
+                className="hud-well rounded-xl p-3.5 text-left hover:border-[var(--border-strong)] transition"
               >
                 <div className="flex items-center justify-between gap-2">
                   <GlassBadge tone="vice">Story 100%</GlassBadge>
@@ -441,7 +441,7 @@ export function DashboardView({
             {analytics.recommendedTrophy && (
               <button
                 onClick={() => onJumpToTrophy(analytics.recommendedTrophy!.id)}
-                className="glass-subtle rounded-xl p-3.5 text-left hover:border-[var(--border-strong)] transition"
+                className="hud-well rounded-xl p-3.5 text-left hover:border-[var(--border-strong)] transition"
               >
                 <div className="flex items-center justify-between gap-2">
                   <GlassBadge tone="info">Next Trophy · {analytics.recommendedTrophy.grade}</GlassBadge>
@@ -462,7 +462,7 @@ export function DashboardView({
             )}
 
             {!analytics.recommendedChecklist && !analytics.recommendedTrophy && (
-              <div className="glass-subtle rounded-xl p-6 text-center">
+              <div className="hud-well rounded-xl p-6 text-center">
                 <CheckCircle2 className="h-8 w-8 text-emerald-500 mx-auto" />
                 <div className="mt-2 text-sm font-bold">Everything Completed!</div>
                 <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
@@ -476,7 +476,7 @@ export function DashboardView({
 
       {/* Recently Completed / Activity Feed */}
       <ScrollReveal delayMs={80}>
-        <section className="glass-panel rounded-2xl p-5 sm:p-6">
+        <section className="hud-panel rounded-2xl p-5 sm:p-6">
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-bold tracking-tight">Recent Activity</h2>
             <button
@@ -487,7 +487,7 @@ export function DashboardView({
             </button>
           </div>
           {recentHistory.length === 0 ? (
-            <div className="mt-3 glass-subtle rounded-xl p-5 text-center text-xs text-slate-500 dark:text-slate-400">
+            <div className="mt-3 hud-well rounded-xl p-5 text-center text-xs text-slate-500 dark:text-slate-400">
               No progress logged yet. Start checking off Story 100% tasks or unlocking trophies — everything syncs instantly with your cloud save.
             </div>
           ) : (

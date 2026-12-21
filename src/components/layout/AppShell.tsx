@@ -391,7 +391,7 @@ export function AppShell({
               <div className="flex items-center gap-1 sm:gap-2 shrink-0">
                 <button
                   onClick={onOpenSearch}
-                  className="glass-pill lg:hidden flex h-8 w-8 items-center justify-center rounded-xl text-slate-600 dark:text-slate-300"
+                  className="hud-btn lg:hidden flex h-8 w-8 items-center justify-center rounded-xl text-slate-600 dark:text-slate-300"
                   aria-label="Global search"
                   title="Search"
                 >
@@ -400,12 +400,12 @@ export function AppShell({
 
                 <button
                   onClick={onOpenCheatSheet}
-                  className="glass-pill inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-[11px] font-semibold text-amber-600 dark:text-amber-300"
+                  className="hud-btn inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-[11px] font-semibold text-amber-600 dark:text-amber-300"
                   title="Quick-Reference Guide"
                   aria-label="Open Reference Guide"
                 >
                   <KeyRound className="h-3.5 w-3.5" />
-                  <span className="hidden md:inline">Codes</span>
+                  <span className="hidden md:inline">Ref</span>
                 </button>
 
                 <button
@@ -413,7 +413,7 @@ export function AppShell({
                   className={`relative inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-[11px] font-semibold transition ${
                     sessionActive
                       ? 'bg-emerald-500/15 border-emerald-500/35 text-emerald-700 dark:text-emerald-300'
-                      : 'glass-pill text-slate-600 dark:text-slate-300'
+                      : 'hud-btn text-slate-600 dark:text-slate-300'
                   }`}
                   title="Tonight's Session Timer & Queue"
                   aria-label="Open Session Queue"
@@ -430,7 +430,7 @@ export function AppShell({
                   className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-[11px] font-semibold transition ${
                     spoilerFree
                       ? 'bg-indigo-500/15 border-indigo-500/30 text-indigo-700 dark:text-indigo-300'
-                      : 'glass-pill text-slate-600 dark:text-slate-300'
+                      : 'hud-btn text-slate-600 dark:text-slate-300'
                   }`}
                   title={spoilerFree ? 'Spoiler-Free Mode ON' : 'Spoiler-Free Mode OFF'}
                 >
@@ -443,7 +443,7 @@ export function AppShell({
                   className={`hidden sm:inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-[11px] font-semibold transition ${
                     compactMode
                       ? 'bg-sky-500/15 border-sky-500/30 text-sky-700 dark:text-sky-300'
-                      : 'glass-pill text-slate-600 dark:text-slate-300'
+                      : 'hud-btn text-slate-600 dark:text-slate-300'
                   }`}
                   title={compactMode ? 'Compact Mode ON' : 'Compact Mode OFF'}
                 >
@@ -457,7 +457,7 @@ export function AppShell({
                     onToggleSound();
                     if (next) playSfx('toggleOn', true);
                   }}
-                  className={`glass-pill flex h-8 w-8 items-center justify-center rounded-xl transition ${
+                  className={`hud-btn flex h-8 w-8 items-center justify-center rounded-xl transition ${
                     soundEnabled
                       ? 'text-[#008ca3] dark:text-[#00f0ff]'
                       : 'text-slate-400 dark:text-slate-600'
@@ -470,7 +470,7 @@ export function AppShell({
 
                 <button
                   onClick={onCycleTheme}
-                  className="glass-pill flex h-8 w-8 items-center justify-center rounded-xl text-slate-600 dark:text-slate-300"
+                  className="hud-btn flex h-8 w-8 items-center justify-center rounded-xl text-slate-600 dark:text-slate-300"
                   aria-label={`Theme: ${theme}`}
                   title={`Theme: ${theme} (click to cycle)`}
                 >
@@ -481,7 +481,7 @@ export function AppShell({
                 <div className="relative lg:hidden">
                   <button
                     onClick={() => setMoreMenuOpen((v) => !v)}
-                    className="glass-pill flex h-8 w-8 items-center justify-center rounded-xl text-slate-600 dark:text-slate-300"
+                    className="hud-btn flex h-8 w-8 items-center justify-center rounded-xl text-slate-600 dark:text-slate-300"
                     aria-label="More navigation"
                     title="More"
                   >
@@ -490,7 +490,7 @@ export function AppShell({
                   {moreMenuOpen && (
                     <>
                       <div className="fixed inset-0 z-40" onClick={() => setMoreMenuOpen(false)} />
-                      <div role="menu" aria-label="More navigation" className="glass-panel-strong absolute right-0 mt-2 w-48 rounded-2xl p-1.5 z-50 space-y-0.5 animate-fade-up">
+                      <div role="menu" aria-label="More navigation" className="hud-panel-strong absolute right-0 mt-2 w-48 rounded-2xl p-1.5 z-50 space-y-0.5 animate-fade-up">
                         {(
                           [
                             ['guides', 'Complete Guides', BookOpen],
@@ -523,6 +523,20 @@ export function AppShell({
               </div>
             </div>
 
+            {!cloudUser && cloudStatus !== 'connecting' && (
+              <div className="mx-3.5 sm:mx-6 mb-2 flex flex-wrap items-center justify-between gap-2 border border-[#c7a800]/50 dark:border-[#fcee0a]/45 bg-[#fcee0a]/10 px-3.5 py-2 text-xs text-zinc-900 dark:text-[#fcee0a]">
+                <span className="font-mono text-[11px]">
+                  NOT SIGNED IN // Progress is session-only until you sign in with Google.
+                </span>
+                <button
+                  onClick={onCloudSignIn}
+                  className="cp-btn-primary px-3 py-1 text-[11px]"
+                >
+                  Sign in with Google
+                </button>
+              </div>
+            )}
+
             {storageError && (
               <div className="mx-3.5 sm:mx-6 mb-2 rounded-xl border border-rose-500/30 bg-rose-500/12 px-3.5 py-2 text-xs text-rose-700 dark:text-rose-200">
                 {storageError}
@@ -539,7 +553,7 @@ export function AppShell({
 
       {/* Mobile Floating Dock */}
       <nav className="lg:hidden fixed bottom-2.5 inset-x-3 z-40 safe-bottom">
-        <div className="glass-panel-strong rounded-2xl px-1.5 py-1.5 flex items-center justify-around">
+        <div className="hud-panel-strong rounded-2xl px-1.5 py-1.5 flex items-center justify-around">
           {MOBILE_PRIMARY.map((id) => {
             const item = NAV_ITEMS.find((n) => n.id === id)!;
             const Icon = item.icon;

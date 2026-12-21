@@ -155,8 +155,8 @@
   );
 }
 
-/* HUD Panel System (maps onto existing .glass-* classes cleanly across all 9 views) */
-.glass-panel {
+/* HUD Panel System (Cyberpunk 2077 surface utilities used across all views) */
+.hud-panel {
   position: relative;
   background: var(--bg-surface);
   border: 1px solid var(--border-hairline);
@@ -165,11 +165,11 @@
   transition: border-color 0.18s ease, box-shadow 0.2s ease, transform 0.18s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-.dark .glass-panel {
+.dark .hud-panel {
   background: linear-gradient(180deg, rgba(16, 20, 30, 0.96) 0%, rgba(11, 13, 20, 0.98) 100%);
 }
 
-.glass-panel-strong {
+.hud-panel-strong {
   background: var(--bg-surface-strong);
   border: 1px solid var(--border-strong);
   border-radius: 6px !important;
@@ -178,13 +178,13 @@
     0 24px 64px -16px rgba(0, 0, 0, 0.72);
 }
 
-.glass-subtle {
+.hud-well {
   background: var(--bg-surface-subtle);
   border: 1px solid var(--border-hairline);
   border-radius: 4px !important;
 }
 
-.glass-pill {
+.hud-btn {
   background: var(--bg-surface-subtle);
   border: 1px solid var(--border-hairline);
   border-radius: 4px !important;
@@ -196,17 +196,17 @@
     transform 0.1s ease;
 }
 
-.glass-pill:hover {
+.hud-btn:hover {
   background: rgba(0, 240, 255, 0.08);
   border-color: var(--cp-cyan);
   box-shadow: 0 0 12px -4px var(--cp-glow-cyan);
 }
 
-.dark .glass-pill:hover {
+.dark .hud-btn:hover {
   color: #f4f7fb;
 }
 
-.glass-pill:active {
+.hud-btn:active {
   transform: scale(0.97);
 }
 

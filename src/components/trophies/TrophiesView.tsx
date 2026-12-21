@@ -199,7 +199,7 @@ export function TrophiesView({
   return (
     <div className="space-y-4 animate-fade-up">
       {/* Header Summary Card */}
-      <div className="glass-panel rounded-[26px] p-5">
+      <div className="hud-panel rounded-[26px] p-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <div className="text-[11px] font-semibold uppercase tracking-wider text-sky-600 dark:text-sky-300">
@@ -229,7 +229,7 @@ export function TrophiesView({
               <button
                 key={g.grade}
                 onClick={() => setGradeFilter(active ? 'all' : g.grade)}
-                className={`glass-subtle rounded-2xl p-2.5 text-left transition border ${
+                className={`hud-well rounded-2xl p-2.5 text-left transition border ${
                   active ? 'ring-2 ring-sky-500/60' : 'hover:bg-slate-500/8'
                 }`}
               >
@@ -244,9 +244,9 @@ export function TrophiesView({
       </div>
 
       {/* Filter Toolbar */}
-      <div className="glass-panel rounded-[24px] p-3.5 space-y-3">
+      <div className="hud-panel rounded-[24px] p-3.5 space-y-3">
         <div className="flex flex-col sm:flex-row gap-2">
-          <div className="glass-subtle flex-1 flex items-center gap-2 rounded-2xl px-3 py-2">
+          <div className="hud-well flex-1 flex items-center gap-2 rounded-2xl px-3 py-2">
             <Search className="h-4 w-4 text-slate-400 shrink-0" />
             <input
               value={search}
@@ -264,7 +264,7 @@ export function TrophiesView({
           <select
             value={categoryFilter}
             onChange={(e) => setCategoryFilter(e.target.value as 'All' | TrophyCategory)}
-            className="glass-pill rounded-2xl px-3 py-2 text-xs font-medium outline-none"
+            className="hud-btn rounded-2xl px-3 py-2 text-xs font-medium outline-none"
             aria-label="Filter by trophy category"
           >
             {CATEGORIES.map((c) => (
@@ -276,7 +276,7 @@ export function TrophiesView({
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value as 'all' | TrophyStatus)}
-            className="glass-pill rounded-2xl px-3 py-2 text-xs font-medium outline-none"
+            className="hud-btn rounded-2xl px-3 py-2 text-xs font-medium outline-none"
             aria-label="Filter by trophy status"
           >
             <option value="all" className="bg-white dark:bg-slate-900">All Statuses</option>
@@ -287,7 +287,7 @@ export function TrophiesView({
           <select
             value={sortMode}
             onChange={(e) => setSortMode(e.target.value as SortMode)}
-            className="glass-pill rounded-2xl px-3 py-2 text-xs font-medium outline-none"
+            className="hud-btn rounded-2xl px-3 py-2 text-xs font-medium outline-none"
             aria-label="Sort trophies"
           >
             <option value="order" className="bg-white dark:bg-slate-900">Recommended Order</option>
@@ -314,7 +314,7 @@ export function TrophiesView({
               className={`rounded-full px-3 py-1 text-[11px] font-medium transition ${
                 statusFilter === v
                   ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-950'
-                  : 'glass-pill text-slate-600 dark:text-slate-300'
+                  : 'hud-btn text-slate-600 dark:text-slate-300'
               }`}
             >
               {label}
@@ -323,7 +323,7 @@ export function TrophiesView({
           <button
             onClick={() => setHideCompleted((v) => !v)}
             className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-[11px] font-medium transition ${
-              hideCompleted ? 'bg-emerald-600 text-white' : 'glass-pill text-slate-600 dark:text-slate-300'
+              hideCompleted ? 'bg-emerald-600 text-white' : 'hud-btn text-slate-600 dark:text-slate-300'
             }`}
           >
             <EyeOff className="h-3 w-3" /> Hide Completed
@@ -331,7 +331,7 @@ export function TrophiesView({
           <button
             onClick={() => setHiddenOnly((v) => !v)}
             className={`rounded-full px-3 py-1 text-[11px] font-medium transition ${
-              hiddenOnly ? 'bg-indigo-600 text-white' : 'glass-pill text-slate-600 dark:text-slate-300'
+              hiddenOnly ? 'bg-indigo-600 text-white' : 'hud-btn text-slate-600 dark:text-slate-300'
             }`}
           >
             Hidden (28)
@@ -339,7 +339,7 @@ export function TrophiesView({
           <button
             onClick={() => setMissableOnly((v) => !v)}
             className={`rounded-full px-3 py-1 text-[11px] font-medium transition ${
-              missableOnly ? 'bg-rose-600 text-white' : 'glass-pill text-slate-600 dark:text-slate-300'
+              missableOnly ? 'bg-rose-600 text-white' : 'hud-btn text-slate-600 dark:text-slate-300'
             }`}
           >
             Missable Only
@@ -347,7 +347,7 @@ export function TrophiesView({
           <button
             onClick={() => setStoryOnly((v) => !v)}
             className={`rounded-full px-3 py-1 text-[11px] font-medium transition ${
-              storyOnly ? 'bg-amber-600 text-white' : 'glass-pill text-slate-600 dark:text-slate-300'
+              storyOnly ? 'bg-amber-600 text-white' : 'hud-btn text-slate-600 dark:text-slate-300'
             }`}
           >
             Story
@@ -355,7 +355,7 @@ export function TrophiesView({
           <button
             onClick={() => setPostGameOnly((v) => !v)}
             className={`rounded-full px-3 py-1 text-[11px] font-medium transition ${
-              postGameOnly ? 'bg-emerald-600 text-white' : 'glass-pill text-slate-600 dark:text-slate-300'
+              postGameOnly ? 'bg-emerald-600 text-white' : 'hud-btn text-slate-600 dark:text-slate-300'
             }`}
           >
             Post-Game
@@ -380,11 +380,11 @@ export function TrophiesView({
       {/* Trophy Cards */}
       <div className="space-y-2.5">
         {filtered.length === 0 ? (
-          <div className="glass-panel rounded-[26px] p-10 text-center">
+          <div className="hud-panel rounded-[26px] p-10 text-center">
             <p className="text-sm font-medium text-slate-600 dark:text-slate-300">
               No trophies match the current filters.
             </p>
-            <button onClick={clearFilters} className="mt-3 glass-pill rounded-full px-4 py-1.5 text-xs font-medium">
+            <button onClick={clearFilters} className="mt-3 hud-btn rounded-full px-4 py-1.5 text-xs font-medium">
               Reset Filters
             </button>
           </div>
@@ -468,7 +468,7 @@ function TrophyCard({
   return (
     <div
       id={`trp-${trophy.id}`}
-      className={`glass-panel rounded-[24px] transition ${compact ? 'p-3' : 'p-4 sm:p-5'} ${
+      className={`hud-panel rounded-[24px] transition ${compact ? 'p-3' : 'p-4 sm:p-5'} ${
         highlighted ? 'ring-2 ring-sky-500/70' : ''
       } ${unlocked ? 'border-l-2 border-l-emerald-500' : ''}`}
     >
@@ -578,7 +578,7 @@ function TrophyCard({
                   ? 'bg-emerald-500/14 border-emerald-500/30 text-emerald-700 dark:text-emerald-300'
                   : status === 'in_progress'
                     ? 'bg-sky-500/14 border-sky-500/30 text-sky-700 dark:text-sky-300'
-                    : 'glass-pill text-slate-600 dark:text-slate-300'
+                    : 'hud-btn text-slate-600 dark:text-slate-300'
               }`}
               aria-label={`Status for ${trophy.name}`}
             >
@@ -592,7 +592,7 @@ function TrophyCard({
           )}
           <button
             onClick={onToggleExpand}
-            className="glass-pill flex h-8 w-8 items-center justify-center rounded-full"
+            className="hud-btn flex h-8 w-8 items-center justify-center rounded-full"
             aria-label={expanded ? 'Collapse walkthrough' : 'Expand walkthrough'}
           >
             {expanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
@@ -604,7 +604,7 @@ function TrophyCard({
       {expanded && (
         <div className="mt-4 pt-4 border-t border-slate-500/15 space-y-4 text-xs animate-fade-up">
           {isMasked ? (
-            <div className="glass-subtle rounded-2xl p-4 text-center">
+            <div className="hud-well rounded-2xl p-4 text-center">
               <p className="text-slate-500 dark:text-slate-400 mb-2">
                 Walkthrough is hidden while Spoiler-Free Mode is active.
               </p>
@@ -618,15 +618,15 @@ function TrophyCard({
           ) : (
             <>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                <div className="glass-subtle rounded-2xl p-2.5">
+                <div className="hud-well rounded-2xl p-2.5">
                   <div className="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Recommended Stage</div>
                   <div className="mt-0.5 font-medium">{trophy.recommendedStage}</div>
                 </div>
-                <div className="glass-subtle rounded-2xl p-2.5">
+                <div className="hud-well rounded-2xl p-2.5">
                   <div className="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Post-Game Safe?</div>
                   <div className="mt-0.5 font-medium">{trophy.postGameAvailable ? 'Yes — free roam' : 'Automatic in story'}</div>
                 </div>
-                <div className="glass-subtle rounded-2xl p-2.5">
+                <div className="hud-well rounded-2xl p-2.5">
                   <div className="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Story 100% Link</div>
                   <div className="mt-0.5 font-medium">{trophy.contributesTo100 ? 'Contributes to 100%' : 'Trophy only'}</div>
                 </div>
@@ -688,7 +688,7 @@ function TrophyCard({
                         <button
                           key={sub.id}
                           onClick={() => onToggleSubItem(sub.id)}
-                          className={`glass-subtle rounded-xl p-2 text-left flex items-start gap-2 transition ${
+                          className={`hud-well rounded-xl p-2 text-left flex items-start gap-2 transition ${
                             checked ? 'bg-emerald-500/10 border-emerald-500/25' : 'hover:bg-slate-500/8'
                           }`}
                         >
@@ -728,7 +728,7 @@ function TrophyCard({
               )}
 
               {trophy.tips.length > 0 && (
-                <div className="glass-subtle rounded-2xl p-3">
+                <div className="hud-well rounded-2xl p-3">
                   <div className="flex items-center gap-1.5 text-[11px] font-semibold text-sky-600 dark:text-sky-300 mb-1">
                     <Sparkles className="h-3 w-3" /> Pro Tips
                   </div>
@@ -753,7 +753,7 @@ function TrophyCard({
                         <button
                           key={cid}
                           onClick={() => onJumpToChecklist(cid)}
-                          className="glass-pill inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium hover:text-rose-600 dark:hover:text-rose-300"
+                          className="hud-btn inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium hover:text-rose-600 dark:hover:text-rose-300"
                         >
                           <CheckSquare className="h-3 w-3 text-rose-500" />
                           {c.name}
@@ -774,7 +774,7 @@ function TrophyCard({
                   aria-label={`Personal notes for ${trophy.name}`}
                   rows={2}
                   placeholder="Jot down your progress, manual save slot, or location reminder…"
-                  className="glass-subtle w-full rounded-2xl p-2.5 text-xs outline-none resize-none placeholder:text-slate-400 focus:ring-1 focus:ring-sky-500/40"
+                  className="hud-well w-full rounded-2xl p-2.5 text-xs outline-none resize-none placeholder:text-slate-400 focus:ring-1 focus:ring-sky-500/40"
                 />
               </div>
 

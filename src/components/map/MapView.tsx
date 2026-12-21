@@ -185,7 +185,6 @@ export function MapView({
   const routeLayerRef = useRef<L.LayerGroup | null>(null);
   const measureLayerRef = useRef<L.LayerGroup | null>(null);
   const vectorLayerRef = useRef<L.SVGOverlay | null>(null);
-  const mapImageOverlayRef = useRef<L.ImageOverlay | null>(null);
   const tileLayerRef = useRef<L.TileLayer | null>(null);
   const pinImportRef = useRef<HTMLInputElement>(null);
 
@@ -354,16 +353,6 @@ export function MapView({
       maxBoundsViscosity: 0.75,
     });
 
-    const baseMapPane = map.createPane('baseMapPane');
-    baseMapPane.style.zIndex = '150';
-    baseMapPane.style.pointerEvents = 'none';
-
-    const imgOverlay = L.imageOverlay(`${import.meta.env.BASE_URL}map/leonida-map.jpg`, bounds, {
-      pane: 'baseMapPane',
-      opacity: 0,
-      className: 'gta6-raster-base',
-    }).addTo(map);
-
     class GtadbTileLayer extends L.TileLayer {
       getTileUrl(coords: L.Coords): string {
         const z = coords.z;
@@ -488,7 +477,6 @@ export function MapView({
     });
 
     mapRef.current = map;
-    mapImageOverlayRef.current = imgOverlay;
     tileLayerRef.current = tileLayer;
     vectorLayerRef.current = vecOverlay;
     routeLayerRef.current = routeLayer;
@@ -504,7 +492,6 @@ export function MapView({
       ro.disconnect();
       map.remove();
       mapRef.current = null;
-      mapImageOverlayRef.current = null;
       tileLayerRef.current = null;
       vectorLayerRef.current = null;
       routeLayerRef.current = null;
@@ -609,13 +596,11 @@ export function MapView({
 
   // Base Style + SVG Grid/District Labels
   useEffect(() => {
-    const imgEl = mapImageOverlayRef.current?.getElement();
     const tileContainer = tileLayerRef.current?.getContainer();
     const vecOverlay = vectorLayerRef.current;
-    if (!imgEl || !vecOverlay) return;
+    if (!vecOverlay) return;
 
     const filter = getBaseFilter(prefs.baseStyle, zoomLevel);
-    imgEl.style.filter = 'none';
     if (tileContainer) tileContainer.style.filter = filter;
 
     if (!prefs.showGrid) {

@@ -89,7 +89,7 @@ export function SessionDrawer({
       onClick={onClose}
     >
       <div
-        className="glass-panel-strong w-full max-w-md h-full flex flex-col p-5 animate-fade-up"
+        className="hud-panel-strong w-full max-w-md h-full flex flex-col p-5 animate-fade-up"
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"
@@ -116,7 +116,7 @@ export function SessionDrawer({
         </div>
 
         {/* Live Timer Card */}
-        <div className="mt-4 glass-subtle rounded-2xl p-4 space-y-3">
+        <div className="mt-4 hud-well rounded-2xl p-4 space-y-3">
           <div className="flex items-center justify-between">
             <div>
               <div className="text-[10px] uppercase tracking-wider font-semibold text-slate-400">
@@ -161,7 +161,7 @@ export function SessionDrawer({
           </span>
           <button
             onClick={onAutoFillBatch}
-            className="glass-pill inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold text-sky-600 dark:text-sky-300"
+            className="hud-btn inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold text-sky-600 dark:text-sky-300"
           >
             <Sparkles className="h-3 w-3" /> Auto-Fill Best ROI
           </button>
@@ -169,7 +169,7 @@ export function SessionDrawer({
 
         <div className="mt-2.5 flex-1 overflow-y-auto space-y-2 pr-0.5">
           {focusItems.length === 0 ? (
-            <div className="glass-subtle rounded-2xl p-6 text-center text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+            <div className="hud-well rounded-2xl p-6 text-center text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
               Your focus queue is empty. Tap <strong>Auto-Fill Best ROI</strong> above or pin any item from <strong>Story 100%</strong>.
             </div>
           ) : (
@@ -180,7 +180,7 @@ export function SessionDrawer({
               return (
                 <div
                   key={item.id}
-                  className={`glass-subtle rounded-2xl p-3 space-y-2 ${
+                  className={`hud-well rounded-2xl p-3 space-y-2 ${
                     done ? 'bg-emerald-500/10 border-emerald-500/25' : ''
                   }`}
                 >
@@ -205,7 +205,7 @@ export function SessionDrawer({
                   <div className="flex items-center gap-1.5">
                     <button
                       onClick={() => onSetChecklistValue(item.id, cur - step)}
-                      className="glass-pill h-8 w-8 rounded-full flex items-center justify-center"
+                      className="hud-btn h-8 w-8 rounded-full flex items-center justify-center"
                       aria-label={`Decrease ${item.name}`}
                     >
                       <Minus className="h-3.5 w-3.5" />
@@ -219,7 +219,7 @@ export function SessionDrawer({
                     {!done && item.requiredCount >= 20 && !item.isCurrency && (
                       <button
                         onClick={() => onSetChecklistValue(item.id, cur + 5)}
-                        className="glass-pill h-8 px-2.5 rounded-full text-[11px] font-semibold"
+                        className="hud-btn h-8 px-2.5 rounded-full text-[11px] font-semibold"
                       >
                         +5
                       </button>

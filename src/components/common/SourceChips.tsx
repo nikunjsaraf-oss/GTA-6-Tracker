@@ -22,7 +22,7 @@ export function SourceChips({ sourceIds }: { sourceIds: string[] }) {
           href={src.url}
           target="_blank"
           rel="noopener noreferrer"
-          className="glass-pill inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium text-slate-600 dark:text-slate-300 hover:text-sky-600 dark:hover:text-sky-300"
+          className="hud-btn inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium text-slate-600 dark:text-slate-300 hover:text-sky-600 dark:hover:text-sky-300"
           title={src.title}
         >
           <span>{src.name}</span>

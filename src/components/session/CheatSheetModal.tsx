@@ -27,7 +27,7 @@ export function CheatSheetModal({
       onClick={onClose}
     >
       <div
-        className="glass-panel-strong w-full max-w-3xl max-h-[85vh] rounded-[28px] overflow-hidden flex flex-col animate-fade-up"
+        className="hud-panel-strong w-full max-w-3xl max-h-[85vh] rounded-[28px] overflow-hidden flex flex-col animate-fade-up"
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"
@@ -56,7 +56,7 @@ export function CheatSheetModal({
         <div className="p-4 sm:p-5 overflow-y-auto space-y-4">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             {CHEAT_SHEET_CARDS.map((card) => (
-              <div key={card.id} className="glass-subtle rounded-2xl p-4 space-y-2">
+              <div key={card.id} className="hud-well rounded-2xl p-4 space-y-2">
                 <div className="flex items-center justify-between gap-2">
                   <h3 className="text-sm font-bold tracking-tight">{card.title}</h3>
                   <GlassBadge tone={card.tone}>{card.badge}</GlassBadge>
@@ -73,7 +73,7 @@ export function CheatSheetModal({
             ))}
           </div>
 
-          <div className="glass-subtle rounded-2xl p-4">
+          <div className="hud-well rounded-2xl p-4">
             <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2.5">
               Keyboard Shortcuts
             </h3>

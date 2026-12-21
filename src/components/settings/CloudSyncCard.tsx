@@ -88,7 +88,7 @@ export function CloudSyncCard({
   const BadgeIcon = badge.icon;
 
   return (
-    <section className="glass-panel rounded-[26px] p-5 space-y-4">
+    <section className="hud-panel rounded-[26px] p-5 space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-sky-400">
@@ -149,14 +149,14 @@ export function CloudSyncCard({
               <button
                 onClick={onSyncNow}
                 disabled={status === 'syncing'}
-                className="glass-pill inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold hover:bg-white/15 transition"
+                className="hud-btn inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold hover:bg-white/15 transition"
               >
                 <RefreshCw className={`h-3.5 w-3.5 ${status === 'syncing' ? 'animate-spin' : ''}`} />
                 Sync Now
               </button>
               <button
                 onClick={onSignOut}
-                className="glass-pill inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium text-zinc-700 dark:text-zinc-300 hover:text-zinc-950 dark:hover:text-white transition"
+                className="hud-btn inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium text-zinc-700 dark:text-zinc-300 hover:text-zinc-950 dark:hover:text-white transition"
               >
                 <LogOut className="h-3.5 w-3.5" />
                 Sign out
@@ -181,7 +181,7 @@ export function CloudSyncCard({
                 </button>
                 <button
                   onClick={() => setConfirmDelete(false)}
-                  className="glass-pill rounded-full px-3 py-1 text-[11px]"
+                  className="hud-btn rounded-full px-3 py-1 text-[11px]"
                 >
                   Cancel
                 </button>

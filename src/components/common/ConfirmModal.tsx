@@ -36,7 +36,7 @@ export function ConfirmModal({
       onClick={onCancel}
     >
       <div
-        className="glass-panel-strong w-full max-w-md rounded-3xl p-6 animate-fade-up"
+        className="hud-panel-strong w-full max-w-md rounded-3xl p-6 animate-fade-up"
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"
@@ -66,7 +66,7 @@ export function ConfirmModal({
         <div className="mt-6 flex items-center justify-end gap-2.5">
           <button
             onClick={onCancel}
-            className="glass-pill rounded-full px-4 py-2 text-sm font-medium"
+            className="hud-btn rounded-full px-4 py-2 text-sm font-medium"
           >
             Cancel
           </button>
