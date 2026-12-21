@@ -4,11 +4,11 @@
  * ============================================================================
  * In plain English:
  *   This is the main home screen you see first. It displays:
- *     - A Cyberpunk-styled hero banner with quick buttons to jump into Story
+ *     - A theme-adaptive hero banner with quick buttons to jump into Story
  *       100%, the Leonida Map, or the Cleanup Planner.
  *     - Three separate progress rings (Story 100% weighted, Platinum Hunt out
  *       of 55, and overall Tracker Index) so numbers are never mixed together.
- *     - Your current story chapter selector and 15-slot manual save snapshot.
+ *     - Your current story chapter selector and 15-slot manual save summary.
  *     - Progress charts, trophy grade breakdown, recommended next tasks, and
  *       your most recent activity log.
  * ============================================================================

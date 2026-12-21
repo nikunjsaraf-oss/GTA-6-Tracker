@@ -30,6 +30,7 @@ import {
   Maximize2,
   Moon,
   NotebookPen,
+  Palette,
   RefreshCw,
   Save,
   Search,
@@ -62,7 +63,10 @@ interface AppShellProps {
   compactMode: boolean;
   onToggleCompact: () => void;
   theme: ThemeMode;
+  visualThemeName: string;
+  isCyberpunkTheme: boolean;
   onCycleTheme: () => void;
+  onCycleVisualTheme: () => void;
   soundEnabled: boolean;
   onToggleSound: () => void;
   analytics: TrackerAnalytics;
@@ -110,7 +114,10 @@ export function AppShell({
   compactMode,
   onToggleCompact,
   theme,
+  visualThemeName,
+  isCyberpunkTheme,
   onCycleTheme,
+  onCycleVisualTheme,
   soundEnabled,
   onToggleSound,
   analytics,
@@ -254,7 +261,7 @@ export function AppShell({
                 GTA VI // OS
               </div>
               <div className="font-mono text-[9px] font-semibold uppercase tracking-[0.16em] text-[var(--accent-secondary-ink)]">
-                LEONIDA NETRUNNER
+                {isCyberpunkTheme ? 'LEONIDA NETRUNNER' : 'COMPLETION COMPANION'}
               </div>
             </div>
           </button>
@@ -369,6 +376,11 @@ export function AppShell({
                     className={`h-3.5 w-3.5 ${cloudStatus === 'syncing' ? 'animate-spin text-sky-400' : ''}`}
                   />
                 </button>
+              </div>
+            ) : !authReady ? (
+              <div className="w-full flex items-center justify-center gap-2 rounded-[var(--radius-well)] bg-[var(--bg-surface-subtle)] border border-[var(--border-hairline)] px-3 py-2 text-xs text-[var(--text-muted)]">
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                <span>Connecting…</span>
               </div>
             ) : (
               <button
@@ -761,6 +773,17 @@ export function AppShell({
                     <ThemeIcon className="h-3.5 w-3.5 shrink-0" />
                     <span>{theme}</span>
                   </button>
+
+                  <button
+                    onClick={onCycleVisualTheme}
+                    className="col-span-2 hud-btn top-action-btn flex items-center justify-between gap-2 px-3 py-2.5 text-left text-[11px] font-semibold text-[var(--accent-primary-ink)]"
+                  >
+                    <span className="flex items-center gap-2 min-w-0">
+                      <Palette className="h-3.5 w-3.5 shrink-0" />
+                      <span className="truncate">Theme: {visualThemeName}</span>
+                    </span>
+                    <span className="font-mono text-[9px] opacity-75 uppercase shrink-0">Tap to switch</span>
+                  </button>
                 </div>
               </div>
             </div>
@@ -796,6 +819,11 @@ export function AppShell({
                   >
                     <RefreshCw className={`h-3.5 w-3.5 ${cloudStatus === 'syncing' ? 'animate-spin text-[var(--accent-secondary-ink)]' : ''}`} />
                   </button>
+                </div>
+              ) : !authReady ? (
+                <div className="w-full flex items-center justify-center gap-2 rounded-[var(--radius-well)] bg-[var(--bg-surface-subtle)] border border-[var(--border-hairline)] py-2.5 text-xs text-[var(--text-muted)]">
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  <span>Connecting…</span>
                 </div>
               ) : (
                 <button

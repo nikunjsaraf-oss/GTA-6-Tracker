@@ -212,7 +212,7 @@ export function SessionDrawer({
                     </button>
                     <button
                       onClick={() => onSetChecklistValue(item.id, cur + step)}
-                      className="flex-1 rounded-full bg-slate-900 text-white dark:bg-white dark:text-slate-950 h-8 text-xs font-semibold inline-flex items-center justify-center gap-1"
+                      className="flex-1 rounded-full bg-[var(--accent-primary-btn)] text-[var(--accent-on-primary)] h-8 text-xs font-semibold inline-flex items-center justify-center gap-1"
                     >
                       <Plus className="h-3.5 w-3.5" /> +{formatNumber(step, item.isCurrency)}
                     </button>

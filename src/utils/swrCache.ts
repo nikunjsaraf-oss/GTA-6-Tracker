@@ -48,9 +48,8 @@ export function readSwrCache(): { uid: string; state: TrackerState } | null {
 export function writeSwrCache(uid: string, state: TrackerState): void {
   if (typeof window === 'undefined' || !uid) return;
   try {
-    const compact: TrackerState = { ...state, snapshots: [] };
     window.localStorage.setItem(LAST_UID_KEY, uid);
-    window.localStorage.setItem(`${CACHE_PREFIX}${uid}`, JSON.stringify(compact));
+    window.localStorage.setItem(`${CACHE_PREFIX}${uid}`, JSON.stringify(state));
   } catch {
     // Ignore storage quota or private-mode restrictions safely
   }

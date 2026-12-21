@@ -159,12 +159,7 @@ export function subscribeCloudState(
 export async function pushCloudState(uid: string, state: TrackerState): Promise<string> {
   const { db } = getFirebase();
   const analytics = computeAnalytics(state);
-  // Strip local milestone snapshots from cloud payload to keep document well under 1 MiB
-  const compact: TrackerState = {
-    ...state,
-    snapshots: [],
-  };
-  const payloadJson = JSON.stringify(compact);
+  const payloadJson = JSON.stringify(state);
   const payloadBytes = new TextEncoder().encode(payloadJson).length;
   if (payloadBytes > 790_000) {
     throw new Error('Tracker data exceeds cloud save size limit (800 KB UTF-8).');

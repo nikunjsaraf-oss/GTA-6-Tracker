@@ -23,6 +23,7 @@ import { CheatSheetModal } from './components/session/CheatSheetModal';
 import { SessionDrawer } from './components/session/SessionDrawer';
 import { useTrackerState } from './hooks/useTrackerState';
 import { useCloudSync } from './hooks/useCloudSync';
+import { DEFAULT_VISUAL_THEME, VISUAL_THEME_MAP, VISUAL_THEMES } from './constants/themes';
 import type { MapPinCategory, NavSection, ThemeMode } from './types';
 import { playSfx } from './utils/sfx';
 
@@ -224,13 +225,36 @@ export function App() {
     setHighlightedGuideId(id);
   };
 
+  // Notify returning users gracefully when a new Service Worker build finishes installing
+  useEffect(() => {
+    const onSwUpdate = () => {
+      tracker.notify(
+        'Update ready',
+        'A new version of GTA VI Tracker is available.',
+        'info',
+        { label: 'Refresh', onClick: () => void hardReloadApp() }
+      );
+    };
+    window.addEventListener('gta6-sw-update', onSwUpdate);
+    return () => window.removeEventListener('gta6-sw-update', onSwUpdate);
+  }, [tracker.notify]);
+
   const cycleTheme = () => {
     playSfx('click');
     const order: ThemeMode[] = ['system', 'light', 'dark'];
     const idx = order.indexOf(tracker.state.settings.theme);
     const next = order[(idx + 1) % order.length];
     tracker.updateSettings({ theme: next });
-    tracker.notify(`Theme: ${next}`, undefined, 'info');
+    tracker.notify(`Appearance: ${next}`, undefined, 'info');
+  };
+
+  const activeVisualTheme = tracker.state.settings.visualTheme ?? DEFAULT_VISUAL_THEME;
+  const cycleVisualTheme = () => {
+    playSfx('toggleOn');
+    const idx = VISUAL_THEMES.findIndex((t) => t.id === activeVisualTheme);
+    const next = VISUAL_THEMES[(idx + 1) % VISUAL_THEMES.length];
+    tracker.updateSettings({ visualTheme: next.id });
+    tracker.notify(`Theme: ${next.name}`, next.tagline, 'info');
   };
 
   // Show shimmer skeletons ONLY when there is no instant SWR mirror cache yet and cloud is still resolving.
@@ -264,7 +288,10 @@ export function App() {
           tracker.updateSettings({ compactMode: !tracker.state.settings.compactMode })
         }
         theme={tracker.state.settings.theme}
+        visualThemeName={VISUAL_THEME_MAP[activeVisualTheme]?.name ?? 'Cyberpunk'}
+        isCyberpunkTheme={activeVisualTheme === 'cyberpunk'}
         onCycleTheme={cycleTheme}
+        onCycleVisualTheme={cycleVisualTheme}
         soundEnabled={tracker.state.settings.soundEnabled !== false}
         onToggleSound={() =>
           tracker.updateSettings({ soundEnabled: tracker.state.settings.soundEnabled === false })

@@ -1,8 +1,9 @@
-# GTA VI // OS — Platinum & 100% Completion Tracker
+# GTA VI Tracker — Platinum & 100% Completion Companion
 
-A futuristic Cyberpunk 2077-inspired companion web app for tracking **GTA VI 100% Story Completion** and **all 55 PlayStation 5 trophies**, featuring an interactive Leonida map, instant Google/Firebase cloud sync, synthesized Web Audio HUD sound effects, and automated regression testing.
+A modern, open-source companion web app for tracking **GTA VI 100% Story Completion** and **all 55 PlayStation 5 trophies**, featuring an interactive Leonida map, **9 customizable visual themes**, instant Google/Firebase cloud sync with Stale-While-Revalidate instant reload, synthesized Web Audio HUD sound effects, and automated regression testing.
 
-**Live App:** https://nikunjsaraf-oss.github.io/GTA-6-Tracker/
+**Live App:** https://nikunjsaraf-oss.github.io/GTA-6-Tracker/  
+**Creator:** Nikunj Saraf — [Instagram (@nikunj.saraf.22)](https://www.instagram.com/nikunj.saraf.22/) · [GitHub](https://github.com/nikunjsaraf-oss)
 
 ---
 
@@ -11,11 +12,11 @@ A futuristic Cyberpunk 2077-inspired companion web app for tracking **GTA VI 100
 - **Story 100% Checklist (`35` Weighted Requirements)** — Weighted to match the actual in-game menu (`Story & Tasks 77%`, `Exploration & Activities 20%`, `Discovery 3%`), official menu sort order, numerical counters, and granular sub-trackers (Drone Race vans, Shooting Range venues, WAiNK categories).
 - **Platinum Trophy Tracker (`55` PS5 Trophies)** — Complete `1P / 2G / 6S / 46B` breakdown, Spoiler-Free blurring for hidden trophies, auto-sync from checklist progress, and automatic Platinum unlock when the other 54 trophies are earned.
 - **Interactive Leonida Map** — Crisp multi-resolution `z=0..5` tiles powered by `gtadb.org` (`CC BY 4.0`), `64` calibrated pins, density-tiered overview clustering, route builder (including `Vault Loop`), custom pins, distance measurement, and XSS-safe rendering.
+- **9 Complete Visual Themes (Light & Dark = 18 Looks)** — Switch seamlessly in Settings between **Cyberpunk**, **GTA VI**, **Super Mario**, **Pixelated (8-Bit)**, **Synthwave**, **Terminal (CRT)**, **Professional**, **Standard**, and **Minimalistic**. Each theme swaps colors, fonts, corners, shadows, backdrops, map controls, and mobile browser `theme-color`.
+- **Instant Firebase Cloud Sync & SWR Reload Cache** — Sign in once with Google to sync progress, notes, pins, and preferences instantly across devices. A read-only account-scoped mirror cache renders your real progress in under `1 ms` on refresh with zero `0.0%` flash (wiped immediately on sign-out).
+- **Mobile-First Navigation** — Animated hamburger button opening a slide-over telemetry drawer with quick controls, quick theme switching, safe-area-aware bottom dock, and `⌘K` global search.
 - **Complete Guides & Save Strategy** — Chronological Story 100% and Platinum walkthroughs, plus a 15-slot manual save plan.
-- **Instant Firebase Cloud Sync** — Sign in once with Google to sync progress, notes, pins, and preferences instantly across phone, tablet, and desktop. (Sign-out immediately wipes in-memory state for account safety.)
-- **Global Search (`⌘K`)** — Searches trophies, checklist items, all `64` map pins, guides, save notes, and research sources.
-- **Cyberpunk 2077 HUD Theme & Web Audio SFX** — Chamfered Night City styling (Dark & Light modes), smooth scroll-reveal motion, and zero-dependency synthesized UI sound effects with a quick-mute toggle.
-- **Backups & Print** — Export/import validated JSON backups and generate a printable PDF summary of remaining requirements.
+- **Backups, Print & SEO** — Validated JSON backup export/import, printable PDF summary of remaining requirements, Service Worker update notifications, Open Graph preview banner, `robots.txt`, `sitemap.xml`, and JSON-LD structured data.
 
 ---
 
@@ -29,21 +30,27 @@ src/
 │   ├── dashboard/      # Hero command center + SVG progress charts
 │   ├── guides/         # Story 100% & Platinum walkthrough guides
 │   ├── journal/        # Session journal, activity history, dual-credit items
-│   ├── layout/         # Navigation rail, command header, Global Search (⌘K)
+│   ├── layout/         # Navigation rail, command header, mobile drawer, Global Search (⌘K)
 │   ├── map/            # Leaflet map, category sidebar, route builder
 │   ├── missables/      # 15-slot manual save strategy & safeguard notes
 │   ├── planner/        # Post-story cleanup optimizer by region
 │   ├── session/        # Live session timer & Quick-Reference modal
-│   ├── settings/       # Cloud Sync card, preferences, SFX test, backup/reset
+│   ├── settings/       # Cloud Sync card, 9-theme gallery, SFX test, backup/reset
 │   └── trophies/       # All 55 PS5 trophies with spoiler controls
-├── constants/          # Shared version / cache identifiers
+├── constants/          # Visual theme catalog (9 themes) & version/cache identifiers
 ├── data/               # Structured static game data & gtadb-calibrated pins
 ├── hooks/              # Tracker state engine & instant cloud sync hook
 ├── lib/                # Firebase Auth & Cloud Firestore client wrapper
 ├── types/              # TypeScript blueprints for all data structures
-└── utils/              # Progress math, auto-sync, sanitizer, formatters, SFX
+└── utils/              # Progress math, auto-sync, sanitizer, SWR cache, formatters, SFX
+public/
+├── 404.html            # GitHub Pages SPA redirect
+├── og-image.jpg        # 1200x630 Open Graph / social preview banner
+├── robots.txt          # Search engine crawl directive
+├── sitemap.xml         # XML sitemap for Google Search Console & Bing
+└── sw.js               # Service Worker (map tile caching + update alerts)
 tests/
-├── regression.ts       # 27+ automated data, math, security & stress tests
+├── regression.ts       # 28 automated data, math, theme, security & stress tests
 └── run.mjs             # Zero-dependency Vite + Node test runner
 docs/
 ├── qa-security-report.md
@@ -64,7 +71,7 @@ npm run dev
 # Typecheck
 npm run typecheck
 
-# Run automated regression & security tests
+# Run automated regression & security tests (28/28)
 npm test
 
 # Build for production
@@ -88,6 +95,7 @@ GitHub Actions (`.github/workflows/deploy.yml`) automatically runs `npm run type
 
 ## Credits & Attribution
 
+- **Creator & Maintainer:** Nikunj Saraf — [Instagram (@nikunj.saraf.22)](https://www.instagram.com/nikunj.saraf.22/) · [GitHub](https://github.com/nikunjsaraf-oss)
 - **Interactive Map Tiles & Landmark Coordinates:** [`gtadb.org`](https://map.gtadb.org/) & contributors (`CC BY 4.0` — see `public/map/gtadb/LICENSE-CC-BY-4.0.txt`).
 - **Trophy & Completion Guides:** PowerPyx, PlayStationTrophies, TrueTrophies, GTA Base, Eurogamer, Rock Paper Shotgun, Red Bull Gaming, Mobalytics, PSNProfiles, and the `r/GTA6` community (all linked directly inside the app).
 - **Disclaimer:** Unofficial fan-made completion companion. Not affiliated with Rockstar Games or Take-Two Interactive.

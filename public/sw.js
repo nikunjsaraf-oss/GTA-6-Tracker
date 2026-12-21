@@ -10,7 +10,7 @@
  *   never interferes with Google Sign-In pages.
  * ============================================================================
  */
-const CACHE_NAME = 'gta6-tracker-v28';
+const CACHE_NAME = 'gta6-tracker-v29';
 const APP_SHELL = ['./', './index.html', './manifest.webmanifest', './icon.svg'];
 
 self.addEventListener('install', (event) => {

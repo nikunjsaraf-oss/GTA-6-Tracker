@@ -18,6 +18,7 @@
  * ============================================================================
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { DEFAULT_VISUAL_THEME, VISUAL_THEME_MAP } from '../constants/themes';
 import { CHECKLIST_ITEMS, CHECKLIST_MAP } from '../data/checklist';
 import { DRONE_VANS, WAINK_CATEGORIES } from '../data/companion';
 import { TROPHIES, TROPHY_MAP } from '../data/trophies';
@@ -154,20 +155,21 @@ export function useTrackerState() {
     }
   }, []);
 
-  // Apply light/dark mode class and visual theme data-attribute to <html>
+  // Apply light/dark mode class, visual theme data-attribute, and browser theme-color meta tag
   useEffect(() => {
     const root = document.documentElement;
-    const visualTheme = state.settings.visualTheme ?? 'cyberpunk';
+    const visualTheme = state.settings.visualTheme ?? DEFAULT_VISUAL_THEME;
     root.setAttribute('data-theme', visualTheme);
+    const metaMeta = VISUAL_THEME_MAP[visualTheme] ?? VISUAL_THEME_MAP[DEFAULT_VISUAL_THEME];
+    const themeColorEl = document.getElementById('theme-color-meta') as HTMLMetaElement | null;
 
     const apply = (mode: ThemeMode) => {
-      if (mode === 'dark') {
-        root.classList.add('dark');
-      } else if (mode === 'light') {
-        root.classList.remove('dark');
-      } else {
-        const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-        root.classList.toggle('dark', prefersDark);
+      const isDark =
+        mode === 'dark' ||
+        (mode === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+      root.classList.toggle('dark', isDark);
+      if (themeColorEl) {
+        themeColorEl.content = isDark ? metaMeta.themeColorDark : metaMeta.themeColorLight;
       }
     };
     apply(state.settings.theme);
@@ -1071,7 +1073,6 @@ export function useTrackerState() {
         const now = new Date().toISOString();
         let draft: TrackerState = {
           ...incoming,
-          snapshots: prev.snapshots,
           lastSavedAt: now,
         };
         if (draft.settings.autoSyncEnabled) {
@@ -1091,10 +1092,9 @@ export function useTrackerState() {
   // Silent cloud-state apply (preserves incoming.lastSavedAt so it never triggers a push-back loop)
   const applyCloudState = useCallback((incoming: TrackerState) => {
     setHasSwrCache(true);
-    setState((prev) => {
+    setState(() => {
       let draft: TrackerState = {
         ...incoming,
-        snapshots: prev.snapshots,
         lastSavedAt: incoming.lastSavedAt,
       };
       if (draft.settings.autoSyncEnabled) {
@@ -1118,7 +1118,7 @@ export function useTrackerState() {
       setState((prev) => {
         stashUndo(prev);
         if (section === 'all') {
-          return { ...fresh, snapshots: prev.snapshots };
+          return fresh;
         }
         if (section === 'checklist') {
           return {

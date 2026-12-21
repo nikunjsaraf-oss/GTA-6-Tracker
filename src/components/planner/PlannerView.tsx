@@ -184,7 +184,7 @@ export function PlannerView({
               onClick={() => setViewMode('roi')}
               className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
                 viewMode === 'roi'
-                  ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-950'
+                  ? 'bg-[var(--accent-primary-btn)] text-[var(--accent-on-primary)]'
                   : 'text-slate-600 dark:text-slate-300'
               }`}
             >
@@ -194,7 +194,7 @@ export function PlannerView({
               onClick={() => setViewMode('plat_only')}
               className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
                 viewMode === 'plat_only'
-                  ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-950'
+                  ? 'bg-[var(--accent-primary-btn)] text-[var(--accent-on-primary)]'
                   : 'text-slate-600 dark:text-slate-300'
               }`}
             >

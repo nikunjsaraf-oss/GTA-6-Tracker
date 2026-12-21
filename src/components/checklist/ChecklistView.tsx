@@ -248,7 +248,7 @@ export function ChecklistView({
               <button
                 onClick={() => setMirrorMode(false)}
                 className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium transition ${
-                  !mirrorMode ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-950' : 'text-slate-500 dark:text-slate-300'
+                  !mirrorMode ? 'bg-[var(--accent-primary-btn)] text-[var(--accent-on-primary)]' : 'text-slate-500 dark:text-slate-300'
                 }`}
               >
                 <LayoutList className="h-3 w-3" /> Cards
@@ -256,7 +256,7 @@ export function ChecklistView({
               <button
                 onClick={() => setMirrorMode(true)}
                 className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium transition ${
-                  mirrorMode ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-950' : 'text-slate-500 dark:text-slate-300'
+                  mirrorMode ? 'bg-[var(--accent-primary-btn)] text-[var(--accent-on-primary)]' : 'text-slate-500 dark:text-slate-300'
                 }`}
               >
                 <Table2 className="h-3 w-3" /> Game Menu Mirror
@@ -431,7 +431,7 @@ export function ChecklistView({
               onClick={() => setStatusFilter(val)}
               className={`rounded-full px-3 py-1 text-[11px] font-medium transition ${
                 statusFilter === val
-                  ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-950'
+                  ? 'bg-[var(--accent-primary-btn)] text-[var(--accent-on-primary)]'
                   : 'hud-btn text-slate-600 dark:text-slate-300'
               }`}
             >

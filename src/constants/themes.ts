@@ -21,6 +21,8 @@ export interface VisualThemeMeta {
   tagline: string;
   group: 'Gaming' | 'Retro' | 'Clean';
   fontLabel: string;
+  themeColorLight: string;
+  themeColorDark: string;
   preview: {
     bgDark: string;
     surfaceDark: string;
@@ -48,6 +50,8 @@ export const VISUAL_THEMES: VisualThemeMeta[] = [
     tagline: 'Night City HUD · neon grid & chamfers',
     group: 'Gaming',
     fontLabel: 'Rajdhani + Mono',
+    themeColorLight: '#eceef2',
+    themeColorDark: '#07080c',
     preview: {
       bgDark: '#07080c',
       surfaceDark: '#10141e',
@@ -69,6 +73,8 @@ export const VISUAL_THEMES: VisualThemeMeta[] = [
     tagline: 'Leonida sunset · palm pink & ocean teal',
     group: 'Gaming',
     fontLabel: 'Barlow Condensed',
+    themeColorLight: '#fcf3ee',
+    themeColorDark: '#0f0817',
     preview: {
       bgDark: '#100918',
       surfaceDark: '#1c1128',
@@ -89,6 +95,8 @@ export const VISUAL_THEMES: VisualThemeMeta[] = [
     tagline: 'Arcade kingdom · bouncy chunky cards',
     group: 'Gaming',
     fontLabel: 'Fredoka Rounded',
+    themeColorLight: '#dff2ff',
+    themeColorDark: '#101b38',
     preview: {
       bgDark: '#121f42',
       surfaceDark: '#1c2f5e',
@@ -111,6 +119,8 @@ export const VISUAL_THEMES: VisualThemeMeta[] = [
     tagline: '8-bit cartridge · sharp edges & grid',
     group: 'Retro',
     fontLabel: 'Silkscreen Pixel',
+    themeColorLight: '#ece7d5',
+    themeColorDark: '#12131c',
     preview: {
       bgDark: '#12131c',
       surfaceDark: '#1d1f2e',
@@ -133,6 +143,8 @@ export const VISUAL_THEMES: VisualThemeMeta[] = [
     tagline: '1984 outrun · magenta & laser horizon',
     group: 'Retro',
     fontLabel: 'Rajdhani + Glow',
+    themeColorLight: '#f5effe',
+    themeColorDark: '#0d051f',
     preview: {
       bgDark: '#0f0624',
       surfaceDark: '#1b0d38',
@@ -153,6 +165,8 @@ export const VISUAL_THEMES: VisualThemeMeta[] = [
     tagline: 'Phosphor CRT · full monospace shell',
     group: 'Retro',
     fontLabel: 'JetBrains Mono',
+    themeColorLight: '#edf2eb',
+    themeColorDark: '#040905',
     preview: {
       bgDark: '#040905',
       surfaceDark: '#0a140c',
@@ -173,6 +187,8 @@ export const VISUAL_THEMES: VisualThemeMeta[] = [
     tagline: 'Executive slate · crisp indigo polish',
     group: 'Clean',
     fontLabel: 'Inter Clean',
+    themeColorLight: '#f5f6f8',
+    themeColorDark: '#0b0d12',
     preview: {
       bgDark: '#0c0f14',
       surfaceDark: '#141821',
@@ -193,6 +209,8 @@ export const VISUAL_THEMES: VisualThemeMeta[] = [
     tagline: 'Balanced classic OS · soft & familiar',
     group: 'Clean',
     fontLabel: 'Inter Sans',
+    themeColorLight: '#f1f5f9',
+    themeColorDark: '#0f172a',
     preview: {
       bgDark: '#0f172a',
       surfaceDark: '#1e293b',
@@ -213,6 +231,8 @@ export const VISUAL_THEMES: VisualThemeMeta[] = [
     tagline: 'Swiss monochrome · zero glow or noise',
     group: 'Clean',
     fontLabel: 'Inter Editorial',
+    themeColorLight: '#fafafa',
+    themeColorDark: '#0a0a0a',
     preview: {
       bgDark: '#0a0a0a',
       surfaceDark: '#141414',
