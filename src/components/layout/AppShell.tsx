@@ -29,7 +29,6 @@ import {
   Minimize2,
   Maximize2,
   Moon,
-  MoreHorizontal,
   NotebookPen,
   RefreshCw,
   Save,
@@ -41,6 +40,7 @@ import {
   Trophy,
   Volume2,
   VolumeX,
+  X,
   Monitor,
 } from 'lucide-react';
 import { playSfx } from '../../utils/sfx';
@@ -120,16 +120,22 @@ export function AppShell({
   children,
 }: AppShellProps) {
   const ThemeIcon = theme === 'dark' ? Moon : theme === 'light' ? Sun : Monitor;
-  const [moreMenuOpen, setMoreMenuOpen] = useState(false);
+  const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
 
+  // Close the mobile drawer on Escape and lock background scrolling while open
   useEffect(() => {
-    if (!moreMenuOpen) return;
+    if (!mobileDrawerOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setMoreMenuOpen(false);
+      if (e.key === 'Escape') setMobileDrawerOpen(false);
     };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [moreMenuOpen]);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [mobileDrawerOpen]);
   const { scrollY, progress } = useScrollMetrics();
   const activeItem = NAV_ITEMS.find((n) => n.id === activeSection) ?? NAV_ITEMS[0];
 
@@ -388,29 +394,63 @@ export function AppShell({
                 </div>
               </div>
 
-              <div className="flex items-center gap-1 sm:gap-2 shrink-0">
+              <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+                {/* Search button (mobile/tablet only; desktop rail already has Cmd+K search) */}
                 <button
                   onClick={onOpenSearch}
-                  className="hud-btn lg:hidden flex h-8 w-8 items-center justify-center rounded-xl text-slate-600 dark:text-slate-300"
+                  className="hud-btn top-action-btn lg:hidden flex h-9 w-9 items-center justify-center rounded-lg text-slate-600 dark:text-[#00f0ff]"
                   aria-label="Global search"
                   title="Search"
                 >
-                  <Search className="h-3.5 w-3.5" />
+                  <Search className="h-4 w-4" />
                 </button>
 
+                {/* Animated Hamburger menu trigger (mobile & tablet < lg) */}
+                <button
+                  onClick={() => {
+                    playSfx(mobileDrawerOpen ? 'toggleOff' : 'nav');
+                    setMobileDrawerOpen((v) => !v);
+                  }}
+                  className={`top-action-btn lg:hidden relative flex h-9 w-9 flex-col items-center justify-center gap-[5px] cp-cut-sm border ${
+                    mobileDrawerOpen
+                      ? 'bg-[#fcee0a] border-[#fcee0a] text-[#07080c] shadow-[0_0_14px_rgba(252,238,10,0.45)]'
+                      : 'hud-btn text-zinc-900 dark:text-[#fcee0a] border-[#00f0ff]/30'
+                  }`}
+                  aria-label={mobileDrawerOpen ? 'Close navigation menu' : 'Open navigation menu'}
+                  aria-expanded={mobileDrawerOpen}
+                  aria-controls="mobile-hud-drawer"
+                >
+                  <span
+                    className={`cp-hamburger-line h-[2px] w-4 rounded-full bg-current ${
+                      mobileDrawerOpen ? 'translate-y-[7px] rotate-45' : ''
+                    }`}
+                  />
+                  <span
+                    className={`cp-hamburger-line h-[2px] w-3 self-end mr-[10px] rounded-full bg-current ${
+                      mobileDrawerOpen ? 'opacity-0 scale-x-0' : ''
+                    }`}
+                  />
+                  <span
+                    className={`cp-hamburger-line h-[2px] w-4 rounded-full bg-current ${
+                      mobileDrawerOpen ? '-translate-y-[7px] -rotate-45' : ''
+                    }`}
+                  />
+                </button>
+
+                {/* Desktop command bar quick actions (hidden on mobile/tablet; housed inside Hamburger Drawer instead!) */}
                 <button
                   onClick={onOpenCheatSheet}
-                  className="hud-btn inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-[11px] font-semibold text-amber-600 dark:text-amber-300"
+                  className="hud-btn top-action-btn hidden lg:inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-[11px] font-semibold text-amber-600 dark:text-amber-300"
                   title="Quick-Reference Guide"
                   aria-label="Open Reference Guide"
                 >
                   <KeyRound className="h-3.5 w-3.5" />
-                  <span className="hidden md:inline">Ref</span>
+                  <span>Ref</span>
                 </button>
 
                 <button
                   onClick={onOpenSession}
-                  className={`relative inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-[11px] font-semibold transition ${
+                  className={`top-action-btn relative hidden lg:inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-[11px] font-semibold ${
                     sessionActive
                       ? 'bg-emerald-500/15 border-emerald-500/35 text-emerald-700 dark:text-emerald-300'
                       : 'hud-btn text-slate-600 dark:text-slate-300'
@@ -419,7 +459,7 @@ export function AppShell({
                   aria-label="Open Session Queue"
                 >
                   <Timer className="h-3.5 w-3.5" />
-                  <span className="hidden md:inline">{sessionActive ? 'Live' : 'Session'}</span>
+                  <span>{sessionActive ? 'Live' : 'Session'}</span>
                   {sessionActive && (
                     <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
                   )}
@@ -427,7 +467,7 @@ export function AppShell({
 
                 <button
                   onClick={onToggleSpoilerFree}
-                  className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-[11px] font-semibold transition ${
+                  className={`top-action-btn hidden lg:inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-[11px] font-semibold ${
                     spoilerFree
                       ? 'bg-indigo-500/15 border-indigo-500/30 text-indigo-700 dark:text-indigo-300'
                       : 'hud-btn text-slate-600 dark:text-slate-300'
@@ -435,12 +475,12 @@ export function AppShell({
                   title={spoilerFree ? 'Spoiler-Free Mode ON' : 'Spoiler-Free Mode OFF'}
                 >
                   {spoilerFree ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
-                  <span className="hidden sm:inline">{spoilerFree ? 'Spoiler-Free' : 'Spoilers On'}</span>
+                  <span>{spoilerFree ? 'Spoiler-Free' : 'Spoilers On'}</span>
                 </button>
 
                 <button
                   onClick={onToggleCompact}
-                  className={`hidden sm:inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-[11px] font-semibold transition ${
+                  className={`top-action-btn hidden lg:inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-[11px] font-semibold ${
                     compactMode
                       ? 'bg-sky-500/15 border-sky-500/30 text-sky-700 dark:text-sky-300'
                       : 'hud-btn text-slate-600 dark:text-slate-300'
@@ -448,7 +488,7 @@ export function AppShell({
                   title={compactMode ? 'Compact Mode ON' : 'Compact Mode OFF'}
                 >
                   {compactMode ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
-                  <span className="hidden md:inline">Compact</span>
+                  <span>Compact</span>
                 </button>
 
                 <button
@@ -457,7 +497,7 @@ export function AppShell({
                     onToggleSound();
                     if (next) playSfx('toggleOn', true);
                   }}
-                  className={`hud-btn flex h-8 w-8 items-center justify-center rounded-xl transition ${
+                  className={`hud-btn top-action-btn hidden lg:flex h-8 w-8 items-center justify-center rounded-xl ${
                     soundEnabled
                       ? 'text-[#008ca3] dark:text-[#00f0ff]'
                       : 'text-slate-400 dark:text-slate-600'
@@ -470,56 +510,12 @@ export function AppShell({
 
                 <button
                   onClick={onCycleTheme}
-                  className="hud-btn flex h-8 w-8 items-center justify-center rounded-xl text-slate-600 dark:text-slate-300"
+                  className="hud-btn top-action-btn hidden lg:flex h-8 w-8 items-center justify-center rounded-xl text-slate-600 dark:text-slate-300"
                   aria-label={`Theme: ${theme}`}
                   title={`Theme: ${theme} (click to cycle)`}
                 >
                   <ThemeIcon className="h-3.5 w-3.5" />
                 </button>
-
-                {/* Clean overflow menu on mobile & tablet (< lg) so headers never truncate at 768px */}
-                <div className="relative lg:hidden">
-                  <button
-                    onClick={() => setMoreMenuOpen((v) => !v)}
-                    className="hud-btn flex h-8 w-8 items-center justify-center rounded-xl text-slate-600 dark:text-slate-300"
-                    aria-label="More navigation"
-                    title="More"
-                  >
-                    <MoreHorizontal className="h-4 w-4" />
-                  </button>
-                  {moreMenuOpen && (
-                    <>
-                      <div className="fixed inset-0 z-40" onClick={() => setMoreMenuOpen(false)} />
-                      <div role="menu" aria-label="More navigation" className="hud-panel-strong absolute right-0 mt-2 w-48 rounded-2xl p-1.5 z-50 space-y-0.5 animate-fade-up">
-                        {(
-                          [
-                            ['guides', 'Complete Guides', BookOpen],
-                            ['missables', 'Save Strategy', Save],
-                            ['journal', 'Journal & History', NotebookPen],
-                            ['settings', 'Settings', Settings],
-                          ] as const
-                        ).map(([id, label, Icon]) => (
-                          <button
-                            key={id}
-                            role="menuitem"
-                            onClick={() => {
-                              onNavigate(id);
-                              setMoreMenuOpen(false);
-                            }}
-                            className={`w-full flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium text-left transition ${
-                              activeSection === id
-                                ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-950'
-                                : 'text-slate-700 dark:text-slate-200 hover:bg-slate-500/10'
-                            }`}
-                          >
-                            <Icon className="h-3.5 w-3.5 shrink-0" />
-                            <span className="truncate">{label}</span>
-                          </button>
-                        ))}
-                      </div>
-                    </>
-                  )}
-                </div>
               </div>
             </div>
 
@@ -550,6 +546,256 @@ export function AppShell({
           </main>
         </div>
       </div>
+
+      {/* Animated Mobile / Tablet Slide-Over Navigation Drawer */}
+      {mobileDrawerOpen && (
+        <div className="fixed inset-0 z-50 lg:hidden flex justify-end" role="dialog" aria-modal="true" aria-label="Mobile navigation menu" id="mobile-hud-drawer">
+          {/* Dark Scrim */}
+          <div
+            className="drawer-scrim-in fixed inset-0 bg-black/70 backdrop-blur-[2px]"
+            onClick={() => {
+              playSfx('toggleOff');
+              setMobileDrawerOpen(false);
+            }}
+          />
+
+          {/* Slide-Over HUD Panel */}
+          <div className="drawer-panel-in relative z-10 flex h-full w-[86vw] max-w-[330px] flex-col bg-[var(--bg-rail)] border-l border-[#00f0ff]/35 shadow-[-12px_0_40px_rgba(0,0,0,0.65)]">
+            {/* Drawer Header */}
+            <div className="flex items-center justify-between gap-2 border-b border-[var(--border-hairline)] px-4 py-3.5">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="flex h-8 w-8 items-center justify-center cp-cut-sm bg-[#fcee0a] text-[#07080c] font-display text-sm font-bold shrink-0">
+                  VI
+                </div>
+                <div className="min-w-0">
+                  <div className="font-display text-sm font-bold uppercase tracking-wider text-zinc-950 dark:text-[#fcee0a] leading-tight">
+                    GTA VI // OS
+                  </div>
+                  <div className="font-mono text-[9px] uppercase tracking-[0.16em] text-[#008ca3] dark:text-[#00f0ff]">
+                    MENU TELEMETRY
+                  </div>
+                </div>
+              </div>
+              <button
+                onClick={() => {
+                  playSfx('toggleOff');
+                  setMobileDrawerOpen(false);
+                }}
+                className="hud-btn top-action-btn flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 dark:text-slate-300"
+                aria-label="Close navigation menu"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {/* Scrollable Drawer Body */}
+            <div className="flex-1 overflow-y-auto px-3.5 py-3 space-y-4">
+              {/* Live Progress Summary Card */}
+              <div className="hud-well cp-cut-sm p-3 space-y-2 border border-[#00f0ff]/20">
+                <div className="flex items-center justify-between text-[11px]">
+                  <span className="font-mono text-[#d91c52] dark:text-[#ff2a6d] font-bold">01 // STORY 100%</span>
+                  <span className="font-mono font-bold tabular-nums">{analytics.story100WeightedPercent.toFixed(1)}%</span>
+                </div>
+                <div className="h-1.5 bg-zinc-500/20 overflow-hidden">
+                  <div className="h-full bg-[#ff2a6d] transition-all duration-500" style={{ width: `${Math.min(100, analytics.story100WeightedPercent)}%` }} />
+                </div>
+                <div className="flex items-center justify-between text-[11px] pt-1">
+                  <span className="font-mono text-[#008ca3] dark:text-[#00f0ff] font-bold">02 // PLATINUM</span>
+                  <span className="font-mono font-bold tabular-nums">{analytics.trophiesUnlocked}/{analytics.trophiesTotal}</span>
+                </div>
+                <div className="h-1.5 bg-zinc-500/20 overflow-hidden">
+                  <div className="h-full bg-[#00f0ff] transition-all duration-500" style={{ width: `${Math.min(100, analytics.trophiesPercent)}%` }} />
+                </div>
+              </div>
+
+              {/* Full Navigation List with Staggered Entrance */}
+              <div className="space-y-3">
+                {(['core', 'explore', 'system'] as const).map((group, gi) => {
+                  const title = group === 'core' ? 'Completion' : group === 'explore' ? 'World & Guides' : 'Workspace';
+                  const items = NAV_ITEMS.filter((i) => i.group === group);
+                  return (
+                    <div key={group} className="space-y-0.5">
+                      <div className="px-2 pb-1 font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#008ca3] dark:text-[#00f0ff]/75">
+                        // {title}
+                      </div>
+                      {items.map((item, idx) => {
+                        const Icon = item.icon;
+                        const active = activeSection === item.id;
+                        const badge =
+                          item.id === 'checklist'
+                            ? `${analytics.story100WeightedPercent.toFixed(0)}%`
+                            : item.id === 'trophies'
+                              ? `${analytics.trophiesUnlocked}/${analytics.trophiesTotal}`
+                              : null;
+                        return (
+                          <button
+                            key={item.id}
+                            style={{ animationDelay: `${(gi * 3 + idx) * 24}ms` }}
+                            onClick={() => {
+                              playSfx('nav');
+                              onNavigate(item.id);
+                              setMobileDrawerOpen(false);
+                            }}
+                            className={`drawer-item-stagger relative w-full flex items-center justify-between gap-2 px-3 py-2.5 text-[13px] font-medium cp-cut-sm transition ${
+                              active
+                                ? 'bg-[#fcee0a]/15 text-zinc-950 dark:text-[#fcee0a] border border-[#fcee0a]/50'
+                                : 'border border-transparent text-slate-700 dark:text-slate-300 hover:bg-[#00f0ff]/[0.07]'
+                            }`}
+                          >
+                            <span className="flex items-center gap-2.5 min-w-0">
+                              <Icon className={`h-4 w-4 shrink-0 ${active ? 'text-[#c7a800] dark:text-[#fcee0a]' : ''}`} />
+                              <span className="truncate">{item.label}</span>
+                            </span>
+                            {badge && (
+                              <span className="font-mono text-[10px] font-bold tabular-nums px-1.5 py-0.5 border border-[#00f0ff]/25 bg-[#00f0ff]/[0.07] text-[#008ca3] dark:text-[#00f0ff]">
+                                {badge}
+                              </span>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Quick Controls Grid (Replaces crowded top bar buttons!) */}
+              <div className="space-y-1.5 pt-1 border-t border-[var(--border-hairline)]">
+                <div className="px-1 pt-2 font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#008ca3] dark:text-[#00f0ff]/75">
+                  // Quick Controls
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    onClick={() => {
+                      setMobileDrawerOpen(false);
+                      onOpenCheatSheet();
+                    }}
+                    className="hud-btn top-action-btn flex items-center gap-2 px-3 py-2.5 text-left text-[11px] font-semibold text-amber-600 dark:text-amber-300"
+                  >
+                    <KeyRound className="h-3.5 w-3.5 shrink-0" />
+                    <span>Ref Guide</span>
+                  </button>
+
+                  <button
+                    onClick={() => {
+                      setMobileDrawerOpen(false);
+                      onOpenSession();
+                    }}
+                    className={`top-action-btn flex items-center gap-2 border px-3 py-2.5 text-left text-[11px] font-semibold ${
+                      sessionActive
+                        ? 'bg-emerald-500/15 border-emerald-500/35 text-emerald-600 dark:text-emerald-300'
+                        : 'hud-btn text-slate-700 dark:text-slate-200'
+                    }`}
+                  >
+                    <Timer className="h-3.5 w-3.5 shrink-0" />
+                    <span>{sessionActive ? 'Session Live' : 'Session'}</span>
+                  </button>
+
+                  <button
+                    onClick={() => {
+                      playSfx(spoilerFree ? 'toggleOff' : 'toggleOn');
+                      onToggleSpoilerFree();
+                    }}
+                    className={`top-action-btn flex items-center gap-2 border px-3 py-2.5 text-left text-[11px] font-semibold ${
+                      spoilerFree
+                        ? 'bg-indigo-500/15 border-indigo-500/35 text-indigo-600 dark:text-indigo-300'
+                        : 'hud-btn text-slate-700 dark:text-slate-200'
+                    }`}
+                  >
+                    {spoilerFree ? <EyeOff className="h-3.5 w-3.5 shrink-0" /> : <Eye className="h-3.5 w-3.5 shrink-0" />}
+                    <span>{spoilerFree ? 'Spoiler-Free' : 'Spoilers On'}</span>
+                  </button>
+
+                  <button
+                    onClick={() => {
+                      playSfx(compactMode ? 'toggleOff' : 'toggleOn');
+                      onToggleCompact();
+                    }}
+                    className={`top-action-btn flex items-center gap-2 border px-3 py-2.5 text-left text-[11px] font-semibold ${
+                      compactMode
+                        ? 'bg-sky-500/15 border-sky-500/35 text-sky-600 dark:text-sky-300'
+                        : 'hud-btn text-slate-700 dark:text-slate-200'
+                    }`}
+                  >
+                    {compactMode ? <Minimize2 className="h-3.5 w-3.5 shrink-0" /> : <Maximize2 className="h-3.5 w-3.5 shrink-0" />}
+                    <span>Compact</span>
+                  </button>
+
+                  <button
+                    onClick={() => {
+                      const next = !soundEnabled;
+                      onToggleSound();
+                      if (next) playSfx('toggleOn', true);
+                    }}
+                    className={`top-action-btn flex items-center gap-2 border px-3 py-2.5 text-left text-[11px] font-semibold ${
+                      soundEnabled
+                        ? 'bg-[#00f0ff]/12 border-[#00f0ff]/35 text-[#008ca3] dark:text-[#00f0ff]'
+                        : 'hud-btn text-slate-500 dark:text-slate-400'
+                    }`}
+                  >
+                    {soundEnabled ? <Volume2 className="h-3.5 w-3.5 shrink-0" /> : <VolumeX className="h-3.5 w-3.5 shrink-0" />}
+                    <span>SFX: {soundEnabled ? 'ON' : 'OFF'}</span>
+                  </button>
+
+                  <button
+                    onClick={onCycleTheme}
+                    className="hud-btn top-action-btn flex items-center gap-2 px-3 py-2.5 text-left text-[11px] font-semibold text-slate-700 dark:text-slate-200 capitalize"
+                  >
+                    <ThemeIcon className="h-3.5 w-3.5 shrink-0" />
+                    <span>{theme}</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {/* Cloud Sync Footer */}
+            <div className="border-t border-[var(--border-hairline)] p-3.5 safe-bottom">
+              {cloudUser ? (
+                <div className="flex items-center gap-2 hud-well px-2.5 py-2">
+                  <button
+                    onClick={() => {
+                      playSfx('nav');
+                      onNavigate('settings');
+                      setMobileDrawerOpen(false);
+                    }}
+                    className="flex flex-1 items-center gap-2 min-w-0 text-left"
+                  >
+                    {cloudUser.photoURL ? (
+                      <img src={cloudUser.photoURL} alt="" referrerPolicy="no-referrer" className="h-6 w-6 rounded-full shrink-0" />
+                    ) : (
+                      <Cloud className="h-4 w-4 text-emerald-400 shrink-0" />
+                    )}
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate text-[11px] font-semibold leading-tight">{cloudUser.displayName || cloudUser.email}</div>
+                      <div className="text-[10px] leading-tight text-emerald-500 dark:text-emerald-400">
+                        {cloudStatus === 'syncing' || cloudStatus === 'connecting' ? 'Syncing…' : cloudStatus === 'offline' ? 'Offline' : cloudStatus === 'error' ? 'Sync error' : 'Synced instantly'}
+                      </div>
+                    </div>
+                  </button>
+                  <button
+                    onClick={onCloudSyncNow}
+                    className="rounded-lg p-1.5 text-slate-400 hover:text-white transition"
+                    aria-label="Sync Now"
+                  >
+                    <RefreshCw className={`h-3.5 w-3.5 ${cloudStatus === 'syncing' ? 'animate-spin text-[#00f0ff]' : ''}`} />
+                  </button>
+                </div>
+              ) : (
+                <button
+                  onClick={() => {
+                    setMobileDrawerOpen(false);
+                    onCloudSignIn();
+                  }}
+                  className="w-full cp-btn-primary py-2.5 text-xs flex items-center justify-center gap-2"
+                >
+                  <CloudOff className="h-3.5 w-3.5" />
+                  Sign in with Google
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Mobile Floating Dock */}
       <nav className="lg:hidden fixed bottom-2.5 inset-x-3 z-40 safe-bottom">
