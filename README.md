@@ -2,7 +2,7 @@
 
 A modern, open-source companion web app for tracking **GTA VI 100% Story Completion** and **all 55 PlayStation 5 trophies**, featuring an interactive Leonida map, **9 customizable visual themes**, instant Google/Firebase cloud sync with Stale-While-Revalidate instant reload, synthesized Web Audio HUD sound effects, and automated regression testing.
 
-**Live App:** https://nikunjsaraf-oss.github.io/GTA-6-Tracker/  
+**Live App:** https://gta-6-tracker.pages.dev/ *(hosted on Cloudflare Pages)*  
 **Creator:** Nikunj Saraf — [Instagram (@nikunj.saraf.22)](https://www.instagram.com/nikunj.saraf.22/) · [GitHub](https://github.com/nikunjsaraf-oss)
 
 ---
@@ -44,7 +44,7 @@ src/
 ├── types/              # TypeScript blueprints for all data structures
 └── utils/              # Progress math, auto-sync, sanitizer, SWR cache, formatters, SFX
 public/
-├── 404.html            # GitHub Pages SPA redirect
+├── _headers            # Cloudflare Pages security headers & edge cache rules
 ├── og-image.jpg        # 1200x630 Open Graph / social preview banner
 ├── robots.txt          # Search engine crawl directive
 ├── sitemap.xml         # XML sitemap for Google Search Console & Bing
@@ -81,14 +81,14 @@ npm run build
 npm run preview
 ```
 
-GitHub Actions (`.github/workflows/deploy.yml`) automatically runs `npm run typecheck`, `npm test`, and `npm run build` before deploying to GitHub Pages on every push to `main`.
+Production deployment runs automatically on **Cloudflare Pages** (build command: `npm run build`, output directory: `dist`). GitHub Actions (`.github/workflows/ci.yml`) runs `npm run typecheck`, `npm test`, and `npm run build` as a quality gate on every push and pull request.
 
 ---
 
 ## Security & Privacy Notes
 
 - **Cloud Access:** Protected by strict owner-only Firestore rules (`firestore.rules`) — only the signed-in owner can read, create, update, or delete `/users/{uid}`. Collection listing is disabled.
-- **Browser Hardening:** Active Content-Security-Policy (`CSP`), `Referrer-Policy: strict-origin-when-cross-origin`, XSS escaping on Leaflet tooltips/icons and print HTML, strict import validation (`2 MB` backup cap, `1 MB` pin-pack cap), and Service Worker MIME/`response.type === 'basic'` guards.
+- **Browser Hardening:** Active HTTP security headers (`public/_headers` on Cloudflare Pages: `CSP`, `HSTS`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Permissions-Policy`, `Referrer-Policy`), defense-in-depth `<meta>` CSP, XSS escaping on Leaflet tooltips/icons and print HTML, strict import validation (`2 MB` backup cap, `1 MB` pin-pack cap), and Service Worker MIME/`response.type === 'basic'` guards.
 - **Audit Reports:** See [`docs/qa-security-report.md`](docs/qa-security-report.md) and [`docs/infosec-audit-report.md`](docs/infosec-audit-report.md). `npm audit` reports `0 vulnerabilities`.
 
 ---
