@@ -300,6 +300,89 @@
   transform: translateY(0) scale(1);
 }
 
+/* Mobile Slide-Over Drawer & Animated Hamburger Micro-Interactions */
+@keyframes drawerSlideIn {
+  from {
+    transform: translateX(100%);
+    opacity: 0.85;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+@keyframes scrimFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes drawerItemIn {
+  from {
+    opacity: 0;
+    transform: translateX(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.drawer-panel-in {
+  animation: drawerSlideIn 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.drawer-scrim-in {
+  animation: scrimFadeIn 0.22s ease-out both;
+}
+
+.drawer-item-stagger {
+  animation: drawerItemIn 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.cp-hamburger-line {
+  transition:
+    transform 0.24s cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 0.16s ease,
+    width 0.2s ease,
+    background-color 0.2s ease;
+  transform-origin: center;
+}
+
+.top-action-btn {
+  transition:
+    transform 0.16s cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 0.18s ease,
+    background-color 0.18s ease,
+    box-shadow 0.2s ease,
+    color 0.16s ease;
+}
+
+.top-action-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 0 14px -4px var(--cp-glow-cyan);
+}
+
+.top-action-btn:active {
+  transform: scale(0.93);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .drawer-panel-in,
+  .drawer-scrim-in,
+  .drawer-item-stagger {
+    animation: none !important;
+  }
+  .cp-hamburger-line,
+  .top-action-btn {
+    transition: none !important;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
