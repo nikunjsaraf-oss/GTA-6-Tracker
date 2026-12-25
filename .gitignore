@@ -1,4 +1,8 @@
 node_modules/
 dist/
 .env
-.DS_Store
+.DS_Storecoverage/
+test-results/
+playwright-report/
+.env.*
+!.env.example
