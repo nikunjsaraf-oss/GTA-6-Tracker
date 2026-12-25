@@ -210,10 +210,20 @@ export function runFilterAndClusterPipeline(
         dominantColor = col;
       }
     }
+    // Medoid (real pin nearest centroid) so coastal clusters sit on land,
+    // not at a centroid averaged into water.
+    const cxAvg = sx / group.length;
+    const cyAvg = sy / group.length;
+    let medoid = group[0];
+    let bestD = Infinity;
+    for (const item of group) {
+      const d = (item.x - cxAvg) ** 2 + (item.y - cyAvg) ** 2;
+      if (d < bestD) { bestD = d; medoid = item; }
+    }
     clusters.push({
       id: `cluster-${group[0].id}`,
-      x: sx / group.length,
-      y: sy / group.length,
+      x: medoid.x,
+      y: medoid.y,
       count: group.length,
       completedCount,
       dominantColor,

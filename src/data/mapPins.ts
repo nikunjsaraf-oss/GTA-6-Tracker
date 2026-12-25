@@ -108,12 +108,12 @@ export interface MapPreferences {
   markerScale: number; // 0.7..2.0
 }
 
-const MAP_PREFS_KEY = 'gta6-map-prefs-v1';
+const MAP_PREFS_KEY = 'gta6-map-prefs-v2'; // v2: reset separateOverlaps default (was displacing land pins into water)
 
 export const DEFAULT_MAP_PREFS: MapPreferences = {
   baseStyle: 'tactical',
   showGrid: true,
-  separateOverlaps: true,
+  separateOverlaps: false,
   markerScale: 1.0,
 };
 
@@ -219,8 +219,10 @@ export function computeOverlapOffsets(
     if (colliding) {
       let angle = 0;
       let step = 1;
-      while (colliding && step <= 24) {
-        const radius = threshold * (0.68 + step * 0.22);
+      // Cap displacement at ~1 threshold: larger spirals pushed coastal land
+      // pins visibly into water (up to ~33 logical units at zoom 2).
+      while (colliding && step <= 6) {
+        const radius = threshold * (0.55 + step * 0.09);
         angle += 1.05; // golden-ish angle spread
         cx = Math.max(8, Math.min(MAP_WIDTH - 8, p.x + Math.cos(angle) * radius));
         cy = Math.max(8, Math.min(MAP_HEIGHT - 8, p.y + Math.sin(angle) * radius));
