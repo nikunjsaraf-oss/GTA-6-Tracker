@@ -631,6 +631,21 @@ export function MapView({
     const measureLayer = L.layerGroup().addTo(map);
     const markerLayer = L.layerGroup().addTo(map);
     const canvasRenderer = L.canvas({ padding: 0.5, tolerance: 8 });
+    // Leaflet race: a queued canvas redraw can run after _destroyContainer()
+    // deletes _ctx (fast tab switch/unmount), throwing "reading 'clearRect'".
+    // Guard the internal redraw path so post-teardown frames are no-ops.
+    const rendererInternals = canvasRenderer as unknown as {
+      _ctx?: CanvasRenderingContext2D;
+      _redraw?: () => void;
+      _clear?: () => void;
+    };
+    const origRedraw = rendererInternals._redraw?.bind(canvasRenderer);
+    if (origRedraw) {
+      rendererInternals._redraw = () => {
+        if (!rendererInternals._ctx) return;
+        origRedraw();
+      };
+    }
 
     let restoredCamera = false;
     try {
