@@ -21,8 +21,10 @@ async function prepareGuest(page: Page, theme: 'dark' | 'light' = 'dark', url = 
     }
   }, theme);
   const skip = page.getByRole('button', { name: /Skip for now/i });
+  await skip.waitFor({ state: 'visible', timeout: 5000 }).catch(() => {});
   if (await skip.isVisible().catch(() => false)) {
     await skip.click();
+    await skip.waitFor({ state: 'hidden', timeout: 5000 }).catch(() => {});
   }
 }
 

@@ -50,6 +50,16 @@ jobs:
       - name: Run Vitest unit, fuzz & component tests with coverage
         run: npm run test:coverage
 
+
+      - name: Firestore rules static invariants
+        run: npm run test:rules
+
+      - name: Dependency audit (high+)
+        run: npm audit --audit-level=high
+
+      - name: Generate SBOM
+        run: npm run sbom
+
       - name: Build application
         run: npm run build
 
