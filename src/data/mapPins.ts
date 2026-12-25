@@ -13,7 +13,6 @@ import type { MapPin, MapPinCategory, TrackerState } from '../types';
 import { optimizeRoute2Opt } from '../utils/routing';
 import { fastGridCluster } from '../utils/spatialIndex';
 import { VERIFIED_GTADB_PINS } from './verifiedGtadbPins';
-import { COLLECTIBLE_PINS } from './collectiblePins';
 
 export const MAP_WIDTH = 768;
 export const MAP_HEIGHT = 1024;
@@ -294,6 +293,16 @@ export function buildAutoRoute(
 
 // Pre-seeded interactive pins aligned to the official Visit Leonida map (1408×1948 edge-to-edge cropped).
 // District-level placements carry isApprox: true; toggle "Move Pins" to fine-tune any pin's exact spot.
+let collectibleCache: MapPin[] | null = null;
+/** Lazily loads 1,857 collectible pins (keeps initial JS under budget). */
+export async function loadCollectiblePins(): Promise<MapPin[]> {
+  if (!collectibleCache) {
+    const mod = await import('./collectiblePins');
+    collectibleCache = mod.COLLECTIBLE_PINS;
+  }
+  return collectibleCache;
+}
+
 export const DEFAULT_MAP_PINS: MapPin[] = [
   {"id":"pin-vlt-lombank-obn","title":"Lombank — Ocean Beach (North)","category":"vault","region":"Vice City","x":566.7,"y":471.1,"notes":"Take: $75k–$135k · Gruppe Sechs ping via Yasmani ($10k)","checklistId":"vaults-hit","subItemId":"vlt-lombank-obn","isApprox":false,"confidence":"verified","county":"vice-city","sourceUrls":["https://map.gtadb.org/","https://github.com/rolux/gtadb.org/blob/main/map/data/6/landmarks.json","https://www.powerpyx.com/gta-6-100-completion-checklist-guide/"],"gameVersion":"1.0","lastVerified":"2026-12-25"},
   {"id":"pin-vlt-lombank-obs","title":"Lombank — Ocean Beach (South)","category":"vault","region":"Vice City","x":562.9,"y":510.8,"notes":"Take: $75k–$135k · Separate vault job","checklistId":"vaults-hit","subItemId":"vlt-lombank-obs","isApprox":false,"confidence":"verified","county":"vice-city","sourceUrls":["https://map.gtadb.org/","https://github.com/rolux/gtadb.org/blob/main/map/data/6/landmarks.json","https://www.powerpyx.com/gta-6-100-completion-checklist-guide/"],"gameVersion":"1.0","lastVerified":"2026-12-25"},
@@ -429,7 +438,6 @@ export const DEFAULT_MAP_PINS: MapPin[] = [
   {"id":"pin-enc-pg-hub","title":"Random Encounters — Port Gellhorn Corridor","category":"encounter","region":"Port Gellhorn","county":"port-gellhorn","x":334,"y":374,"notes":"Dynamic road events & stranger encounters (15 required; 100+ total optional tasks).","checklistId":"optional-tasks","isApprox":true,"confidence":"approximate","sourceUrls":["https://www.powerpyx.com/gta-6-100-completion-checklist-guide/","https://www.gtabase.com/articles/gta-6/gta-6-100-completion-guide-interactive-checklist","https://gta.fandom.com/wiki/Grand_Theft_Auto_VI"],"gameVersion":"1.0","lastVerified":"2026-12-25"},
   {"id":"pin-enc-amb-hub","title":"Random Encounters — Ambrosia Highway","category":"encounter","region":"Ambrosia","county":"ambrosia","x":446,"y":368,"notes":"Securicor armored vans & dynamic highway encounters.","checklistId":"optional-tasks","isApprox":true,"confidence":"approximate","sourceUrls":["https://www.powerpyx.com/gta-6-100-completion-checklist-guide/","https://www.gtabase.com/articles/gta-6/gta-6-100-completion-guide-interactive-checklist","https://gta.fandom.com/wiki/Grand_Theft_Auto_VI"],"gameVersion":"1.0","lastVerified":"2026-12-25"},
   ...VERIFIED_GTADB_PINS,
-  ...COLLECTIBLE_PINS,
 ];
 
 export interface MapRegionPreset {

@@ -50,6 +50,7 @@ import {
   CUSTOM_PIN_COLORS,
   CUSTOM_PIN_ICONS,
   DEFAULT_MAP_PINS,
+  loadCollectiblePins,
   DRONE_ROUTE_PIN_IDS,
   loadMapPrefs,
   MAP_HEIGHT,
@@ -335,13 +336,19 @@ export function MapView({
     });
   };
 
+  const [collectiblePins, setCollectiblePins] = useState<MapPinType[]>([]);
+  useEffect(() => {
+    let alive = true;
+    loadCollectiblePins().then((pins) => { if (alive) setCollectiblePins(pins); }).catch(() => {});
+    return () => { alive = false; };
+  }, []);
   const allPins = useMemo<MapPinType[]>(() => {
-    const builtIn = DEFAULT_MAP_PINS.map((pin) => {
+    const builtIn = [...DEFAULT_MAP_PINS, ...collectiblePins].map((pin) => {
       const ov = state.pinOverrides[pin.id];
       return ov ? { ...pin, x: ov.x, y: ov.y, isApprox: false } : pin;
     });
     return [...builtIn, ...state.customPins];
-  }, [state.pinOverrides, state.customPins]);
+  }, [state.pinOverrides, state.customPins, collectiblePins]);
 
   const isPinSpoilerMasked = (pin: MapPinType) => {
     if (!state.settings.spoilerFree) return false;

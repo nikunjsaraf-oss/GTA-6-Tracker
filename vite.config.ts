@@ -32,6 +32,7 @@ export default defineConfig({
             return 'vendor-react';
           }
           if (id.includes('/src/data/verifiedGtadbPins')) return 'map-pins-verified';
+          if (id.includes('/src/data/collectiblePins')) return 'map-pins-collectible';
           if (id.includes('/src/data/')) return 'game-data';
         },
       },
