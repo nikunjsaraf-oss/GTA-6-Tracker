@@ -12,6 +12,7 @@
  */
 import { useMemo } from 'react';
 import { CHECKLIST_ITEMS } from '../../data/checklist';
+import { TROPHIES } from '../../data/trophies';
 import type { TrackerState } from '../../types';
 import { getChecklistItemFraction } from '../../utils/progress';
 
@@ -83,7 +84,7 @@ export function AnalyticsCharts({
     .map((p, i) => `${i === 0 ? 'M' : 'L'}${toX(i).toFixed(1)},${toY(p.storyPercent).toFixed(1)}`)
     .join(' ');
   const trophyPath = points
-    .map((p, i) => `${i === 0 ? 'M' : 'L'}${toX(i).toFixed(1)},${toY((p.trophiesUnlocked / 55) * 100).toFixed(1)}`)
+    .map((p, i) => `${i === 0 ? 'M' : 'L'}${toX(i).toFixed(1)},${toY((p.trophiesUnlocked / Math.max(1, TROPHIES.length)) * 100).toFixed(1)}`)
     .join(' ');
 
   // Donut segments

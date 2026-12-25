@@ -39,6 +39,8 @@ import {
 } from '../src/utils/storage';
 import { APP_VERSION, SW_CACHE_NAME } from '../src/constants/version';
 import { DEFAULT_VISUAL_THEME, isValidVisualTheme, VISUAL_THEMES } from '../src/constants/themes';
+import { hasMeaningfulProgress } from '../src/utils/guestStorage';
+import { mergeTrackerStates, statesHaveProgressDiff } from '../src/utils/merge';
 import { applyChecklistToTrophySync, AUTO_SYNC_RULES } from '../src/utils/sync';
 
 interface TestResult {
@@ -285,6 +287,64 @@ for (let i = 0; i < 100; i++) {
 }
 const elapsed = performance.now() - t0;
 check('TC-PERF-01', '100x analytics/cluster/route stress < 500ms', elapsed < 500, `${elapsed.toFixed(1)}ms`);
+
+// Phase 2 — Guest persistence, merge engine, and derived totals
+const emptyGuest = createInitialState();
+const editedGuest = createInitialState();
+editedGuest.checklist['vaults-hit'].current = 5;
+editedGuest.checklist['vaults-hit'].completed = true;
+editedGuest.journal = [{ id: 'g1', createdAt: '2026-12-25T05:00:00Z', chapter: 1, title: 'Guest note', body: 'Kept', tags: [] }];
+editedGuest.customPins = [{ id: 'cp1', title: 'Secret Spot', category: 'custom', x: 300, y: 400, isCustom: true }];
+
+check(
+  'TC-GUEST-01',
+  'hasMeaningfulProgress detects empty vs edited guest state',
+  !hasMeaningfulProgress(emptyGuest) && hasMeaningfulProgress(editedGuest),
+  'checked'
+);
+
+const cloudSave = createInitialState();
+cloudSave.checklist['vaults-hit'].current = 2;
+cloudSave.checklist['bank-jobs'].current = 4;
+cloudSave.trophies['top-fun'].unlocked = true;
+cloudSave.trophies['top-fun'].status = 'completed';
+cloudSave.journal = [{ id: 'c1', createdAt: '2026-12-24T05:00:00Z', chapter: 1, title: 'Cloud note', body: 'Kept', tags: [] }];
+
+const merged = mergeTrackerStates(cloudSave, editedGuest);
+check(
+  'TC-MERGE-01',
+  'mergeTrackerStates keeps max counters, ORs unlocks, and unions journal/pins',
+  merged.checklist['vaults-hit'].current === 5 &&
+    merged.checklist['bank-jobs'].current === 4 &&
+    merged.trophies['top-fun'].unlocked &&
+    merged.trophies['maximum-withdrawal'].unlocked &&
+    merged.journal.length === 2 &&
+    merged.customPins.length === 1,
+  `vaults=${merged.checklist['vaults-hit'].current}, banks=${merged.checklist['bank-jobs'].current}, journal=${merged.journal.length}`
+);
+
+const sameDiffTs = createInitialState();
+sameDiffTs.lastSavedAt = '2027-01-01T00:00:00Z';
+check(
+  'TC-MERGE-02',
+  'statesHaveProgressDiff ignores timestamp-only diffs and catches real diffs',
+  !statesHaveProgressDiff(emptyGuest, sameDiffTs) && statesHaveProgressDiff(cloudSave, editedGuest),
+  'checked'
+);
+
+const derivedA = computeAnalytics(merged);
+const catSum = derivedA.story100CategoryStats.reduce((s, c) => s + c.total, 0);
+const groupSum = derivedA.story100GroupStats.reduce((s, g) => s + g.total, 0);
+check(
+  'TC-DATA-14',
+  'Derived analytics totals match source datasets exactly',
+  derivedA.story100ItemsTotal === CHECKLIST_ITEMS.length &&
+    derivedA.trophiesTotal === TROPHIES.length &&
+    derivedA.nonPlatinumTotal === TROPHIES.length - 1 &&
+    catSum === CHECKLIST_ITEMS.length &&
+    groupSum === CHECKLIST_ITEMS.length,
+  `chk=${derivedA.story100ItemsTotal}, trp=${derivedA.trophiesTotal}, catSum=${catSum}, grpSum=${groupSum}`
+);
 
 // Print summary & exit non-zero on failure
 const failed = results.filter((r) => !r.pass);

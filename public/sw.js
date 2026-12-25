@@ -1,17 +1,31 @@
 /*
  * ============================================================================
- * FILE: public/sw.js — Offline Speed Helper (Service Worker)
+ * FILE: public/sw.js — Offline Speed Helper with Bounded Tile Cache (LRU)
  * ============================================================================
  * In plain English:
  *   Runs quietly in the background of your browser so previously viewed map
- *   tiles load instantaneously without re-downloading them, and cleans out old
- *   cached versions whenever we bump CACHE_NAME. For safety, it only caches
- *   valid same-site responses, checks that map tiles are real images, and
- *   never interferes with Google Sign-In pages.
+ *   tiles load instantaneously without re-downloading them. Keeps map tiles in
+ *   a dedicated, strictly bounded cache (max 2,500 tiles ≈ 14 MB average) so
+ *   iOS Safari never evicts your saved progress mirror due to runaway storage.
+ *   Also responds to Settings' "Clear Map Cache" button and tile count checks.
  * ============================================================================
  */
-const CACHE_NAME = 'gta6-tracker-v31';
+const CACHE_NAME = 'gta6-tracker-v32';
+const TILE_CACHE_NAME = 'gta6-tiles-v1';
+const MAX_MAP_TILES = 2500;
 const APP_SHELL = ['./', './index.html', './manifest.webmanifest', './icon.svg'];
+
+async function trimTileCache() {
+  try {
+    const cache = await caches.open(TILE_CACHE_NAME);
+    const keys = await cache.keys();
+    if (keys.length <= MAX_MAP_TILES) return;
+    const overflow = keys.length - MAX_MAP_TILES;
+    await Promise.all(keys.slice(0, overflow).map((req) => cache.delete(req)));
+  } catch {
+    // Ignore cache trim errors safely
+  }
+}
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -23,10 +37,34 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+      Promise.all(
+        keys
+          .filter((k) => k !== CACHE_NAME && k !== TILE_CACHE_NAME)
+          .map((k) => caches.delete(k))
+      )
     )
   );
   self.clients.claim();
+});
+
+self.addEventListener('message', (event) => {
+  const data = event.data;
+  if (!data || typeof data !== 'object') return;
+  if (data.type === 'CLEAR_TILE_CACHE') {
+    event.waitUntil(
+      caches.delete(TILE_CACHE_NAME).then(() => {
+        event.ports[0]?.postMessage({ ok: true, count: 0 });
+      })
+    );
+  } else if (data.type === 'GET_TILE_CACHE_STATS') {
+    event.waitUntil(
+      caches.open(TILE_CACHE_NAME).then((cache) =>
+        cache.keys().then((keys) => {
+          event.ports[0]?.postMessage({ ok: true, count: keys.length, max: MAX_MAP_TILES });
+        })
+      )
+    );
+  }
 });
 
 self.addEventListener('fetch', (event) => {
@@ -38,16 +76,24 @@ self.addEventListener('fetch', (event) => {
 
   const isMapTile = url.pathname.includes('/map/gtadb/');
 
-  // Cache-first for immutable same-origin map image tiles (verify content-type to prevent poisoning)
+  // Cache-first for immutable same-origin map image tiles with strict LRU bound
   if (isMapTile) {
     event.respondWith(
-      caches.open(CACHE_NAME).then((cache) =>
+      caches.open(TILE_CACHE_NAME).then((cache) =>
         cache.match(event.request).then((cached) => {
-          if (cached) return cached;
+          if (cached) {
+            // Refresh insertion order for LRU approximation
+            cache.put(event.request, cached.clone()).catch(() => undefined);
+            return cached;
+          }
           return fetch(event.request).then((response) => {
             const ct = response.headers.get('content-type') || '';
             if (response && response.status === 200 && response.type === 'basic' && ct.startsWith('image/')) {
-              cache.put(event.request, response.clone());
+              const copy = response.clone();
+              cache
+                .put(event.request, copy)
+                .then(() => trimTileCache())
+                .catch(() => undefined);
             }
             return response;
           });

@@ -16,6 +16,7 @@
  * ============================================================================
  */
 import { Component, lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
+import { MergeConflictModal } from './components/common/MergeConflictModal';
 import { CelebrationModal, ToastStack } from './components/common/OverlayFeedback';
 import { AppShell } from './components/layout/AppShell';
 import { SearchModal } from './components/layout/SearchModal';
@@ -113,6 +114,7 @@ export function App() {
     state: tracker.state,
     onApplyCloudState: tracker.applyCloudState,
     onResetSessionState: tracker.clearSessionState,
+    onSetGuestMode: tracker.setGuestMode,
     onNotify: tracker.notify,
   });
   const [section, setSection] = useState<NavSection>('dashboard');
@@ -176,6 +178,13 @@ export function App() {
         setSearchOpen((open) => !open);
         return;
       }
+      if (!isTyping && (e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === 'z') {
+        if (tracker.canUndo) {
+          e.preventDefault();
+          tracker.undoLastAction();
+        }
+        return;
+      }
       if (e.key === 'Escape') {
         if (searchOpen) setSearchOpen(false);
         if (cheatSheetOpen) setCheatSheetOpen(false);
@@ -185,18 +194,18 @@ export function App() {
       if (isTyping || e.metaKey || e.ctrlKey || e.altKey) return;
 
       const k = e.key.toLowerCase();
-      if (k === 'd') setSection('dashboard');
-      else if (k === '1') setSection('checklist');
-      else if (k === '2') setSection('trophies');
-      else if (k === '3') setSection('guides');
-      else if (k === 'm') setSection('map');
-      else if (k === 'p') setSection('planner');
+      if (k === 'd') navigateToSection('dashboard');
+      else if (k === '1') navigateToSection('checklist');
+      else if (k === '2') navigateToSection('trophies');
+      else if (k === '3') navigateToSection('guides');
+      else if (k === 'm') navigateToSection('map');
+      else if (k === 'p') navigateToSection('planner');
       else if (k === 'c' || k === '?') setCheatSheetOpen((v) => !v);
       else if (k === 's') setSessionOpen((v) => !v);
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [searchOpen, cheatSheetOpen, sessionOpen]);
+  }, [searchOpen, cheatSheetOpen, sessionOpen, tracker.canUndo, tracker.undoLastAction]);
 
   const navigate = (next: NavSection) => {
     navigateToSection(next);
@@ -204,24 +213,24 @@ export function App() {
   };
 
   const showOnMap = (pinId: string) => {
-    setSection('map');
+    navigateToSection('map');
     setFocusedPinId(pinId);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const jumpToTrophy = (id: string) => {
-    setSection('trophies');
+    navigateToSection('trophies');
     setHighlightedTrophyId(id);
   };
 
   const jumpToChecklist = (id: string) => {
-    setSection('checklist');
+    navigateToSection('checklist');
     setHighlightedChecklistId(id);
   };
 
   const jumpToGuide = (id: string, track: 'story_100' | 'platinum') => {
     setGuideTrack(track);
-    setSection('guides');
+    navigateToSection('guides');
     setHighlightedGuideId(id);
   };
 
@@ -297,7 +306,7 @@ export function App() {
           tracker.updateSettings({ soundEnabled: tracker.state.settings.soundEnabled === false })
         }
         analytics={tracker.analytics}
-        storageError={tracker.storageError}
+        syncError={cloud.errorMsg ?? tracker.guestStorageError}
         cloudUser={cloud.user}
         authReady={cloud.authReady}
         isHydrating={isHydrating}
@@ -425,7 +434,6 @@ export function App() {
           {section === 'settings' && (
             <SettingsView
               state={tracker.state}
-              storageError={tracker.storageError}
               canUndo={tracker.canUndo}
               onUndo={tracker.undoLastAction}
               onUpdateSettings={tracker.updateSettings}
@@ -476,6 +484,14 @@ export function App() {
 
       <ToastStack toasts={tracker.toasts} onDismiss={tracker.dismissToast} />
       <CelebrationModal celebration={tracker.celebration} onClose={tracker.dismissCelebration} />
+      {cloud.mergeConflict && (
+        <MergeConflictModal
+          open
+          cloudSummary={cloud.mergeConflict.cloudSummary}
+          guestSummary={cloud.mergeConflict.guestSummary}
+          onResolve={(choice) => void cloud.resolveMergeConflict(choice)}
+        />
+      )}
     </>
   );
 }
