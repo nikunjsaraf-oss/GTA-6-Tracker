@@ -178,11 +178,14 @@ export function useTrackerState() {
     setGuestStorageError(err);
   }, [state]);
 
-  // Apply light/dark mode class, visual theme data-attribute, and browser theme-color meta tag
+  // Apply light/dark mode class, visual theme, accessibility attributes, and browser theme-color meta tag
   useEffect(() => {
     const root = document.documentElement;
     const visualTheme = state.settings.visualTheme ?? DEFAULT_VISUAL_THEME;
     root.setAttribute('data-theme', visualTheme);
+    root.setAttribute('data-font-size', state.settings.fontSize ?? 'md');
+    root.setAttribute('data-high-contrast', state.settings.highContrast ? 'true' : 'false');
+    root.setAttribute('data-reduced-transparency', state.settings.reducedTransparency ? 'true' : 'false');
     const metaMeta = VISUAL_THEME_MAP[visualTheme] ?? VISUAL_THEME_MAP[DEFAULT_VISUAL_THEME];
     const themeColorEl = document.getElementById('theme-color-meta') as HTMLMetaElement | null;
 
@@ -203,7 +206,13 @@ export function useTrackerState() {
       mq.addEventListener('change', handler);
       return () => mq.removeEventListener('change', handler);
     }
-  }, [state.settings.theme, state.settings.visualTheme]);
+  }, [
+    state.settings.theme,
+    state.settings.visualTheme,
+    state.settings.fontSize,
+    state.settings.highContrast,
+    state.settings.reducedTransparency,
+  ]);
 
   const analytics = useMemo(() => computeAnalytics(state), [state]);
 

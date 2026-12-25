@@ -94,7 +94,7 @@ export function createInitialState(): TrackerState {
 }
 
 const VALID_PIN_CATEGORIES = new Set([
-  'vault', 'small_bank', 'drone', 'garage', 'shooting', 'gang', 'secret',
+  'vault', 'small_bank', 'drone', 'garage', 'shooting', 'yoga', 'gang', 'secret',
   'waink', 'flamingo', 'card', 'underwater', 'stunt', 'dropoff', 'encounter', 'collectible', 'custom',
 ]);
 const VALID_PIN_SHAPES = new Set(['circle', 'square', 'diamond']);
@@ -209,6 +209,14 @@ export function sanitizeAndMergeState(input: unknown): TrackerState {
         typeof s.autoSyncEnabled === 'boolean' ? s.autoSyncEnabled : true,
       soundEnabled:
         typeof s.soundEnabled === 'boolean' ? s.soundEnabled : true,
+      fontSize:
+        s.fontSize === 'sm' || s.fontSize === 'md' || s.fontSize === 'lg' ? s.fontSize : 'md',
+      highContrast:
+        typeof s.highContrast === 'boolean' ? s.highContrast : false,
+      reducedTransparency:
+        typeof s.reducedTransparency === 'boolean' ? s.reducedTransparency : false,
+      onboardingCompleted:
+        typeof s.onboardingCompleted === 'boolean' ? s.onboardingCompleted : false,
       lastExportedAt:
         typeof s.lastExportedAt === 'string' && ISO_DATE_RE.test(s.lastExportedAt)
           ? s.lastExportedAt

@@ -10,7 +10,7 @@
  * ============================================================================
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { BookOpen, CheckSquare, ExternalLink, MapPin, Search, ShieldAlert, Trophy, X } from 'lucide-react';
+import { BookOpen, CheckSquare, Clock, ExternalLink, MapPin, Search, ShieldAlert, Trophy, X } from 'lucide-react';
 import { CHECKLIST_ITEMS } from '../../data/checklist';
 import { PLATINUM_GUIDE, STORY_100_GUIDE } from '../../data/guides';
 import { DEFAULT_MAP_PINS, PIN_CATEGORY_META } from '../../data/mapPins';
@@ -18,7 +18,87 @@ import { MISSABLE_ENTRIES } from '../../data/missables';
 import { RESEARCH_SOURCES } from '../../data/sources';
 import { TROPHIES } from '../../data/trophies';
 import type { NavSection } from '../../types';
+import { SearchIndex, type SearchDoc } from '../../utils/searchIndex';
 import { GlassBadge } from '../common/GlassBadge';
+
+const RECENT_SEARCHES_KEY = 'gta6-recent-searches-v1';
+
+const TROPHY_MAP = Object.fromEntries(TROPHIES.map((t) => [t.id, t]));
+const CHECKLIST_MAP = Object.fromEntries(CHECKLIST_ITEMS.map((c) => [c.id, c]));
+const ALL_GUIDES = [...STORY_100_GUIDE, ...PLATINUM_GUIDE];
+const GUIDE_MAP = Object.fromEntries(ALL_GUIDES.map((g) => [g.id, g]));
+const MISSABLE_MAP = Object.fromEntries(MISSABLE_ENTRIES.map((m) => [m.id, m]));
+const SOURCE_MAP = Object.fromEntries(RESEARCH_SOURCES.map((s) => [s.id, s]));
+const PIN_MAP = Object.fromEntries(DEFAULT_MAP_PINS.map((p) => [p.id, p]));
+
+const ALL_SEARCH_DOCS: SearchDoc[] = [
+  ...TROPHIES.map((t) => ({
+    id: t.id,
+    kind: 'trophy' as const,
+    title: t.name,
+    subtitle: t.officialDescription,
+    keywords: `${t.name} ${t.officialDescription} ${t.unlockExplanation} ${t.category} ${t.relatedMissions.join(' ')} ${t.tips.join(' ')}`,
+    spoiler: t.hidden,
+  })),
+  ...CHECKLIST_ITEMS.map((c) => ({
+    id: c.id,
+    kind: 'checklist' as const,
+    title: c.name,
+    subtitle: c.oneLiner,
+    keywords: `${c.name} ${c.oneLiner} ${c.category} ${c.instructions.join(' ')} ${c.tips.join(' ')}`,
+  })),
+  ...ALL_GUIDES.map((g) => ({
+    id: g.id,
+    kind: 'guide' as const,
+    title: g.title,
+    subtitle: g.summary,
+    keywords: `${g.title} ${g.summary} ${g.steps.join(' ')} ${g.phaseLabel}`,
+  })),
+  ...MISSABLE_ENTRIES.map((m) => ({
+    id: m.id,
+    kind: 'missable' as const,
+    title: m.title,
+    subtitle: m.whatCanBeMissed,
+    keywords: `${m.title} ${m.whatCanBeMissed} ${m.howToPrevent}`,
+  })),
+  ...RESEARCH_SOURCES.map((s) => ({
+    id: s.id,
+    kind: 'source' as const,
+    title: s.name,
+    subtitle: s.title,
+    keywords: `${s.name} ${s.title} ${s.summary}`,
+  })),
+  ...DEFAULT_MAP_PINS.map((p) => ({
+    id: p.id,
+    kind: 'pin' as const,
+    title: p.title,
+    subtitle: p.region ?? PIN_CATEGORY_META[p.category]?.label,
+    keywords: `${p.title} ${p.region ?? ''} ${p.notes ?? ''} ${PIN_CATEGORY_META[p.category]?.label ?? ''} ${p.category}`,
+    spoiler: p.category === 'secret',
+  })),
+];
+const GLOBAL_SEARCH_INDEX = new SearchIndex(ALL_SEARCH_DOCS);
+
+function loadRecentSearches(): string[] {
+  try {
+    const raw = window.localStorage.getItem(RECENT_SEARCHES_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === 'string').slice(0, 6) : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveRecentSearch(term: string) {
+  const clean = term.trim();
+  if (clean.length < 2) return;
+  try {
+    const next = [clean, ...loadRecentSearches().filter((t) => t.toLowerCase() !== clean.toLowerCase())].slice(0, 6);
+    window.localStorage.setItem(RECENT_SEARCHES_KEY, JSON.stringify(next));
+  } catch {
+    // ignore storage quota errors
+  }
+}
 
 interface SearchModalProps {
   open: boolean;
@@ -42,50 +122,54 @@ export function SearchModal({
   onNavigate,
 }: SearchModalProps) {
   const [query, setQuery] = useState('');
+  const [recent, setRecent] = useState<string[]>(() => (typeof window !== 'undefined' ? loadRecentSearches() : []));
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (open) {
+      setRecent(loadRecentSearches());
       window.setTimeout(() => inputRef.current?.focus(), 40);
     } else {
+      if (query.trim().length >= 2) saveRecentSearch(query);
       setQuery('');
     }
   }, [open]);
 
   const results = useMemo(() => {
-    const q = query.trim().toLowerCase();
+    const q = query.trim();
     if (!q) return null;
 
-    const trophies = TROPHIES.filter((t) => {
-      const hay = `${t.name} ${t.officialDescription} ${t.unlockExplanation} ${t.category} ${t.relatedMissions.join(' ')} ${t.tips.join(' ')}`.toLowerCase();
-      return hay.includes(q);
-    }).slice(0, 6);
-
-    const checklist = CHECKLIST_ITEMS.filter((c) => {
-      const hay = `${c.name} ${c.oneLiner} ${c.category} ${c.instructions.join(' ')} ${c.tips.join(' ')}`.toLowerCase();
-      return hay.includes(q);
-    }).slice(0, 6);
-
-    const guides = [...STORY_100_GUIDE, ...PLATINUM_GUIDE].filter((g) => {
-      const hay = `${g.title} ${g.summary} ${g.steps.join(' ')} ${g.phaseLabel}`.toLowerCase();
-      return hay.includes(q);
-    }).slice(0, 4);
-
-    const missables = MISSABLE_ENTRIES.filter((m) => {
-      const hay = `${m.title} ${m.whatCanBeMissed} ${m.howToPrevent}`.toLowerCase();
-      return hay.includes(q);
-    }).slice(0, 3);
-
-    const sources = RESEARCH_SOURCES.filter((s) =>
-      `${s.name} ${s.title} ${s.summary}`.toLowerCase().includes(q)
-    ).slice(0, 3);
-
-    const pins = DEFAULT_MAP_PINS.filter((p) => {
-      if (spoilerFree && p.category === 'secret') return false;
-      return `${p.title} ${p.region ?? ''} ${p.notes ?? ''} ${PIN_CATEGORY_META[p.category]?.label ?? ''}`
-        .toLowerCase()
-        .includes(q);
-    }).slice(0, 6);
+    const hits = GLOBAL_SEARCH_INDEX.search(q, 60);
+    const trophies = hits
+      .filter((d) => d.kind === 'trophy')
+      .map((d) => TROPHY_MAP[d.id])
+      .filter(Boolean)
+      .slice(0, 6);
+    const checklist = hits
+      .filter((d) => d.kind === 'checklist')
+      .map((d) => CHECKLIST_MAP[d.id])
+      .filter(Boolean)
+      .slice(0, 6);
+    const guides = hits
+      .filter((d) => d.kind === 'guide')
+      .map((d) => GUIDE_MAP[d.id])
+      .filter(Boolean)
+      .slice(0, 4);
+    const missables = hits
+      .filter((d) => d.kind === 'missable')
+      .map((d) => MISSABLE_MAP[d.id])
+      .filter(Boolean)
+      .slice(0, 3);
+    const sources = hits
+      .filter((d) => d.kind === 'source')
+      .map((d) => SOURCE_MAP[d.id])
+      .filter(Boolean)
+      .slice(0, 3);
+    const pins = hits
+      .filter((d) => d.kind === 'pin')
+      .map((d) => PIN_MAP[d.id])
+      .filter((p) => Boolean(p) && !(spoilerFree && p.category === 'secret'))
+      .slice(0, 6);
 
     return { trophies, checklist, guides, missables, sources, pins };
   }, [query, spoilerFree]);
@@ -134,13 +218,29 @@ export function SearchModal({
 
         <div className="max-h-[65vh] overflow-y-auto p-3 space-y-4">
           {!results && (
-            <div className="py-6 px-3 text-center">
+            <div className="py-5 px-3 text-center space-y-3">
+              {recent.length > 0 && (
+                <div className="flex flex-wrap items-center justify-center gap-1.5">
+                  <span className="inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400 mr-1">
+                    <Clock className="h-3 w-3" /> Recent
+                  </span>
+                  {recent.map((r) => (
+                    <button
+                      key={r}
+                      onClick={() => setQuery(r)}
+                      className="rounded-full border border-slate-500/20 bg-slate-500/10 px-2.5 py-0.5 text-[11px] hover:bg-slate-500/20 transition"
+                    >
+                      {r}
+                    </button>
+                  ))}
+                </div>
+              )}
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Try searching for <button onClick={() => setQuery('vault')} className="underline">vault</button>,{' '}
-                <button onClick={() => setQuery('meditation')} className="underline">meditation</button>,{' '}
-                <button onClick={() => setQuery('Felipe')} className="underline">Felipe</button>,{' '}
-                <button onClick={() => setQuery('drone')} className="underline">drone</button>, or{' '}
-                <button onClick={() => setQuery('bug')} className="underline">bug</button>.
+                Fuzzy Trie search — try <button onClick={() => setQuery('yoga')} className="underline">yoga</button>,{' '}
+                <button onClick={() => setQuery('vault')} className="underline">vault</button>,{' '}
+                <button onClick={() => setQuery('waink')} className="underline">waink</button>,{' '}
+                <button onClick={() => setQuery('drone')} className="underline">drone</button>, or even a typo like{' '}
+                <button onClick={() => setQuery('medittation')} className="underline">medittation</button>.
               </p>
             </div>
           )}

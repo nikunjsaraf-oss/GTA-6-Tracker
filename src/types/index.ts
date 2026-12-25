@@ -77,11 +77,14 @@ export type NavSection =
   | 'checklist'
   | 'trophies'
   | 'map'
+  | 'play'
   | 'planner'
   | 'guides'
   | 'missables'
   | 'journal'
-  | 'settings';
+  | 'settings'
+  | 'legal'
+  | 'gallery';
 
 export type MapPinCategory =
   | 'vault'
@@ -89,6 +92,7 @@ export type MapPinCategory =
   | 'drone'
   | 'garage'
   | 'shooting'
+  | 'yoga'
   | 'gang'
   | 'secret'
   | 'waink'
@@ -108,14 +112,18 @@ export interface MapPin {
   title: string;
   category: MapPinCategory;
   region?: string;
-  x: number; // Logical 0..1408 X on map canvas
-  y: number; // Logical 0..1948 Y on map canvas (top-down, converted to Leaflet CRS.Simple lat)
+  county?: string;
+  x: number; // Logical 0..768 X on map canvas
+  y: number; // Logical 0..1024 Y on map canvas (top-down, converted to Leaflet CRS.Simple lat)
   notes?: string;
   checklistId?: string;
   subItemId?: string;
   trophyId?: string;
   droneVanId?: string;
   isApprox?: boolean;
+  confidence?: 'verified' | 'approximate';
+  sourceUrls?: string[];
+  gameVersion?: string;
   isCustom?: boolean;
   icon?: string;
   color?: string;
@@ -315,6 +323,10 @@ export interface JournalEntry {
 export interface TrackerSettings {
   theme: ThemeMode;
   visualTheme?: VisualThemeId;
+  fontSize?: 'sm' | 'md' | 'lg';
+  highContrast?: boolean;
+  reducedTransparency?: boolean;
+  onboardingCompleted?: boolean;
   spoilerFree: boolean;
   compactMode: boolean;
   currentChapter: ChapterId;

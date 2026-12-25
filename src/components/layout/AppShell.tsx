@@ -33,8 +33,11 @@ import {
   Palette,
   RefreshCw,
   Save,
+  Scale,
   Search,
   Settings,
+  Smartphone,
+  Sparkles,
   Sun,
   Timer,
   TrendingUp,
@@ -97,10 +100,13 @@ const NAV_ITEMS: {
   { id: 'guides', label: 'Complete Guides', shortLabel: 'Guides', subtitle: 'Chronological & trophy walkthroughs', group: 'explore', sectionTag: '03', icon: BookOpen },
   { id: 'missables', label: 'Save Strategy', shortLabel: 'Saves', subtitle: '15-slot manual save plan', group: 'system', icon: Save },
   { id: 'journal', label: 'Journal & History', shortLabel: 'Journal', subtitle: 'Activity feed & personal notes', group: 'system', icon: NotebookPen },
+  { id: 'play', label: 'Play Mode', shortLabel: 'Play', subtitle: 'One-thumb iPhone companion', group: 'core', icon: Smartphone },
+  { id: 'gallery', label: 'Design Gallery', shortLabel: 'Gallery', subtitle: 'Liquid Glass UI components', group: 'system', icon: Sparkles },
+  { id: 'legal', label: 'Legal & Policies', shortLabel: 'Legal', subtitle: 'Disclaimer, privacy & licences', group: 'system', icon: Scale },
   { id: 'settings', label: 'Settings', shortLabel: 'Settings', subtitle: 'Cloud sync, backups & display', group: 'system', icon: Settings },
 ];
 
-const MOBILE_PRIMARY: NavSection[] = ['dashboard', 'checklist', 'trophies', 'map', 'planner'];
+const MOBILE_PRIMARY: NavSection[] = ['dashboard', 'play', 'checklist', 'trophies', 'map'];
 
 export function AppShell({
   activeSection,
@@ -580,6 +586,23 @@ export function AppShell({
           {/* Page Content */}
           <main className="flex-1 px-3.5 sm:px-6 lg:px-8 pt-5 pb-28 lg:pb-12 max-w-7xl w-full mx-auto">
             {children}
+            <footer className="mt-10 pt-4 border-t border-[var(--border-hairline)] flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--text-muted)]">
+              <span>Unofficial fan-made GTA VI tracker · Not affiliated with Rockstar Games.</span>
+              <div className="flex items-center gap-3">
+                <button
+                  onClick={() => onNavigate('gallery')}
+                  className="hover:text-[var(--accent-secondary-ink)] hover:underline"
+                >
+                  Design Gallery
+                </button>
+                <button
+                  onClick={() => onNavigate('legal')}
+                  className="hover:text-[var(--accent-secondary-ink)] hover:underline"
+                >
+                  Legal, Privacy &amp; Licences
+                </button>
+              </div>
+            </footer>
           </main>
         </div>
       </div>

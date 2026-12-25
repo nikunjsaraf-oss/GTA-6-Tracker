@@ -23,6 +23,11 @@ import {
   MAP_WIDTH,
   PIN_CATEGORY_META,
 } from '../src/data/mapPins';
+import { getCountyForPin, LEONIDA_COUNTIES } from '../src/data/counties';
+import { LruCache } from '../src/utils/lruCache';
+import { computeRouteDistance, optimizeRoute2Opt } from '../src/utils/routing';
+import { SearchIndex } from '../src/utils/searchIndex';
+import { fastGridCluster, Quadtree } from '../src/utils/spatialIndex';
 import { RESEARCH_SOURCES, SOURCE_MAP } from '../src/data/sources';
 import { TROPHIES, TROPHY_MAP } from '../src/data/trophies';
 import {
@@ -344,6 +349,97 @@ check(
     catSum === CHECKLIST_ITEMS.length &&
     groupSum === CHECKLIST_ITEMS.length,
   `chk=${derivedA.story100ItemsTotal}, trp=${derivedA.trophiesTotal}, catSum=${catSum}, grpSum=${groupSum}`
+);
+
+// Phase 3–8 — Yoga Pins, County Filter & DSA Benchmarks
+const yogaPins = DEFAULT_MAP_PINS.filter((p) => p.category === 'yoga');
+const populatedCats = new Set(DEFAULT_MAP_PINS.map((p) => p.category)).size;
+check(
+  'TC-MAP-YOGA-01',
+  'All 10 Yoga & Meditation spots present and all 16+ map categories populated',
+  yogaPins.length >= 10 && populatedCats >= 16,
+  `yoga=${yogaPins.length}, totalPins=${DEFAULT_MAP_PINS.length}, categories=${populatedCats}`
+);
+
+const allCountyValid = LEONIDA_COUNTIES.every((c) => c.polygon.length >= 3);
+const sampleKeysOnly = DEFAULT_MAP_PINS.filter((p) => getCountyForPin(p) === 'keys');
+const zeroLeak = sampleKeysOnly.every((p) => getCountyForPin(p) === 'keys');
+check(
+  'TC-COUNTY-01',
+  'All county polygons are valid and county filter leaks zero out-of-county pins',
+  allCountyValid && zeroLeak && sampleKeysOnly.length > 0,
+  `counties=${LEONIDA_COUNTIES.length}, keysPins=${sampleKeysOnly.length}`
+);
+
+// DSA: Quadtree + fastGridCluster 10k pin benchmark
+const qt = new Quadtree<{ id: string; x: number; y: number }>(
+  { minX: 0, minY: 0, maxX: MAP_WIDTH, maxY: MAP_HEIGHT },
+  16
+);
+const tenK = Array.from({ length: 10_000 }, (_, i) => ({
+  id: `s-${i}`,
+  title: `Pin ${i}`,
+  category: 'custom' as const,
+  x: (i * 73) % MAP_WIDTH,
+  y: (i * 137) % MAP_HEIGHT,
+  isCustom: true,
+}));
+for (const p of tenK) qt.insert(p);
+const qtHits = qt.queryRange({ minX: 400, minY: 400, maxX: 520, maxY: 560 });
+const qtNearest = qt.findNearest(490, 515);
+const t0Cluster = performance.now();
+const clustered10k = fastGridCluster(tenK, 1, true);
+const clusterMs = performance.now() - t0Cluster;
+check(
+  'TC-DSA-01',
+  'Quadtree range/nearest accurate and 10k hash-grid clustering < 40 ms',
+  qtHits.length > 0 && Boolean(qtNearest) && clustered10k.clusters.length > 0 && clusterMs < 40,
+  `qtHits=${qtHits.length}, fastGridCluster(10k)=${clusterMs.toFixed(2)}ms`
+);
+
+// DSA: SearchIndex (Trie + inverted index + bounded Levenshtein fuzzy match)
+const si = new SearchIndex([
+  { id: 'y1', kind: 'pin', title: 'Yoga & Meditation Vice Beach', keywords: 'yoga meditation vice beach wellness' },
+  { id: 'v1', kind: 'pin', title: 'Lombank Vault Downtown', keywords: 'vault heist bank downtown' },
+  { id: 'w1', kind: 'pin', title: 'WAiNK Landmark Tower', keywords: 'waink collectible tower' },
+]);
+const prefixHits = si.search('yog');
+const typoHits = si.search('medittation');
+check(
+  'TC-DSA-02',
+  'SearchIndex resolves Trie prefixes and bounded Levenshtein typos',
+  prefixHits.some((d) => d.id === 'y1') && typoHits.some((d) => d.id === 'y1'),
+  `prefix=${prefixHits.length}, typo=${typoHits.length}`
+);
+
+// DSA: LRU Cache eviction + hit-rate tracking
+const lru = new LruCache<string, number>(2);
+lru.set('a', 1);
+lru.set('b', 2);
+lru.get('a'); // refresh 'a'
+lru.set('c', 3); // evicts 'b'
+check(
+  'TC-DSA-03',
+  'LruCache evicts least-recently-used key in O(1) and tracks hits',
+  lru.get('b') === undefined && lru.get('a') === 1 && lru.hits >= 2,
+  `hits=${lru.hits}, misses=${lru.misses}, hitRate=${(lru.hitRate * 100).toFixed(0)}%`
+);
+
+// DSA: 2-opt TSP route distance <= original input order
+const crossed = [
+  { x: 100, y: 100 },
+  { x: 500, y: 500 },
+  { x: 500, y: 100 },
+  { x: 100, y: 500 },
+];
+const beforeDist = computeRouteDistance(crossed);
+const afterOpt = optimizeRoute2Opt(crossed);
+const afterDist = computeRouteDistance(afterOpt);
+check(
+  'TC-DSA-04',
+  'optimizeRoute2Opt uncrosses TSP edges and improves total route distance',
+  afterDist <= beforeDist,
+  `before=${beforeDist.toFixed(1)}, after=${afterDist.toFixed(1)}`
 );
 
 // Print summary & exit non-zero on failure

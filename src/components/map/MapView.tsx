@@ -39,6 +39,11 @@ import {
   X,
 } from 'lucide-react';
 import {
+  getCountyBounds,
+  getCountyForPin,
+  LEONIDA_COUNTIES,
+} from '../../data/counties';
+import {
   buildAutoRoute,
   clusterPins,
   computeOverlapOffsets,
@@ -182,6 +187,8 @@ export function MapView({
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
   const markerLayerRef = useRef<L.LayerGroup | null>(null);
+  const countyLayerRef = useRef<L.LayerGroup | null>(null);
+  const canvasRendererRef = useRef<L.Canvas | null>(null);
   const routeLayerRef = useRef<L.LayerGroup | null>(null);
   const measureLayerRef = useRef<L.LayerGroup | null>(null);
   const vectorLayerRef = useRef<L.SVGOverlay | null>(null);
@@ -204,6 +211,15 @@ export function MapView({
   const [measureMode, setMeasureMode] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
   const [activeRegion, setActiveRegion] = useState('all');
+  const [activeCounty, setActiveCounty] = useState<string>(() => {
+    try {
+      const c = new URLSearchParams(window.location.search).get('county');
+      if (c && LEONIDA_COUNTIES.some((lc) => lc.id === c)) return c;
+    } catch {
+      // ignore
+    }
+    return 'all';
+  });
   const [zoomLevel, setZoomLevel] = useState(0);
   const [measurePts, setMeasurePts] = useState<{ x: number; y: number }[]>([]);
   const [selectedPinId, setSelectedPinId] = useState<string | null>(null);
@@ -268,13 +284,29 @@ export function MapView({
     const q = search.trim().toLowerCase();
     return allPins.filter((pin) => {
       if (!activeCategories.includes(pin.category)) return false;
+      if (activeCounty !== 'all' && getCountyForPin(pin) !== activeCounty) return false;
       if (hideCompleted && isPinCompleted(pin, state)) return false;
       if (q && !`${pin.title} ${pin.region ?? ''} ${pin.notes ?? ''}`.toLowerCase().includes(q)) {
         return false;
       }
       return true;
     });
-  }, [allPins, activeCategories, hideCompleted, search, state]);
+  }, [allPins, activeCategories, activeCounty, hideCompleted, search, state]);
+
+  const countyCounts = useMemo(() => {
+    const counts: Record<string, number> = { all: allPins.length };
+    for (const c of LEONIDA_COUNTIES) counts[c.id] = 0;
+    for (const p of allPins) {
+      const cid = getCountyForPin(p);
+      if (cid) counts[cid] = (counts[cid] ?? 0) + 1;
+    }
+    return counts;
+  }, [allPins]);
+
+  const yogaCount = useMemo(
+    () => allPins.filter((p) => p.category === 'yoga').length,
+    [allPins]
+  );
 
   // Dynamic Route Computation
   const { ordered: routeOrderedPins, totalMiles: routeTotalMiles } = useMemo(() => {
@@ -340,17 +372,18 @@ export function MapView({
     ];
     const map = L.map(containerRef.current, {
       crs: L.CRS.Simple,
-      minZoom: -1,
+      minZoom: 0,
       maxZoom: 5,
       zoomSnap: 1,
       zoomDelta: 1,
+      preferCanvas: true,
       zoomControl: false,
       attributionControl: false,
       maxBounds: [
-        [-64, -64],
-        [MAP_HEIGHT + 64, MAP_WIDTH + 64],
+        [-48, -48],
+        [MAP_HEIGHT + 48, MAP_WIDTH + 48],
       ],
-      maxBoundsViscosity: 0.75,
+      maxBoundsViscosity: 0.8,
     });
 
     class GtadbTileLayer extends L.TileLayer {
@@ -448,21 +481,52 @@ export function MapView({
     svgEl.innerHTML = `<g class="gta6-grid-lines">${gridMarkup}</g><g class="gta6-sector-marks">${sectorMarkup}</g><g class="gta6-district-labels">${labelMarkup}</g>`;
 
     const vecOverlay = L.svgOverlay(svgEl, bounds, { interactive: false, opacity: 0.9 }).addTo(map);
+    const countyLayer = L.layerGroup().addTo(map);
     const routeLayer = L.layerGroup().addTo(map);
     const measureLayer = L.layerGroup().addTo(map);
     const markerLayer = L.layerGroup().addTo(map);
-    map.fitBounds(ISLAND_FIT_BOUNDS);
+    const canvasRenderer = L.canvas({ padding: 0.5 });
+
+    let restoredCamera = false;
+    try {
+      const savedCam = window.localStorage.getItem('gta6-map-camera-v1');
+      if (savedCam && !new URLSearchParams(window.location.search).get('pin')) {
+        const parsed = JSON.parse(savedCam) as { lat?: number; lng?: number; zoom?: number };
+        if (
+          typeof parsed.lat === 'number' && Number.isFinite(parsed.lat) &&
+          typeof parsed.lng === 'number' && Number.isFinite(parsed.lng) &&
+          typeof parsed.zoom === 'number' && Number.isFinite(parsed.zoom)
+        ) {
+          map.setView([parsed.lat, parsed.lng], Math.max(0, Math.min(5, parsed.zoom)), { animate: false });
+          restoredCamera = true;
+        }
+      }
+    } catch {
+      // ignore corrupted camera cache
+    }
+    if (!restoredCamera) {
+      map.fitBounds(ISLAND_FIT_BOUNDS);
+    }
     setZoomLevel(map.getZoom());
+
+    const persistCamera = () => {
+      const c = map.getCenter();
+      setMapCenterCoords({ x: c.lng, y: MAP_HEIGHT - c.lat });
+      try {
+        window.localStorage.setItem(
+          'gta6-map-camera-v1',
+          JSON.stringify({ lat: c.lat, lng: c.lng, zoom: map.getZoom() })
+        );
+      } catch {
+        // ignore quota errors
+      }
+    };
 
     map.on('zoomend', () => {
       setZoomLevel(map.getZoom());
-      const c = map.getCenter();
-      setMapCenterCoords({ x: c.lng, y: MAP_HEIGHT - c.lat });
+      persistCamera();
     });
-    map.on('moveend', () => {
-      const c = map.getCenter();
-      setMapCenterCoords({ x: c.lng, y: MAP_HEIGHT - c.lat });
-    });
+    map.on('moveend', persistCamera);
 
     map.on('contextmenu', (e: L.LeafletMouseEvent) => {
       e.originalEvent.preventDefault();
@@ -479,9 +543,11 @@ export function MapView({
     mapRef.current = map;
     tileLayerRef.current = tileLayer;
     vectorLayerRef.current = vecOverlay;
+    countyLayerRef.current = countyLayer;
     routeLayerRef.current = routeLayer;
     measureLayerRef.current = measureLayer;
     markerLayerRef.current = markerLayer;
+    canvasRendererRef.current = canvasRenderer;
 
     const ro = new ResizeObserver(() => {
       map.invalidateSize({ animate: false });
@@ -494,9 +560,11 @@ export function MapView({
       mapRef.current = null;
       tileLayerRef.current = null;
       vectorLayerRef.current = null;
+      countyLayerRef.current = null;
       routeLayerRef.current = null;
       measureLayerRef.current = null;
       markerLayerRef.current = null;
+      canvasRendererRef.current = null;
     };
   }, []);
 
@@ -621,7 +689,43 @@ export function MapView({
     }
   }, [zoomLevel, prefs.baseStyle, prefs.showGrid]);
 
-  // Render density-tiered clusters (at z < 3 when not routing) + individual pins (z >= 3)
+  // Sync activeCounty boundary polygon & URL ?county= query param (§8.7)
+  useEffect(() => {
+    const layer = countyLayerRef.current;
+    const map = mapRef.current;
+    try {
+      const url = new URL(window.location.href);
+      if (activeCounty === 'all') url.searchParams.delete('county');
+      else url.searchParams.set('county', activeCounty);
+      window.history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`);
+    } catch {
+      // ignore
+    }
+    if (!layer || !map) return;
+    layer.clearLayers();
+    if (activeCounty === 'all') return;
+    const county = LEONIDA_COUNTIES.find((c) => c.id === activeCounty);
+    if (!county) return;
+    const latLngs = county.polygon.map(([px, py]) => toLatLng(px, py));
+    L.polygon(latLngs, {
+      color: county.color,
+      weight: 2.5,
+      dashArray: '6 5',
+      fillColor: county.color,
+      fillOpacity: 0.08,
+      interactive: false,
+    }).addTo(layer);
+    const b = getCountyBounds(county);
+    map.fitBounds(
+      [
+        [MAP_HEIGHT - b.maxY, b.minX],
+        [MAP_HEIGHT - b.minY, b.maxX],
+      ],
+      { padding: [36, 36], maxZoom: 3, animate: true }
+    );
+  }, [activeCounty]);
+
+  // Render density-tiered clusters (at z < 3 when not routing) + individual pins (Canvas fast-path > 250)
   useEffect(() => {
     const layer = markerLayerRef.current;
     if (!layer) return;
@@ -659,10 +763,11 @@ export function MapView({
       marker.addTo(layer);
     }
 
-    // 2) Render individual pins
+    // 2) Render individual pins (Canvas fast-path for >250 unclustered pins so 10k+ stays smooth)
     const offsets = computeOverlapOffsets(singles, zoomLevel, prefs.separateOverlaps && !moveMode);
     const rawBase = zoomLevel >= 3 ? 24 : zoomLevel >= 1.5 ? 18 : 14;
     const baseSize = Math.round(rawBase * prefs.markerScale);
+    const useCanvasFastPath = singles.length > 250 && !moveMode && routeOrderedPins.length === 0;
 
     for (const pin of singles) {
       const done = isPinCompleted(pin, state);
@@ -683,6 +788,23 @@ export function MapView({
       const size = Math.round((isSelected ? baseSize + 6 : routeNum ? baseSize + 4 : baseSize) * pinScale);
       const masked = isPinSpoilerMasked(pin);
       const displayTitle = masked ? 'Hidden Pin (Spoiler-Free)' : pin.title;
+
+      if (useCanvasFastPath && canvasRendererRef.current && !isSelected) {
+        const cm = L.circleMarker(toLatLng(pin.x, pin.y), {
+          renderer: canvasRendererRef.current,
+          radius: Math.max(5, Math.round(size * 0.36)),
+          fillColor: color,
+          fillOpacity: done ? 0.5 : 0.92,
+          color: '#0d0f17',
+          weight: 1.5,
+        });
+        cm.on('click', (ev) => {
+          L.DomEvent.stopPropagation(ev);
+          setSelectedPinId(pin.id);
+        });
+        cm.addTo(layer);
+        continue;
+      }
 
       const shape: MapPinShape = routeNum ? 'circle' : pin.shape ?? 'circle';
       const borderRadius = shape === 'circle' ? '9999px' : shape === 'square' ? '7px' : '4px';
@@ -1094,12 +1216,70 @@ export function MapView({
         {!sidebarOpen && (
           <button
             onClick={() => setSidebarOpen(true)}
-            className="lg:hidden absolute top-3 left-3 z-[460] flex items-center gap-1.5 rounded-xl bg-[#12151f]/95 backdrop-blur-xl border border-white/15 px-3 py-2 text-xs font-semibold text-white shadow-lg"
+            className="lg:hidden absolute top-3 left-3 z-[460] flex items-center gap-1.5 liquid-glass-pill rounded-xl px-3 py-2 text-xs font-semibold text-white"
           >
             <Layers className="h-3.5 w-3.5 text-[var(--hero-accent)]" />
             Layers
           </button>
         )}
+
+        {/* Phase 5: County Filter & Quick Preset Chip Rail (§8.6 / §8.7) */}
+        <div
+          className="absolute bottom-[68px] inset-x-2.5 z-[455] flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 pointer-events-auto"
+          aria-label="Map quick filters and county picker"
+        >
+          <button
+            onClick={() => {
+              setActiveCategories(ALL_CATEGORIES);
+              setActiveCounty('all');
+            }}
+            className={`shrink-0 rounded-full px-3 py-1.5 text-[11px] font-semibold border backdrop-blur-xl transition ${
+              activeCounty === 'all' && activeCategories.length === ALL_CATEGORIES.length
+                ? 'bg-[var(--accent-primary-btn)] text-[var(--accent-on-primary)] border-transparent'
+                : 'bg-[#12151f]/88 text-slate-100 border-white/15 hover:bg-white/15'
+            }`}
+          >
+            All ({allPins.length})
+          </button>
+          <button
+            onClick={() => setActiveCategories(['yoga'])}
+            className={`shrink-0 rounded-full px-3 py-1.5 text-[11px] font-semibold border backdrop-blur-xl transition ${
+              activeCategories.length === 1 && activeCategories[0] === 'yoga'
+                ? 'bg-emerald-500 text-white border-transparent'
+                : 'bg-[#12151f]/88 text-emerald-200 border-emerald-400/35 hover:bg-emerald-500/20'
+            }`}
+          >
+            🧘 Yoga ({yogaCount})
+          </button>
+          <button
+            onClick={() => setActiveCategories(['waink', 'flamingo', 'card', 'underwater', 'collectible', 'stunt'])}
+            className={`shrink-0 rounded-full px-3 py-1.5 text-[11px] font-semibold border backdrop-blur-xl transition ${
+              activeCategories.length === 6 && activeCategories.includes('waink')
+                ? 'bg-sky-500 text-white border-transparent'
+                : 'bg-[#12151f]/88 text-sky-200 border-sky-400/35 hover:bg-sky-500/20'
+            }`}
+          >
+            Collectibles
+          </button>
+          <div className="h-4 w-px bg-white/20 shrink-0 mx-0.5" />
+          {LEONIDA_COUNTIES.map((c) => {
+            const selected = activeCounty === c.id;
+            return (
+              <button
+                key={c.id}
+                onClick={() => setActiveCounty(selected ? 'all' : c.id)}
+                className={`shrink-0 rounded-full px-2.5 py-1.5 text-[11px] font-semibold border backdrop-blur-xl transition ${
+                  selected
+                    ? 'text-white border-white/60 shadow-lg'
+                    : 'bg-[#12151f]/85 text-slate-200 border-white/12 hover:bg-white/12'
+                }`}
+                style={selected ? { backgroundColor: c.color } : undefined}
+              >
+                {c.name.replace(' / Lummox', '')} ({countyCounts[c.id] ?? 0})
+              </button>
+            );
+          })}
+        </div>
 
         {/* Top-Right Quick Zoom Chips + North Compass */}
         <div className="absolute top-3 right-3 z-[450] flex flex-col items-end gap-2">
@@ -1168,7 +1348,7 @@ export function MapView({
           </button>
           <button
             onClick={() => mapRef.current?.zoomOut()}
-            disabled={zoomLevel <= -1}
+            disabled={zoomLevel <= 0}
             className="flex h-9 w-9 items-center justify-center rounded-xl hover:bg-white/10 disabled:opacity-35 transition"
             title="Zoom out"
             aria-label="Zoom out"
