@@ -517,7 +517,26 @@ export function MapView({
       [0, 0],
       [MAP_HEIGHT, MAP_WIDTH],
     ];
+    const canvasRenderer = L.canvas({ padding: 0.5, tolerance: 8 });
+    // Leaflet race: a queued canvas redraw can run after _destroyContainer()
+    // deletes _ctx (fast tab switch/unmount), throwing "reading 'clearRect'".
+    // Guard the internal redraw path so post-teardown frames are no-ops.
+    // This renderer is also the map default (preferCanvas), so county/route
+    // vector layers share the guard — a separate default renderer was the
+    // unguarded source of the flake.
+    const rendererInternals = canvasRenderer as unknown as {
+      _ctx?: CanvasRenderingContext2D;
+      _redraw?: () => void;
+    };
+    const origRedraw = rendererInternals._redraw?.bind(canvasRenderer);
+    if (origRedraw) {
+      rendererInternals._redraw = () => {
+        if (!rendererInternals._ctx) return;
+        origRedraw();
+      };
+    }
     const map = L.map(containerRef.current, {
+      renderer: canvasRenderer,
       crs: L.CRS.Simple,
       minZoom: 0,
       maxZoom: 5,
@@ -630,7 +649,6 @@ export function MapView({
     const routeLayer = L.layerGroup().addTo(map);
     const measureLayer = L.layerGroup().addTo(map);
     const markerLayer = L.layerGroup().addTo(map);
-    const canvasRenderer = L.canvas({ padding: 0.5, tolerance: 8 });
 
     let restoredCamera = false;
     try {
@@ -810,6 +828,21 @@ export function MapView({
       el.removeEventListener('touchend', onTouchEnd);
       el.removeEventListener('touchcancel', onTouchEnd);
       ro.disconnect();
+      // Tear down canvas layers before map.remove(): Leaflet's canvas renderer
+      // schedules redraws via rAF; if the map is removed first, a pending redraw
+      // dereferences an undefined 2d context ("reading 'clearRect'") — seen as a
+      // flaky pageerror on fast bottom-tab switches (Firefox mobile E2E).
+      try {
+        map.stop();
+        map.off();
+        markerLayer.clearLayers();
+        routeLayer.clearLayers();
+        measureLayer.clearLayers();
+        countyLayer.clearLayers();
+        canvasRenderer.remove();
+      } catch {
+        // ignore teardown races
+      }
       mapRef.current = null;
       underlayTileLayerRef.current = null;
       tileLayerRef.current = null;
