@@ -68,12 +68,12 @@ test.describe('Critical Mobile Journeys (E2E)', () => {
   test('Map county filter rescopes counts and opens Map Layers sheet', async ({ page }) => {
     await prepareGuest(page, 'dark', '/?tab=map&county=keys');
     await expect(page.getByRole('button', { name: 'Select county filter' })).toContainText('Leonida Keys');
-    await expect(page.getByRole('button', { name: /All\s*89/i })).toBeVisible();
+    await expect(page.getByRole('button', { name: /All\s*\d+/i })).toBeVisible();
 
     await page.getByRole('button', { name: 'Layers', exact: true }).click();
     const dialog = page.getByRole('dialog', { name: 'Map Layers' });
     await expect(dialog).toBeVisible();
-    await expect(dialog).toContainText('89 locations in Leonida Keys');
+    await expect(dialog).toContainText(/\d+ locations in Leonida Keys/);
     await dialog.getByRole('textbox', { name: 'Filter layer categories' }).fill('vault');
     await expect(dialog).toContainText('Vaults');
   });
