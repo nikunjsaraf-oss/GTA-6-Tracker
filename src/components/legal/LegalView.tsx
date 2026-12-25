@@ -78,6 +78,22 @@ export function LegalView() {
 
       <GlassCard className="p-5 space-y-2 text-xs leading-relaxed text-[var(--text-secondary)]">
         <h3 className="text-sm font-bold text-[var(--text-primary)] flex items-center gap-2">
+          <Scale className="h-4 w-4 text-amber-500" />
+          Terms of Use
+        </h3>
+        <p>
+          This is a free, unofficial fan tool provided "as is" without warranty. Use it
+          lawfully and do not attempt to access other users' data, abuse the sync
+          service, or submit unlawful content in custom pins or journal entries. Your
+          progress data remains yours; you grant only the licence needed to store and
+          sync it for you. The service may change or be discontinued at any time;
+          export a backup regularly. Liability is limited to the maximum extent
+          permitted by law. Last updated: 25 December 2026.
+        </p>
+      </GlassCard>
+
+      <GlassCard className="p-5 space-y-2 text-xs leading-relaxed text-[var(--text-secondary)]">
+        <h3 className="text-sm font-bold text-[var(--text-primary)] flex items-center gap-2">
           <Accessibility className="h-4 w-4 text-sky-500" />
           Accessibility &amp; Security
         </h3>
