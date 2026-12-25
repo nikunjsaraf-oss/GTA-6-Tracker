@@ -56,7 +56,7 @@ export const MAP_LAYER_PRESETS: MapLayerPreset[] = [
   {
     id: 'collectibles',
     label: 'Collectibles',
-    categories: ['landmark', 'waink', 'secret', 'flamingo', 'card', 'meteorite', 'doubloon', 'underwater', 'street_art', 'legendary_animal', 'collectible'],
+    categories: ['landmark', 'waink', 'secret', 'flamingo', 'card', 'meteorite', 'doubloon', 'underwater', 'street_art', 'legendary_animal', 'collectible', 'hidden_package', 'loot', 'scoop', 'watch', 'treasure', 'target_deck', 'clothing'],
   },
   {
     id: 'services',

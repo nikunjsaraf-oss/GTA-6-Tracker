@@ -54,6 +54,24 @@ export const PIN_CATEGORY_META: Record<MapPinCategory, PinCategoryMeta> = {
   collectible: { label: 'Books & Magazines', color: '#818cf8', short: 'Books', glyph: '📚', linkedChecklistId: 'magazines-books-comics' },
   encounter: { label: 'Encounters & Contacts', color: '#94a3b8', short: 'Encounters', glyph: '❗', linkedChecklistId: 'optional-tasks' },
   secret: { label: 'Secrets & Trophies', color: '#ec4899', short: 'Secrets', glyph: '✨' },
+  loot: { label: 'Yellow Loot Boxes', color: '#eab308', short: 'Loot', glyph: '🎁' },
+  vehicle: { label: 'Standout Vehicles', color: '#38bdf8', short: 'Vehicles', glyph: '🏎', linkedChecklistId: 'vehicles-scanned' },
+  hidden_package: { label: 'Hidden Packages', color: '#a3e635', short: 'Packages', glyph: '📦' },
+  scoop: { label: 'Scoop Containers', color: '#fb923c', short: 'Scoop', glyph: '🛢', linkedChecklistId: 'kenton-sets' },
+  safe: { label: 'Safes', color: '#facc15', short: 'Safes', glyph: '🔐' },
+  bridge: { label: 'Under the Bridge', color: '#22d3ee', short: 'Bridges', glyph: '🌉', linkedChecklistId: 'stunts' },
+  clothing: { label: 'Clothing Pickups', color: '#f472b6', short: 'Clothing', glyph: '👕', linkedChecklistId: 'styles-discovered' },
+  tow_atm: { label: 'Towable ATMs', color: '#4ade80', short: 'Tow ATMs', glyph: '🏧', linkedChecklistId: 'fenced-narcotics' },
+  hoop: { label: 'Basketball Hoops', color: '#fb923c', short: 'Hoops', glyph: '🏀', linkedChecklistId: 'basketball-hoops' },
+  basejump: { label: 'BASE Jumps & Parachuting', color: '#60a5fa', short: 'BASE', glyph: '🪂', linkedChecklistId: 'stunts' },
+  watch: { label: 'Luxury Watches', color: '#fde68a', short: 'Watches', glyph: '⌚' },
+  treasure: { label: 'Treasures', color: '#f59e0b', short: 'Treasure', glyph: '💎', linkedChecklistId: 'kenton-sets' },
+  smash: { label: 'Smash and Grabs', color: '#f87171', short: 'Smash', glyph: '💥', linkedChecklistId: 'smash-n-grabs' },
+  kittylab: { label: 'Kitty Litter Labs', color: '#c084fc', short: 'Kitty Labs', glyph: '🧪', linkedChecklistId: 'gang-operations' },
+  target_deck: { label: 'Bret Target Decks', color: '#fda4af', short: 'Target Decks', glyph: '🎯', linkedChecklistId: 'bret-target-decks' },
+  arcade: { label: 'Arcade, Pool & Mini Golf', color: '#818cf8', short: 'Arcade', glyph: '🕹', linkedChecklistId: 'video-games' },
+  knife_flight: { label: 'Knife Flights', color: '#94a3b8', short: 'Knife Flights', glyph: '✈', linkedChecklistId: 'stunts' },
+  fishing: { label: 'Fishing Spots', color: '#2dd4bf', short: 'Fishing', glyph: '🎣' },
   custom: { label: 'Custom Pins', color: '#14b8a6', short: 'Custom', glyph: '📍' },
 };
 
@@ -64,10 +82,10 @@ export interface PinCategoryGroup {
 }
 
 export const PIN_CATEGORY_GROUPS: PinCategoryGroup[] = [
-  { id: 'robberies', label: 'Robberies & Ops', categories: ['vault', 'small_bank', 'payday', 'gang', 'dropoff'] },
-  { id: 'activities', label: 'Activities & Races', categories: ['drone', 'shooting', 'yoga', 'stunt', 'race'] },
-  { id: 'services', label: 'Garages, Homes & Services', categories: ['safehouse', 'garage', 'weapon', 'shop', 'encounter'] },
-  { id: 'collections', label: 'Collectibles & Landmarks', categories: ['landmark', 'waink', 'secret', 'flamingo', 'card', 'meteorite', 'doubloon', 'underwater', 'street_art', 'legendary_animal', 'collectible'] },
+  { id: 'robberies', label: 'Robberies & Ops', categories: ['vault', 'small_bank', 'payday', 'gang', 'dropoff', 'smash', 'kittylab', 'tow_atm', 'safe'] },
+  { id: 'activities', label: 'Activities & Races', categories: ['drone', 'shooting', 'yoga', 'stunt', 'race', 'bridge', 'basejump', 'knife_flight', 'hoop', 'arcade', 'fishing'] },
+  { id: 'services', label: 'Garages, Homes & Services', categories: ['safehouse', 'garage', 'weapon', 'shop', 'encounter', 'vehicle'] },
+  { id: 'collections', label: 'Collectibles & Landmarks', categories: ['landmark', 'waink', 'secret', 'flamingo', 'card', 'meteorite', 'doubloon', 'underwater', 'street_art', 'legendary_animal', 'collectible', 'hidden_package', 'loot', 'scoop', 'clothing', 'watch', 'treasure', 'target_deck'] },
   { id: 'custom', label: 'Personal Markers', categories: ['custom'] },
 ];
 
@@ -294,11 +312,11 @@ export function buildAutoRoute(
 // Pre-seeded interactive pins aligned to the official Visit Leonida map (1408×1948 edge-to-edge cropped).
 // District-level placements carry isApprox: true; toggle "Move Pins" to fine-tune any pin's exact spot.
 let collectibleCache: MapPin[] | null = null;
-/** Lazily loads 1,857 collectible pins (keeps initial JS under budget). */
+/** Lazily loads collectible + remaining-category pins (keeps initial JS under budget). */
 export async function loadCollectiblePins(): Promise<MapPin[]> {
   if (!collectibleCache) {
-    const mod = await import('./collectiblePins');
-    collectibleCache = mod.COLLECTIBLE_PINS;
+    const [mod, rem] = await Promise.all([import('./collectiblePins'), import('./remainingPins')]);
+    collectibleCache = [...mod.COLLECTIBLE_PINS, ...rem.REMAINING_PINS];
   }
   return collectibleCache;
 }
