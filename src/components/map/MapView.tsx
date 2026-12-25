@@ -810,6 +810,21 @@ export function MapView({
       el.removeEventListener('touchend', onTouchEnd);
       el.removeEventListener('touchcancel', onTouchEnd);
       ro.disconnect();
+      // Tear down canvas layers before map.remove(): Leaflet's canvas renderer
+      // schedules redraws via rAF; if the map is removed first, a pending redraw
+      // dereferences an undefined 2d context ("reading 'clearRect'") — seen as a
+      // flaky pageerror on fast bottom-tab switches (Firefox mobile E2E).
+      try {
+        map.stop();
+        map.off();
+        markerLayer.clearLayers();
+        routeLayer.clearLayers();
+        measureLayer.clearLayers();
+        countyLayer.clearLayers();
+        canvasRenderer.remove();
+      } catch {
+        // ignore teardown races
+      }
       mapRef.current = null;
       underlayTileLayerRef.current = null;
       tileLayerRef.current = null;
