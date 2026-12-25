@@ -100,6 +100,7 @@ const VALID_PIN_CATEGORIES = new Set([
   'vault', 'small_bank', 'payday', 'gang', 'dropoff', 'drone', 'shooting', 'yoga', 'stunt', 'race',
   'garage', 'safehouse', 'shop', 'weapon', 'landmark', 'waink', 'flamingo', 'card', 'meteorite',
   'doubloon', 'underwater', 'street_art', 'legendary_animal', 'collectible', 'encounter', 'secret', 'custom',
+  'loot', 'vehicle', 'hidden_package', 'scoop', 'safe', 'bridge', 'clothing', 'tow_atm', 'hoop', 'basejump', 'watch', 'treasure', 'smash', 'kittylab', 'target_deck', 'arcade', 'knife_flight', 'fishing',
 ]);
 const VALID_PIN_SHAPES = new Set(['circle', 'square', 'diamond']);
 const HEX_COLOR_RE = /^#[0-9a-fA-F]{3,8}$/;

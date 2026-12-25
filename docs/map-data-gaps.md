@@ -108,3 +108,20 @@ flamingos 132 (125 in game + variants), stunts 130, street art 112, doubloons 90
 WAiNK +86 (137 total), races +49, drone +42, gang +37, underwater 33/33 complete,
 shooting +12, yoga/meditation +9 (19 total). Hub placeholder pins removed.
 Remaining gaps: legendary animals, hidden packages/loot, vehicles, events not yet ingested.
+
+## Update 2026-12-25 — Remaining categories ingested (Open GTA 6 Map, CC BY 4.0)
+Added 6,653 pins (total 9,011) in `src/data/remainingPins.ts` (lazy-loaded chunk):
+random events/encounters +1,235, yellow loot boxes 1,154, standout vehicles 1,038,
+hidden packages 441, scoop containers 419, weapon pickups/unique weapons +387,
+secrets/easter eggs +357, safes 341, under-the-bridge 202, clothing pickups 126,
+towable ATMs 121, legendary animals/hunting 119, basketball hoops 100, landmarks +91,
+BASE jumps/parachuting 86, arcade/pool/mini-golf 51, WAiNK +45, luxury watches 45,
+treasures 44, knife flights 40, fishing spots 39, smash 'n' grabs 35, fences +33,
+safehouses +27, books/playlists/bottles +21, kitty litter labs 20, Bret target decks 15,
+races +7, murals +5, gang +4, shooting +3, meditation +2.
+New categories: loot, vehicle, hidden_package, scoop, safe, bridge, clothing, tow_atm,
+hoop, basejump, watch, treasure, smash, kittylab, target_deck, arcade, knife_flight, fishing.
+Intentionally excluded (pure services, already covered by gtadb shops): shops, food,
+transport/bus stops, stores, civic buildings, gyms/leisure, banks/payday duplicates.
+Remaining gaps: none completion-relevant in the CC BY dataset; service POIs above remain
+excluded by design. Attribution: fbritoferreira & contributors, CC BY 4.0.
