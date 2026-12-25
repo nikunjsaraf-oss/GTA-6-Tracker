@@ -100,3 +100,11 @@ Cross-checking against `gtadb.org` caught and corrected **60** core pins, includ
 | Regional sweep hubs for mass collectibles / events | 11 | `pin-sec-ufo`, `pin-kenton-hub`, `pin-playlist-hub`, `pin-flam-vc-hub`, `pin-flam-keys-hub`, `pin-card-vc-hub`, `pin-drop-vc-hub`, `pin-drop-pg-hub`, `pin-col-vc-hub`, `pin-enc-pg-hub`, `pin-enc-amb-hub` |
 
 Users can reposition any pin in-app via **Map → Options → Move pins mode**, or contribute verified coordinates upstream to `gtadb.org` (CC BY 4.0) so future syncs promote them automatically.
+
+## Update 2026-12-25 — Collectible pins ingested (Open GTA 6 Map, CC BY 4.0)
+Source: Open GTA 6 Map by fbritoferreira (https://github.com/fbritoferreira/gta6), CC BY 4.0.
+Added 1,857 pins (total 2,358): cards 596, meteorites 327, magazines/books 202,
+flamingos 132 (125 in game + variants), stunts 130, street art 112, doubloons 90,
+WAiNK +86 (137 total), races +49, drone +42, gang +37, underwater 33/33 complete,
+shooting +12, yoga/meditation +9 (19 total). Hub placeholder pins removed.
+Remaining gaps: legendary animals, hidden packages/loot, vehicles, events not yet ingested.
