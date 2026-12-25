@@ -23,15 +23,26 @@ import {
   MAP_WIDTH,
   PIN_CATEGORY_META,
 } from '../src/data/mapPins';
-import { getCountyForPin, LEONIDA_COUNTIES } from '../src/data/counties';
+import { COUNTY_MAP, getCountyBounds, getCountyForPin, isPointInPolygon, LEONIDA_COUNTIES } from '../src/data/counties';
+import {
+  buildGtadbTileUrl,
+  buildWorkerQuadtree,
+  MAP_LAYER_PRESETS,
+  MAP_TILE_BOUNDS,
+  runFilterAndClusterPipeline,
+  type WorkerPinRecord,
+} from '../src/utils/mapPipeline';
+import { getTileUrlsForLogicalBounds } from '../src/utils/tilePrefetch';
 import { LruCache } from '../src/utils/lruCache';
 import { computeRouteDistance, optimizeRoute2Opt } from '../src/utils/routing';
-import { SearchIndex } from '../src/utils/searchIndex';
+import { BKTree, SearchIndex } from '../src/utils/searchIndex';
+import { computeStateDiff } from '../src/utils/stateDiff';
 import { fastGridCluster, Quadtree } from '../src/utils/spatialIndex';
 import { RESEARCH_SOURCES, SOURCE_MAP } from '../src/data/sources';
 import { TROPHIES, TROPHY_MAP } from '../src/data/trophies';
 import {
   computeAnalytics,
+  computeAnalyticsMemoized,
   getChecklistItemFraction,
   isPlatinumReady,
   PLATINUM_TROPHY_ID,
@@ -46,6 +57,15 @@ import { APP_VERSION, SW_CACHE_NAME } from '../src/constants/version';
 import { DEFAULT_VISUAL_THEME, isValidVisualTheme, VISUAL_THEMES } from '../src/constants/themes';
 import { hasMeaningfulProgress } from '../src/utils/guestStorage';
 import { mergeTrackerStates, statesHaveProgressDiff } from '../src/utils/merge';
+import { getTaskEstimate } from '../src/data/fastEstimates';
+import {
+  buildFastTaskQueue,
+  groupFastQueue,
+  solveKnapsackSession,
+  type FastTaskEntry,
+} from '../src/utils/fastQueue';
+import { getKeyboardInset } from '../src/utils/pwa';
+import { resolveSwipeTarget, SWIPE_TAB_ORDER } from '../src/hooks/useSwipeTabs';
 import { applyChecklistToTrophySync, AUTO_SYNC_RULES } from '../src/utils/sync';
 
 interface TestResult {
@@ -440,6 +460,281 @@ check(
   'optimizeRoute2Opt uncrosses TSP edges and improves total route distance',
   afterDist <= beforeDist,
   `before=${beforeDist.toFixed(1)}, after=${afterDist.toFixed(1)}`
+);
+
+// Phase 2 — Complete Map Data Provenance, Polygon & Approximate Ratio CI Checks
+const pinsMissingMeta = DEFAULT_MAP_PINS.filter(
+  (p) =>
+    !p.county ||
+    !p.region ||
+    !p.confidence ||
+    !p.gameVersion ||
+    !/^\d{4}-\d{2}-\d{2}$/.test(p.lastVerified ?? '') ||
+    !Array.isArray(p.sourceUrls) ||
+    new Set(p.sourceUrls.filter((u) => u.startsWith('https://'))).size < 2
+);
+check(
+  'TC-MAP-DATA-01',
+  'All pins have county, region, confidence, version, date & >=2 HTTPS sources',
+  pinsMissingMeta.length === 0,
+  `total=${DEFAULT_MAP_PINS.length}, missing=${pinsMissingMeta.length}`
+);
+
+const outsideCounty = DEFAULT_MAP_PINS.filter(
+  (p) => !p.county || !COUNTY_MAP[p.county] || !isPointInPolygon(p.x, p.y, COUNTY_MAP[p.county].polygon)
+);
+check(
+  'TC-MAP-DATA-02',
+  'All pins pass strict county point-in-polygon validation',
+  outsideCounty.length === 0,
+  `outside=${outsideCounty.length}${outsideCounty.length ? ' first=' + outsideCounty[0].id : ''}`
+);
+
+const approxPins = DEFAULT_MAP_PINS.filter((p) => p.isApprox || p.confidence === 'approximate');
+const approxPct = (approxPins.length / DEFAULT_MAP_PINS.length) * 100;
+check(
+  'TC-MAP-DATA-03',
+  'Approximate pin ratio strictly < 10%',
+  approxPct < 10,
+  `approx=${approxPins.length}/${DEFAULT_MAP_PINS.length} (${approxPct.toFixed(1)}%)`
+);
+
+// Phase 3 — Map Performance (10k filter/cull/cluster <100ms), County Isolation & Presets
+const workerTenK: WorkerPinRecord[] = Array.from({ length: 10_000 }, (_, i) => ({
+  id: `wk-${i}`,
+  x: (i * 73) % MAP_WIDTH,
+  y: (i * 137) % MAP_HEIGHT,
+  category: (['vault', 'shop', 'waink', 'drone', 'landmark'][i % 5]) as WorkerPinRecord['category'],
+  county: LEONIDA_COUNTIES[i % LEONIDA_COUNTIES.length].id,
+  completed: i % 3 === 0,
+  searchText: `marker ${i} vice city bank`,
+  color: '#f59e0b',
+}));
+const wkTree = buildWorkerQuadtree(workerTenK);
+const wkResCluster = runFilterAndClusterPipeline(workerTenK, wkTree, {
+  activeCategories: ['vault', 'shop', 'waink', 'drone', 'landmark'],
+  activeCounty: 'all',
+  hideCompleted: false,
+  searchQuery: '',
+  viewportBounds: null,
+  zoomLevel: 1,
+  clusterEnabled: true,
+});
+const wkResCull = runFilterAndClusterPipeline(workerTenK, wkTree, {
+  activeCategories: ['vault', 'shop'],
+  activeCounty: 'vice-city',
+  hideCompleted: true,
+  searchQuery: 'bank',
+  viewportBounds: { minX: 400, minY: 400, maxX: 560, maxY: 580 },
+  zoomLevel: 4,
+  clusterEnabled: false,
+});
+check(
+  'TC-MAP-PERF-01',
+  '10k-pin filter + Quadtree cull + cluster pipeline < 100ms',
+  wkResCluster.elapsedMs < 100 &&
+    wkResCull.elapsedMs < 100 &&
+    wkResCluster.clusters.length > 0 &&
+    wkResCull.culledCount > 0,
+  `cluster10k=${wkResCluster.elapsedMs.toFixed(2)}ms, cull10k=${wkResCull.elapsedMs.toFixed(2)}ms, culled=${wkResCull.culledCount}`
+);
+
+const countyLeakFailures = LEONIDA_COUNTIES.filter((c) => {
+  const b = getCountyBounds(c);
+  const filtered = DEFAULT_MAP_PINS.filter((p) => getCountyForPin(p) === c.id);
+  const hasLeak = filtered.some((p) => getCountyForPin(p) !== c.id);
+  const badBounds = b.minX >= b.maxX || b.minY >= b.maxY;
+  return hasLeak || badBounds || filtered.length === 0;
+});
+check(
+  'TC-MAP-COUNTY-01',
+  'Every county filter isolates zero outside pins with valid bounds',
+  countyLeakFailures.length === 0,
+  `counties=${LEONIDA_COUNTIES.length}, failures=${countyLeakFailures.length}`
+);
+
+const presetsValid = MAP_LAYER_PRESETS.every(
+  (pr) => pr.categories === 'all' || pr.categories.every((cat) => Boolean(PIN_CATEGORY_META[cat]))
+);
+const tileUrlOk =
+  buildGtadbTileUrl('/', 0, 1, 1) === '/map/gtadb/0/0,1,1.jpg' &&
+  Object.keys(MAP_TILE_BOUNDS).length === 6 &&
+  getTileUrlsForLogicalBounds('/', { minX: 250, minY: 250, maxX: 500, maxY: 600 }, 2).length > 0;
+check(
+  'TC-MAP-PRESETS-01',
+  'Layer presets valid & tile URL/prefetch helper resolves bounds',
+  presetsValid && tileUrlOk,
+  `presets=${MAP_LAYER_PRESETS.length}, tileZooms=${Object.keys(MAP_TILE_BOUNDS).length}`
+);
+
+// Phase 4 — Phone-Only PWA, Swipe Tabs & Keyboard Inset
+check(
+  'TC-PWA-01',
+  'Swipe tab navigation traverses core tabs and yields to Map panning',
+  SWIPE_TAB_ORDER.length === 6 &&
+    resolveSwipeTarget('dashboard', -120, 10, 220) === 'fast' &&
+    resolveSwipeTarget('fast', -120, 10, 220) === 'play' &&
+    resolveSwipeTarget('checklist', 120, 10, 220) === 'play' &&
+    resolveSwipeTarget('map', -140, 5, 200) === null &&
+    resolveSwipeTarget('dashboard', -120, 110, 200) === null,
+  `tabs=${SWIPE_TAB_ORDER.join(',')}`
+);
+
+// Phase 9 — Fast 100% ROI Queue, Estimates, 0/1 DP Knapsack & Sanitization
+const allEstimatesValid = CHECKLIST_ITEMS.every((item) => {
+  const e = getTaskEstimate(item);
+  return Number.isFinite(e.estMinutes) && e.estMinutes >= 1 && ['easy', 'medium', 'hard'].includes(e.difficulty);
+});
+const overrideEst = getTaskEstimate(CHECKLIST_ITEMS[0], { [CHECKLIST_ITEMS[0].id]: 45 });
+check(
+  'TC-FAST-01',
+  'All 35 checklist items have valid estMinutes + difficulty and support overrides',
+  allEstimatesValid && overrideEst.estMinutes === 45 && overrideEst.isUserOverride,
+  `items=${CHECKLIST_ITEMS.length}, override=${overrideEst.estMinutes}m`
+);
+
+const blankFastState = createInitialState();
+const fastQueueAll = buildFastTaskQueue(CHECKLIST_ITEMS, blankFastState.checklist, DEFAULT_MAP_PINS, {
+  currentChapter: 6,
+  currentRegion: 'Vice City',
+  countyFilter: 'all',
+  categoryFilter: 'all',
+  excludeCars: false,
+  excludeHunting: false,
+  excludeWeapons: false,
+  excludeMainStory: false,
+  currentChapterOnly: false,
+  spoilerSafe: true,
+  snoozedIds: new Set(['unique-playlists']),
+});
+const sortedDesc = fastQueueAll.every(
+  (t, i) => i === 0 || fastQueueAll[i - 1].roi + 1e-9 >= t.roi
+);
+const groupedFast = groupFastQueue(fastQueueAll);
+const ch1Only = buildFastTaskQueue(CHECKLIST_ITEMS, blankFastState.checklist, DEFAULT_MAP_PINS, {
+  currentChapter: 1,
+  currentRegion: 'Leonida Keys',
+  countyFilter: 'all',
+  categoryFilter: 'all',
+  excludeCars: true,
+  excludeHunting: true,
+  excludeWeapons: true,
+  excludeMainStory: true,
+  currentChapterOnly: true,
+  spoilerSafe: true,
+  snoozedIds: new Set(),
+});
+check(
+  'TC-FAST-02',
+  'Fast 100% queue strictly sorted by ROI desc and enforces snooze/chapter/exclusions',
+  sortedDesc &&
+    !fastQueueAll.some((t) => t.item.id === 'unique-playlists') &&
+    Boolean(groupedFast.doNext) &&
+    ch1Only.every(
+      (t) =>
+        t.item.chapter <= 1 &&
+        !t.tags.includes('cars') &&
+        !t.tags.includes('hunting') &&
+        !t.tags.includes('weapons') &&
+        !t.tags.includes('main_story')
+    ),
+  `total=${fastQueueAll.length}, top=${groupedFast.doNext?.item.id}, ch1Filtered=${ch1Only.length}`
+);
+
+// Prove DP knapsack optimality over a classic greedy trap (budget=60: greedy picks A(31m, 4.0%) leaving 29m; optimal picks B(30m,3.8%)+C(30m,3.8%)=7.6%)
+const makeSynth = (id: string, mins: number, pct: number): FastTaskEntry => ({
+  item: { ...CHECKLIST_ITEMS[0], id, name: id },
+  current: 0,
+  remainingFraction: 1,
+  gainPercent: pct,
+  totalEstMinutes: mins,
+  isUserOverride: false,
+  baseRemainingMinutes: mins,
+  travelMinutes: 0,
+  effectiveMinutes: mins,
+  roi: pct / mins,
+  difficulty: 'easy',
+  tags: [],
+  primaryRegion: 'Vice City',
+  linkedPin: null,
+});
+const dpTest = solveKnapsackSession(
+  [makeSynth('trap-greedy', 31, 4.0), makeSynth('opt-1', 30, 3.8), makeSynth('opt-2', 30, 3.8)],
+  60,
+  'Vice City'
+);
+const realPlan60 = solveKnapsackSession(fastQueueAll, 60, 'Vice City');
+check(
+  'TC-FAST-03',
+  '0/1 DP Knapsack beats greedy trap and respects 60m budget strictly',
+  dpTest.totalMinutes === 60 &&
+    Math.abs(dpTest.totalGainPercent - 7.6) < 1e-6 &&
+    realPlan60.totalMinutes <= 60 &&
+    Number.isFinite(realPlan60.routeMiles) &&
+    new Set(realPlan60.orderedTasks.map((t) => t.item.id)).size === realPlan60.orderedTasks.length,
+  `dpOpt=${dpTest.totalGainPercent.toFixed(1)}%, real60=${realPlan60.orderedTasks.length} tasks / ${realPlan60.totalMinutes}m / +${realPlan60.totalGainPercent.toFixed(1)}%`
+);
+
+const dirtyFastPayload = createInitialState() as unknown as Record<string, any>;
+dirtyFastPayload.fastEstimateOverrides = { 'mini-golf': NaN, 'unique-playlists': 20, '__proto__': 99, badId: 10 };
+dirtyFastPayload.snoozedTaskIds = ['mini-golf', 'mini-golf', 'invalid-id'];
+dirtyFastPayload.fastCurrentRegion = 'Atlantis';
+const cleanFast = sanitizeAndMergeState(dirtyFastPayload);
+check(
+  'TC-FAST-04',
+  'Fast 100% persistence sanitizer blocks pollution, NaN, duplicates & invalid region',
+  cleanFast.fastEstimateOverrides?.['unique-playlists'] === 20 &&
+    cleanFast.fastEstimateOverrides?.['mini-golf'] === undefined &&
+    cleanFast.fastEstimateOverrides?.['badId'] === undefined &&
+    cleanFast.snoozedTaskIds?.length === 1 &&
+    cleanFast.fastCurrentRegion === 'Leonida Keys',
+  `overrides=${JSON.stringify(cleanFast.fastEstimateOverrides)}, snoozed=${JSON.stringify(cleanFast.snoozedTaskIds)}`
+);
+
+check(
+  'TC-PWA-02',
+  'getKeyboardInset clamps noise/NaN and detects real soft keyboards',
+  getKeyboardInset(844, 844, 0) === 0 &&
+    getKeyboardInset(844, 800, 0) === 0 &&
+    getKeyboardInset(844, NaN, 0) === 0 &&
+    getKeyboardInset(844, 520, 0) === 324,
+  `iosKeyboard=${getKeyboardInset(844, 520, 0)}px`
+);
+
+// Phase 5 — BK-Tree, Memoized Selectors & Delta State Diff
+const bkt = new BKTree();
+['meditation', 'flamingo', 'lombank', 'gellhorn', 'vault', 'trophy'].forEach((w) => bkt.insert(w));
+const bkHits = bkt.search('medittation', 2);
+check(
+  'TC-DSA-05',
+  'BKTree finds bounded fuzzy typo matches via triangle-inequality pruning',
+  bkt.size === 6 && bkHits.some((h) => h.word === 'meditation' && h.distance === 1),
+  `size=${bkt.size}, hits=${bkHits.map((h) => `${h.word}:${h.distance}`).join(',')}`
+);
+
+const memoState = createInitialState();
+const m1 = computeAnalyticsMemoized(memoState);
+const m2 = computeAnalyticsMemoized(memoState);
+check(
+  'TC-DSA-06',
+  'computeAnalyticsMemoized returns cached O(1) result for identical state',
+  m1 === m2 && m1.story100ItemsTotal === CHECKLIST_ITEMS.length,
+  `sameRef=${m1 === m2}`
+);
+
+const diffNext = structuredClone(memoState);
+diffNext.snoozedTaskIds = ['mini-golf'];
+const dZero = computeStateDiff(memoState, memoState);
+const dOne = computeStateDiff(memoState, diffNext);
+check(
+  'TC-DSA-07',
+  'computeStateDiff skips no-op saves and produces compact single-slice deltas',
+  dZero.changedKeys.length === 0 &&
+    dZero.deltaBytes === 0 &&
+    dOne.changedKeys.length === 1 &&
+    dOne.changedKeys[0] === 'snoozedTaskIds' &&
+    dOne.savingsPercent > 90,
+  `delta=${dOne.deltaBytes}B / full=${dOne.fullBytes}B (savings=${dOne.savingsPercent}%)`
 );
 
 // Print summary & exit non-zero on failure

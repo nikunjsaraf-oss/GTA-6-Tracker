@@ -16,6 +16,7 @@
 import { CHECKLIST_ITEMS } from '../data/checklist';
 import { MISSABLE_ENTRIES } from '../data/missables';
 import { TROPHIES } from '../data/trophies';
+import { LruCache } from './lruCache';
 import type {
   ChecklistItem,
   TrackerState,
@@ -299,4 +300,26 @@ export function computeAnalytics(state: TrackerState): TrackerAnalytics {
     recommendedChecklist: remainingChecklist[0] ?? null,
     recommendedTrophy: remainingTrophies[0] ?? null,
   };
+}
+
+const analyticsWeakCache = new WeakMap<TrackerState, TrackerAnalytics>();
+const analyticsLruCache = new LruCache<string, TrackerAnalytics>(16);
+
+/**
+ * Memoized analytics selector: O(1) WeakMap hit for identical state reference,
+ * O(1) LRU fallback keyed by saved timestamp + completion summary.
+ */
+export function computeAnalyticsMemoized(state: TrackerState): TrackerAnalytics {
+  const refHit = analyticsWeakCache.get(state);
+  if (refHit) return refHit;
+  const key = `${state.lastSavedAt}|${state.settings.currentChapter}|${state.settings.spoilerFree ? 1 : 0}`;
+  const lruHit = analyticsLruCache.get(key);
+  if (lruHit) {
+    analyticsWeakCache.set(state, lruHit);
+    return lruHit;
+  }
+  const computed = computeAnalytics(state);
+  analyticsWeakCache.set(state, computed);
+  analyticsLruCache.set(key, computed);
+  return computed;
 }

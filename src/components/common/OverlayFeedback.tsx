@@ -1,17 +1,26 @@
 /*
  * ============================================================================
- * FILE: src/components/common/OverlayFeedback.tsx — Pop-up Notifications & Fanfare
- * ============================================================================
- * In plain English:
- *   Provides two feedback popups:
- *     1. Toast notifications (small temporary banners confirming saves, syncs,
- *        undo buttons, or warnings).
- *     2. Celebration modal (the big celebratory banner when you reach 100%
- *        Story Completion or earn the Platinum trophy).
+ * FILE: src/components/common/OverlayFeedback.tsx — Frosted Toasts & Celebration
  * ============================================================================
  */
 import { Award, CheckCircle2, Info, Sparkles, TriangleAlert, X } from 'lucide-react';
 import type { ToastNotice } from '../../hooks/useTrackerState';
+import { useShellScaleEffect } from '../ui/LiquidGlass';
+
+const CONFETTI_DOTS = [
+  { tx: '-88px', ty: '-74px', rot: '220deg', color: '#6366f1', delay: '0ms' },
+  { tx: '86px', ty: '-82px', rot: '-200deg', color: '#38bdf8', delay: '40ms' },
+  { tx: '-54px', ty: '-102px', rot: '160deg', color: '#f43f5e', delay: '20ms' },
+  { tx: '52px', ty: '-108px', rot: '-180deg', color: '#f59e0b', delay: '60ms' },
+  { tx: '-110px', ty: '-24px', rot: '260deg', color: '#10b981', delay: '50ms' },
+  { tx: '108px', ty: '-30px', rot: '-240deg', color: '#ec4899', delay: '30ms' },
+  { tx: '-36px', ty: '68px', rot: '140deg', color: '#a855f7', delay: '70ms' },
+  { tx: '42px', ty: '64px', rot: '-150deg', color: '#22d3ee', delay: '80ms' },
+  { tx: '0px', ty: '-118px', rot: '190deg', color: '#fbbf24', delay: '10ms' },
+  { tx: '-94px', ty: '34px', rot: '210deg', color: '#fb7185', delay: '90ms' },
+  { tx: '92px', ty: '38px', rot: '-210deg', color: '#34d399', delay: '65ms' },
+  { tx: '0px', ty: '78px', rot: '120deg', color: '#818cf8', delay: '75ms' },
+];
 
 export function ToastStack({
   toasts,
@@ -23,7 +32,7 @@ export function ToastStack({
   if (toasts.length === 0) return null;
 
   return (
-    <div className="fixed top-18 sm:top-4 right-3 sm:right-5 z-50 flex flex-col gap-2 max-w-xs w-[calc(100vw-1.5rem)] pointer-events-none">
+    <div className="fixed top-[max(0.75rem,env(safe-area-inset-top))] inset-x-3 sm:inset-x-auto sm:right-5 z-[90] flex flex-col items-center sm:items-end gap-2 pointer-events-none">
       {toasts.map((t) => {
         const Icon =
           t.tone === 'success'
@@ -45,13 +54,13 @@ export function ToastStack({
         return (
           <div
             key={t.id}
-            className="hud-panel-strong pointer-events-auto rounded-2xl px-3.5 py-2.5 flex items-start gap-2.5 animate-fade-up"
+            className="liquid-glass-dock pointer-events-auto w-full max-w-sm rounded-2xl px-4 py-3 flex items-start gap-3 animate-fade-up"
           >
-            <Icon className={`h-4 w-4 shrink-0 mt-0.5 ${accent}`} />
+            <Icon className={`h-4.5 w-4.5 shrink-0 mt-0.5 ${accent}`} />
             <div className="min-w-0 flex-1">
-              <div className="text-xs font-semibold leading-snug">{t.title}</div>
+              <div className="text-[13px] font-semibold leading-snug text-[var(--text-primary)]">{t.title}</div>
               {t.detail && (
-                <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                <div className="text-xs text-[var(--text-muted)] truncate mt-0.5">
                   {t.detail}
                 </div>
               )}
@@ -61,7 +70,7 @@ export function ToastStack({
                     t.onAction?.();
                     onDismiss(t.id);
                   }}
-                  className="mt-1.5 rounded-full bg-sky-500/18 border border-sky-500/30 px-2.5 py-0.5 text-[10px] font-semibold text-sky-700 dark:text-sky-300 hover:bg-sky-500/25 transition"
+                  className="mt-2 glass-primary px-3 py-1 text-[11px] font-semibold"
                 >
                   {t.actionLabel}
                 </button>
@@ -69,7 +78,7 @@ export function ToastStack({
             </div>
             <button
               onClick={() => onDismiss(t.id)}
-              className="p-0.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+              className="rounded-full p-1 text-[var(--text-muted)] hover:bg-slate-500/12 transition"
               aria-label="Dismiss notification"
             >
               <X className="h-3.5 w-3.5" />
@@ -88,33 +97,50 @@ export function CelebrationModal({
   celebration: { title: string; subtitle: string } | null;
   onClose: () => void;
 }) {
+  useShellScaleEffect(Boolean(celebration));
   if (!celebration) return null;
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-md p-4"
+      className="fixed inset-0 z-[95] flex items-center justify-center bg-slate-950/42 dark:bg-black/60 backdrop-blur-md p-5 drawer-scrim-in"
       onClick={onClose}
     >
       <div
-        className="hud-panel-strong max-w-md w-full rounded-[28px] p-8 text-center animate-fade-up"
+        className="relative glass-strong max-w-sm w-full rounded-[32px] p-8 text-center animate-fade-up overflow-visible"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-3xl bg-gradient-to-br from-rose-500/20 via-fuchsia-500/20 to-sky-500/20 border border-white/25">
-          <Award className="h-8 w-8 text-rose-500 dark:text-rose-300" />
+        <div className="relative mx-auto flex h-20 w-20 items-center justify-center rounded-[26px] bg-gradient-to-br from-indigo-500/20 via-pink-500/20 to-sky-500/20 border border-white/30 medal-pop">
+          <Award className="h-10 w-10 text-amber-500 dark:text-amber-300" />
+          {CONFETTI_DOTS.map((d, i) => (
+            <span
+              key={i}
+              aria-hidden="true"
+              className="confetti-dot"
+              style={
+                {
+                  backgroundColor: d.color,
+                  animationDelay: d.delay,
+                  '--tx': d.tx,
+                  '--ty': d.ty,
+                  '--rot': d.rot,
+                } as React.CSSProperties
+              }
+            />
+          ))}
         </div>
-        <div className="mt-4 inline-flex items-center gap-1.5 rounded-full border border-indigo-500/25 bg-indigo-500/10 px-3 py-1 text-[11px] font-semibold text-indigo-600 dark:text-indigo-300">
-          <Sparkles className="h-3 w-3" />
+        <div className="mt-5 inline-flex items-center gap-1.5 rounded-full bg-[var(--accent-soft-primary)] px-3 py-1 text-[11px] font-semibold text-[var(--accent-primary-ink)]">
+          <Sparkles className="h-3.5 w-3.5" />
           Milestone Unlocked
         </div>
         <h2 className="mt-3 text-2xl font-bold tracking-tight">{celebration.title}</h2>
-        <p className="mt-2 text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+        <p className="mt-2 text-sm text-[var(--text-secondary)] leading-relaxed">
           {celebration.subtitle}
         </p>
         <button
           onClick={onClose}
-          className="mt-6 rounded-full bg-gradient-to-r from-rose-500 to-sky-500 px-6 py-2.5 text-sm font-semibold text-white shadow-lg shadow-rose-500/20 hover:opacity-95 transition"
+          className="mt-6 w-full glass-primary py-3 text-sm font-semibold"
         >
-          Keep Exploring Leonida
+          Keep Exploring
         </button>
       </div>
     </div>

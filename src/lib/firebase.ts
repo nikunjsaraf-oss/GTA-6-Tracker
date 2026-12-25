@@ -1,54 +1,19 @@
 /*
  * ============================================================================
- * FILE: src/lib/firebase.ts — The Bridge to Google Sign-In & Cloud Storage
+ * FILE: src/lib/firebase.ts — Lazy-Loaded Firebase Auth & Firestore Bridge
  * ============================================================================
- * In plain English:
- *   This file connects the app to Google's Firebase service so you can sign in
- *   with your Google account and keep your GTA VI progress synced across your
- *   phone, tablet, and computer in real time.
- *
- *   What it handles:
- *     1. Signing in with Google (tries a popup first, or a redirect on phones).
- *     2. Signing out cleanly.
- *     3. Reading your saved progress from the cloud ("pull").
- *     4. Listening live for updates made on another device ("subscribe").
- *     5. Sending your latest progress to the cloud ("push"), while verifying
- *        the save size fits safely under Firestore's 1 MB document limit.
- *     6. Deleting your cloud save if you choose to wipe it.
- *
- *   Note: The Firebase config values below are public website identifiers (not
- *   passwords). Your actual data is protected by strict owner-only rules in
- *   firestore.rules so only your signed-in Google account can read or edit it.
+ * Dynamically imports firebase/app, firebase/auth, and firebase/firestore so
+ * the ~170 kB gzip vendor-firebase SDK NEVER blocks initial paint or guest
+ * users. Loads cleanly on idle / auth check / Sign-In tap.
  * ============================================================================
  */
-import { initializeApp, getApps, type FirebaseApp } from 'firebase/app';
-import {
-  getAuth,
-  GoogleAuthProvider,
-  onAuthStateChanged,
-  signInWithPopup,
-  signInWithRedirect,
-  signOut,
-  type Auth,
-  type User,
-} from 'firebase/auth';
-import {
-  deleteDoc,
-  doc,
-  getDoc,
-  getFirestore,
-  onSnapshot,
-  serverTimestamp,
-  setDoc,
-  type Firestore,
-  type Unsubscribe,
-} from 'firebase/firestore';
+import type { FirebaseApp } from 'firebase/app';
+import type { Auth, User } from 'firebase/auth';
+import type { Firestore, Unsubscribe } from 'firebase/firestore';
 import type { TrackerState } from '../types';
 import { computeAnalytics } from '../utils/progress';
 import { SCHEMA_VERSION, validateBackupJson } from '../utils/storage';
 
-// Public Firebase Web App config (safe in client bundles; protected by strict per-user Firestore rules).
-// Can be overridden via VITE_FIREBASE_* env variables if needed.
 const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY || 'AIzaSyA2MY5cmy86eZTrEXWkM7p56y4zoMcTWqM',
   authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN || 'gta6-tracker-ns26.firebaseapp.com',
@@ -61,36 +26,72 @@ const firebaseConfig = {
 let appInstance: FirebaseApp | null = null;
 let authInstance: Auth | null = null;
 let dbInstance: Firestore | null = null;
+let sdkPromise: Promise<{
+  app: FirebaseApp;
+  auth: Auth;
+  db: Firestore;
+  authMod: typeof import('firebase/auth');
+  fsMod: typeof import('firebase/firestore');
+}> | null = null;
 
-function getFirebase() {
-  if (!appInstance) {
-    appInstance = getApps().length > 0 ? getApps()[0] : initializeApp(firebaseConfig);
-    authInstance = getAuth(appInstance);
-    dbInstance = getFirestore(appInstance);
+async function loadFirebase() {
+  if (!sdkPromise) {
+    sdkPromise = Promise.all([
+      import('firebase/app'),
+      import('firebase/auth'),
+      import('firebase/firestore'),
+    ]).then(([appMod, authMod, fsMod]) => {
+      if (!appInstance) {
+        appInstance =
+          appMod.getApps().length > 0 ? appMod.getApps()[0] : appMod.initializeApp(firebaseConfig);
+        authInstance = authMod.getAuth(appInstance);
+        dbInstance = fsMod.getFirestore(appInstance);
+      }
+      return {
+        app: appInstance!,
+        auth: authInstance!,
+        db: dbInstance!,
+        authMod,
+        fsMod,
+      };
+    });
   }
-  return { app: appInstance, auth: authInstance!, db: dbInstance! };
+  return sdkPromise;
 }
 
 export function watchAuthState(cb: (user: User | null) => void): Unsubscribe {
-  const { auth } = getFirebase();
-  return onAuthStateChanged(auth, cb);
+  let cancelled = false;
+  let innerUnsub: Unsubscribe | null = null;
+
+  void loadFirebase()
+    .then(({ auth, authMod }) => {
+      if (cancelled) return;
+      innerUnsub = authMod.onAuthStateChanged(auth, cb);
+    })
+    .catch(() => {
+      if (!cancelled) cb(null);
+    });
+
+  return () => {
+    cancelled = true;
+    innerUnsub?.();
+  };
 }
 
 export async function signInWithGoogle(): Promise<User | null> {
-  const { auth } = getFirebase();
-  const provider = new GoogleAuthProvider();
+  const { auth, authMod } = await loadFirebase();
+  const provider = new authMod.GoogleAuthProvider();
   provider.setCustomParameters({ prompt: 'select_account' });
   try {
-    const result = await signInWithPopup(auth, provider);
+    const result = await authMod.signInWithPopup(auth, provider);
     return result.user;
   } catch (err) {
     const code = (err as { code?: string })?.code ?? '';
-    // On iOS Safari PWA standalone or popup-blocked browsers, fall back cleanly to redirect sign-in
     if (
       code === 'auth/popup-blocked' ||
       code === 'auth/operation-not-supported-in-this-environment'
     ) {
-      await signInWithRedirect(auth, provider);
+      await authMod.signInWithRedirect(auth, provider);
       return null;
     }
     throw err;
@@ -98,8 +99,8 @@ export async function signInWithGoogle(): Promise<User | null> {
 }
 
 export async function signOutGoogle(): Promise<void> {
-  const { auth } = getFirebase();
-  await signOut(auth);
+  const { auth, authMod } = await loadFirebase();
+  await authMod.signOut(auth);
 }
 
 export interface CloudSavePayload {
@@ -131,8 +132,8 @@ function parseCloudDoc(data: Record<string, unknown> | undefined): CloudSavePayl
 }
 
 export async function pullCloudState(uid: string): Promise<CloudSavePayload | null> {
-  const { db } = getFirebase();
-  const snap = await getDoc(doc(db, 'users', uid));
+  const { db, fsMod } = await loadFirebase();
+  const snap = await fsMod.getDoc(fsMod.doc(db, 'users', uid));
   if (!snap.exists()) return null;
   return parseCloudDoc(snap.data() as Record<string, unknown>);
 }
@@ -142,22 +143,36 @@ export function subscribeCloudState(
   onUpdate: (payload: CloudSavePayload | null) => void,
   onError: (err: Error) => void
 ): Unsubscribe {
-  const { db } = getFirebase();
-  return onSnapshot(
-    doc(db, 'users', uid),
-    (snap) => {
-      if (!snap.exists()) {
-        onUpdate(null);
-        return;
-      }
-      onUpdate(parseCloudDoc(snap.data() as Record<string, unknown>));
-    },
-    (err) => onError(err)
-  );
+  let cancelled = false;
+  let innerUnsub: Unsubscribe | null = null;
+
+  void loadFirebase()
+    .then(({ db, fsMod }) => {
+      if (cancelled) return;
+      innerUnsub = fsMod.onSnapshot(
+        fsMod.doc(db, 'users', uid),
+        (snap) => {
+          if (!snap.exists()) {
+            onUpdate(null);
+            return;
+          }
+          onUpdate(parseCloudDoc(snap.data() as Record<string, unknown>));
+        },
+        (err) => onError(err)
+      );
+    })
+    .catch((err) => {
+      if (!cancelled) onError(err instanceof Error ? err : new Error('Firebase load failed'));
+    });
+
+  return () => {
+    cancelled = true;
+    innerUnsub?.();
+  };
 }
 
 export async function pushCloudState(uid: string, state: TrackerState): Promise<string> {
-  const { db } = getFirebase();
+  const { db, fsMod } = await loadFirebase();
   const analytics = computeAnalytics(state);
   const payloadJson = JSON.stringify(state);
   const payloadBytes = new TextEncoder().encode(payloadJson).length;
@@ -165,19 +180,19 @@ export async function pushCloudState(uid: string, state: TrackerState): Promise<
     throw new Error('Tracker data exceeds cloud save size limit (800 KB UTF-8).');
   }
   const savedAt = state.lastSavedAt || new Date().toISOString();
-  await setDoc(doc(db, 'users', uid), {
+  await fsMod.setDoc(fsMod.doc(db, 'users', uid), {
     ownerUid: uid,
     payloadJson,
     lastSavedAt: savedAt.slice(0, 40),
     schemaVersion: SCHEMA_VERSION,
     storyPercent: Math.max(0, Math.min(100, analytics.story100WeightedPercent)),
     trophiesUnlocked: Math.max(0, Math.min(55, analytics.trophiesUnlocked)),
-    syncedAt: serverTimestamp(),
+    syncedAt: fsMod.serverTimestamp(),
   });
   return savedAt;
 }
 
 export async function deleteCloudState(uid: string): Promise<void> {
-  const { db } = getFirebase();
-  await deleteDoc(doc(db, 'users', uid));
+  const { db, fsMod } = await loadFirebase();
+  await fsMod.deleteDoc(fsMod.doc(db, 'users', uid));
 }

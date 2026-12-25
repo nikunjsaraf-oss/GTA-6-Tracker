@@ -28,11 +28,12 @@ import type {
   HistoryEntry,
   JournalEntry,
   MapPin,
+  RegionTag,
   ThemeMode,
   TrackerState,
   TrophyStatus,
 } from '../types';
-import { computeAnalytics, PLATINUM_TROPHY_ID } from '../utils/progress';
+import { computeAnalytics, computeAnalyticsMemoized, PLATINUM_TROPHY_ID } from '../utils/progress';
 import {
   createInitialState,
   sanitizeAndMergeState,
@@ -214,7 +215,7 @@ export function useTrackerState() {
     state.settings.reducedTransparency,
   ]);
 
-  const analytics = useMemo(() => computeAnalytics(state), [state]);
+  const analytics = useMemo(() => computeAnalyticsMemoized(state), [state]);
 
   // Helper to sync Platinum trophy automatically
   const withAutoPlatinum = (draft: TrackerState): { next: TrackerState; platinumJustUnlocked: boolean } => {
@@ -475,7 +476,7 @@ export function useTrackerState() {
         const wasComplete = current.completed;
         becameComplete = nowComplete && !wasComplete;
         becameIncomplete = !nowComplete && wasComplete;
-        if (becameIncomplete) prevSnapshot = prev;
+        if (becameIncomplete || becameComplete) prevSnapshot = prev;
         playSfx(becameComplete ? 'complete' : clamped === 0 && wasComplete ? 'toggleOff' : 'increment');
         const now = new Date().toISOString();
 
@@ -545,7 +546,8 @@ export function useTrackerState() {
       } else if (syncedNames.length > 0) {
         notify(`Auto-synced ${syncedNames.length} trophy`, syncedNames.join(', '), 'milestone');
       } else if (becameComplete) {
-        notify('Requirement Complete', meta.name, 'success');
+        if (prevSnapshot) stashUndo(prevSnapshot);
+        notify('Requirement Complete', meta.name, 'success', prevSnapshot ? { label: 'Undo', onClick: undoLastAction } : undefined);
       } else if (becameIncomplete && prevSnapshot) {
         stashUndo(prevSnapshot);
         notify('Unchecked', meta.name, 'info', { label: 'Undo', onClick: undoLastAction });
@@ -1245,6 +1247,60 @@ export function useTrackerState() {
     [notify, stashUndo, undoLastAction]
   );
 
+  const setFastEstimateOverride = useCallback(
+    (checklistId: string, minutes: number | null) => {
+      if (!CHECKLIST_MAP[checklistId]) return;
+      setState((prev) => {
+        const nextOverrides = { ...(prev.fastEstimateOverrides ?? {}) };
+        if (minutes === null || !Number.isFinite(minutes) || minutes < 1) {
+          delete nextOverrides[checklistId];
+        } else {
+          nextOverrides[checklistId] = Math.max(1, Math.min(10_000, Math.round(minutes)));
+        }
+        return { ...prev, fastEstimateOverrides: nextOverrides, lastSavedAt: new Date().toISOString() };
+      });
+    },
+    []
+  );
+
+  const toggleSnoozeTask = useCallback(
+    (checklistId: string) => {
+      const meta = CHECKLIST_MAP[checklistId];
+      if (!meta) return;
+      setState((prev) => {
+        stashUndo(prev);
+        const cur = prev.snoozedTaskIds ?? [];
+        const isSnoozed = cur.includes(checklistId);
+        const next = isSnoozed ? cur.filter((id) => id !== checklistId) : [...cur, checklistId];
+        notify(
+          isSnoozed ? 'Restored to queue' : 'Snoozed',
+          meta.name,
+          'info',
+          { label: 'Undo', onClick: undoLastAction }
+        );
+        return { ...prev, snoozedTaskIds: next, lastSavedAt: new Date().toISOString() };
+      });
+    },
+    [notify, stashUndo, undoLastAction]
+  );
+
+  const clearSnoozedTasks = useCallback(() => {
+    setState((prev) => ({
+      ...prev,
+      snoozedTaskIds: [],
+      lastSavedAt: new Date().toISOString(),
+    }));
+    notify('Snoozed tasks restored', 'All tasks returned to your Fast 100% queue.', 'info');
+  }, [notify]);
+
+  const setFastCurrentRegion = useCallback((region: RegionTag) => {
+    setState((prev) => ({
+      ...prev,
+      fastCurrentRegion: region,
+      lastSavedAt: new Date().toISOString(),
+    }));
+  }, []);
+
   return {
     state,
     hasSwrCache,
@@ -1266,6 +1322,10 @@ export function useTrackerState() {
     setChecklistValue,
     toggleChecklistComplete,
     toggleChecklistSubItem,
+    setFastEstimateOverride,
+    toggleSnoozeTask,
+    clearSnoozedTasks,
+    setFastCurrentRegion,
     toggleDroneCell,
     toggleShootingCell,
     setWainkCategory,

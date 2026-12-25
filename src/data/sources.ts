@@ -150,6 +150,22 @@ export const RESEARCH_SOURCES: ResearchSource[] = [
     summary: 'Video-verified routes for all 14 Top Fun Drone Vans, Kingpin Bowling 3 valuables (safe code 0300), Bang For Your Buck arcade run, and hidden trophy triggers.',
   },
   {
+    id: 'gtadb-org',
+    name: 'gtadb.org (CC BY 4.0)',
+    platform: 'Database',
+    title: 'Grand Theft Auto VI Landmarks & Coordinates Dataset',
+    url: 'https://map.gtadb.org/',
+    summary: 'Open-license (CC BY 4.0) community-verified in-game landmark, bank, shop, garage, safehouse, payday loan, sculpture, and curiosity coordinates (github.com/rolux/gtadb.org).',
+  },
+  {
+    id: 'gta-wiki',
+    name: 'GTA Wiki',
+    platform: 'Database',
+    title: 'Grand Theft Auto VI — State of Leonida Locations & Collectibles',
+    url: 'https://gta.fandom.com/wiki/Grand_Theft_Auto_VI',
+    summary: 'Cross-referenced location descriptions, district boundaries, and collectible naming.',
+  },
+  {
     id: 'steam-community',
     name: 'Steam / Multi-platform Community Guides',
     platform: 'Guide Site',

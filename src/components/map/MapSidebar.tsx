@@ -1,23 +1,19 @@
 /*
  * ============================================================================
- * FILE: src/components/map/MapSidebar.tsx — The Map's Left Category Control Panel
+ * FILE: src/components/map/MapSidebar.tsx — Liquid Glass Map Layers Panel
  * ============================================================================
- * In plain English:
- *   The collapsible left panel attached to the Interactive Map. Lets you search
- *   pins, switch between Explore and Routes modes, show or hide individual
- *   category layers (Vaults, Banks, Drones, Stunts, etc.), hide completed pins,
- *   and right-click any category for quick actions.
+ * Mobile: GlassBottomSheet with grouped toggles, SVG completion rings,
+ * presets, and search-within-layers. Desktop: docked 296px glass rail.
  * ============================================================================
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Bookmark,
   Check,
-  ChevronLeft,
-  ChevronRight,
   Copy,
   Eye,
   EyeOff,
+  Filter,
   Layers,
   Move,
   Plus,
@@ -35,6 +31,8 @@ import {
   PIN_CATEGORY_META,
 } from '../../data/mapPins';
 import type { MapPin, MapPinCategory, TrackerState } from '../../types';
+import { MAP_LAYER_PRESETS, type MapLayerPreset } from '../../utils/mapPipeline';
+import { GlassBottomSheet, triggerHaptic } from '../ui/LiquidGlass';
 
 interface MapSidebarProps {
   open: boolean;
@@ -43,6 +41,8 @@ interface MapSidebarProps {
   onModeChange: (m: 'explore' | 'routes') => void;
   routeRemainingCount: number;
   allPins: MapPin[];
+  scopedPins: MapPin[];
+  activeCountyLabel: string | null;
   state: TrackerState;
   activeCategories: MapPinCategory[];
   routeCategories: MapPinCategory[];
@@ -60,6 +60,7 @@ interface MapSidebarProps {
   onResetMap: () => void;
   onToggleCategory: (cat: MapPinCategory) => void;
   onToggleGroup: (cats: MapPinCategory[]) => void;
+  onApplyPreset: (preset: MapLayerPreset) => void;
   onShowAll: () => void;
   onHideAll: () => void;
   onShowOnly: (cat: MapPinCategory) => void;
@@ -73,6 +74,62 @@ interface MapSidebarProps {
   isPinCompleted: (pin: MapPin, state: TrackerState) => boolean;
 }
 
+function MiniCompletionRing({
+  done,
+  total,
+  color,
+  glyph,
+  active,
+}: {
+  done: number;
+  total: number;
+  color: string;
+  glyph: string;
+  active: boolean;
+}) {
+  const size = 28;
+  const stroke = 2.5;
+  const r = (size - stroke) / 2;
+  const circ = 2 * Math.PI * r;
+  const pct = total > 0 ? Math.min(1, done / total) : 0;
+  const dashOffset = circ * (1 - pct);
+
+  return (
+    <span className="relative flex h-7 w-7 shrink-0 items-center justify-center">
+      <svg
+        width={size}
+        height={size}
+        viewBox={`0 0 ${size} ${size}`}
+        className="absolute inset-0 -rotate-90"
+        aria-hidden="true"
+      >
+        <circle
+          cx={size / 2}
+          cy={size / 2}
+          r={r}
+          fill="none"
+          stroke={active ? `${color}30` : 'rgba(148,163,184,0.22)'}
+          strokeWidth={stroke}
+        />
+        {pct > 0 && (
+          <circle
+            cx={size / 2}
+            cy={size / 2}
+            r={r}
+            fill="none"
+            stroke={pct >= 1 ? '#10b981' : color}
+            strokeWidth={stroke}
+            strokeLinecap="round"
+            strokeDasharray={circ}
+            strokeDashoffset={dashOffset}
+          />
+        )}
+      </svg>
+      <span className="text-[11px] leading-none">{glyph}</span>
+    </span>
+  );
+}
+
 export function MapSidebar({
   open,
   onToggleOpen,
@@ -80,6 +137,8 @@ export function MapSidebar({
   onModeChange,
   routeRemainingCount,
   allPins,
+  scopedPins,
+  activeCountyLabel,
   state,
   activeCategories,
   routeCategories,
@@ -97,6 +156,7 @@ export function MapSidebar({
   onResetMap,
   onToggleCategory,
   onToggleGroup,
+  onApplyPreset,
   onShowAll,
   onHideAll,
   onShowOnly,
@@ -110,12 +170,9 @@ export function MapSidebar({
   isPinCompleted,
 }: MapSidebarProps) {
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [layerQuery, setLayerQuery] = useState('');
   const [confirmClearCustom, setConfirmClearCustom] = useState(false);
-  const [ctxMenu, setCtxMenu] = useState<{
-    cat: MapPinCategory;
-    x: number;
-    y: number;
-  } | null>(null);
+  const [ctxMenu, setCtxMenu] = useState<{ cat: MapPinCategory; x: number; y: number } | null>(null);
 
   useEffect(() => {
     if (!ctxMenu) return;
@@ -128,424 +185,479 @@ export function MapSidebar({
     };
   }, [ctxMenu]);
 
+  // Pre-compute county-scoped counts and completion once per state/county change (fast O(n))
+  const catStats = useMemo(() => {
+    const stats = new Map<MapPinCategory, { total: number; done: number }>();
+    for (let i = 0; i < scopedPins.length; i++) {
+      const p = scopedPins[i];
+      let entry = stats.get(p.category);
+      if (!entry) {
+        entry = { total: 0, done: 0 };
+        stats.set(p.category, entry);
+      }
+      entry.total += 1;
+      if (isPinCompleted(p, state)) entry.done += 1;
+    }
+    return stats;
+  }, [scopedPins, state, isPinCompleted]);
+
   const q = search.trim().toLowerCase();
-  const searchMatches = q
-    ? allPins
-        .filter((pin) => {
-          const isMasked =
-            spoilerFree &&
-            (pin.category === 'secret' ||
-              (pin.trophyId && state.trophies[pin.trophyId]?.spoilerRevealed === false));
-          const haystack = isMasked
-            ? `${pin.region ?? ''} ${PIN_CATEGORY_META[pin.category].label}`
-            : `${pin.title} ${pin.region ?? ''} ${pin.notes ?? ''} ${PIN_CATEGORY_META[pin.category].label}`;
-          return haystack.toLowerCase().includes(q);
-        })
-        .slice(0, 20)
-    : [];
+  const searchMatches = useMemo(() => {
+    if (!q) return [];
+    const results: MapPin[] = [];
+    for (let i = 0; i < scopedPins.length && results.length < 25; i++) {
+      const pin = scopedPins[i];
+      const isMasked =
+        spoilerFree &&
+        (pin.category === 'secret' ||
+          (pin.trophyId && state.trophies[pin.trophyId]?.spoilerRevealed === false));
+      const haystack = isMasked
+        ? `${pin.region ?? ''} ${PIN_CATEGORY_META[pin.category].label}`
+        : `${pin.title} ${pin.region ?? ''} ${pin.notes ?? ''} ${PIN_CATEGORY_META[pin.category].label}`;
+      if (haystack.toLowerCase().includes(q)) results.push(pin);
+    }
+    return results;
+  }, [q, scopedPins, spoilerFree, state.trophies]);
 
-  return (
-    <div
-      className={`relative z-[540] shrink-0 transition-all duration-200 ${
-        open
-          ? 'fixed inset-y-20 left-3 w-[280px] lg:static lg:inset-auto lg:w-[280px] lg:h-full'
-          : 'w-0 h-0 lg:h-full'
-      }`}
-    >
-      {/* Protruding Collapse/Expand Handle Tab on Right Edge (matches reference UI) */}
-      <button
-        onClick={onToggleOpen}
-        className={`hidden lg:flex items-center justify-center absolute top-24 z-[550] h-9 w-5 rounded-r-lg bg-[#0d0f17]/95 border border-l-0 border-white/15 text-slate-300 hover:text-white shadow-lg transition ${
-          open ? '-right-5' : 'left-0'
-        }`}
-        aria-label={open ? 'Collapse sidebar' : 'Expand sidebar'}
-        title={open ? 'Collapse sidebar' : 'Expand sidebar'}
-      >
-        {open ? <ChevronLeft className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
-      </button>
+  const lq = layerQuery.trim().toLowerCase();
+  const filteredGroups = useMemo(() => {
+    if (!lq) return PIN_CATEGORY_GROUPS;
+    return PIN_CATEGORY_GROUPS.map((g) => ({
+      ...g,
+      categories: g.categories.filter((c) => {
+        const meta = PIN_CATEGORY_META[c];
+        return (
+          meta.label.toLowerCase().includes(lq) ||
+          meta.short.toLowerCase().includes(lq) ||
+          g.label.toLowerCase().includes(lq)
+        );
+      }),
+    })).filter((g) => g.categories.length > 0);
+  }, [lq]);
 
-      {open && (
-        <aside
-          className="flex flex-col h-full w-[280px] bg-[#0d0f17]/95 backdrop-blur-xl text-slate-100 rounded-[22px] lg:rounded-none lg:rounded-l-[24px] border border-white/12 lg:border-0 lg:border-r lg:border-white/10 overflow-hidden shadow-2xl lg:shadow-none"
-          aria-label="Explore Leonida Sidebar"
-        >
-          {/* Header: VI badge + Explore Leonida + Community Map pill */}
-          <div className="px-3.5 pt-3.5 pb-2.5 space-y-2.5 border-b border-white/8">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 min-w-0">
-                <div className="flex h-7 w-7 items-center justify-center cp-cut-sm rounded-[var(--radius-btn)] bg-[var(--hero-accent)] text-[12px] font-display font-bold text-[#07080c] shadow-sm shrink-0">
-                  VI
-                </div>
-                <span className="text-[13px] font-bold tracking-tight truncate">
-                  Explore Leonida
+  const isPresetActive = (preset: MapLayerPreset) => {
+    if (Boolean(preset.hideCompleted) !== hideCompleted) return false;
+    if (preset.categories === 'all') {
+      return activeCategories.length === Object.keys(PIN_CATEGORY_META).length;
+    }
+    return (
+      activeCategories.length === preset.categories.length &&
+      preset.categories.every((c) => activeCategories.includes(c))
+    );
+  };
+
+  const bodyContent = (
+    <div className="flex flex-col h-full min-h-0">
+      <div className="space-y-2.5 pb-3 border-b border-[var(--border-hairline)] shrink-0">
+        {/* Marker Search (rescoped to active county) */}
+        <label className="relative flex items-center">
+          <Search className="pointer-events-none absolute left-3 h-4 w-4 text-[var(--text-muted)]" />
+          <input
+            value={search}
+            onChange={(e) => onSearchChange(e.target.value)}
+            aria-label="Search map pins"
+            placeholder={
+              activeCountyLabel
+                ? `Search ${scopedPins.length} pins in ${activeCountyLabel}…`
+                : `Search ${allPins.length} locations…`
+            }
+            className="w-full glass-well rounded-full pl-9 pr-8 py-2 text-xs outline-none placeholder:text-[var(--text-muted)]"
+          />
+          {search && (
+            <button
+              onClick={() => onSearchChange('')}
+              className="absolute right-2.5 text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+              aria-label="Clear search"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          )}
+        </label>
+
+        {/* Explore / Routes / Tools Row */}
+        <div className="flex items-center justify-between gap-1.5">
+          <div className="glass-well inline-flex items-center gap-1 rounded-full p-1">
+            <button
+              onClick={() => onModeChange('explore')}
+              className={`rounded-full px-3 py-1 text-xs font-semibold transition ${
+                mode === 'explore'
+                  ? 'bg-[var(--glass-tab-indicator)] text-[var(--text-primary)] shadow-sm'
+                  : 'text-[var(--text-muted)]'
+              }`}
+            >
+              Explore
+            </button>
+            <button
+              onClick={() => onModeChange('routes')}
+              className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold transition ${
+                mode === 'routes'
+                  ? 'bg-[var(--glass-tab-indicator)] text-[var(--text-primary)] shadow-sm'
+                  : 'text-[var(--text-muted)]'
+              }`}
+            >
+              <Bookmark className="h-3 w-3" />
+              Routes
+              {routeRemainingCount > 0 && (
+                <span className="rounded-full bg-[var(--accent-primary)] px-1.5 text-[10px] font-bold text-white tabular-nums">
+                  {routeRemainingCount}
                 </span>
-                <span className="rounded-full border border-white/15 bg-white/5 px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-slate-300 shrink-0">
-                  TRACKER MAP
-                </span>
-              </div>
-              <button
-                onClick={onToggleOpen}
-                className="lg:hidden rounded-full p-1 text-slate-400 hover:text-white"
-                aria-label="Close sidebar"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            {/* Search Input */}
-            <label className="relative flex items-center">
-              <Search className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-slate-400" />
-              <input
-                value={search}
-                onChange={(e) => onSearchChange(e.target.value)}
-                aria-label="Search map pins or counties"
-                placeholder="Search pins or counties"
-                className="w-full rounded bg-[#0c0f16] border border-white/15 pl-8 pr-7 py-1.5 font-mono text-xs text-zinc-100 outline-none placeholder:text-zinc-500 focus:border-[var(--hero-accent)]"
-              />
-              {search && (
-                <button
-                  onClick={() => onSearchChange('')}
-                  className="absolute right-2 text-slate-400 hover:text-white"
-                  aria-label="Clear search"
-                >
-                  <X className="h-3.5 w-3.5" />
-                </button>
               )}
-            </label>
+            </button>
+          </div>
 
-            {/* Segmented Mode Toggle: Explore | Routes + Filters */}
-            <div className="flex items-center justify-between gap-1.5">
-              <div className="flex items-center gap-1">
-                <button
-                  onClick={() => onModeChange('explore')}
-                  className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition ${
-                    mode === 'explore'
-                      ? 'bg-[var(--accent-primary-btn)] text-[var(--accent-on-primary)] font-display font-bold uppercase tracking-wider shadow-sm'
-                      : 'bg-[#161923] text-slate-300 border border-white/10 hover:text-white'
-                  }`}
-                >
-                  Explore
-                </button>
-                <button
-                  onClick={() => onModeChange('routes')}
-                  className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-semibold transition ${
-                    mode === 'routes'
-                      ? 'bg-[var(--accent-primary-btn)] text-[var(--accent-on-primary)] font-display font-bold uppercase tracking-wider shadow-sm'
-                      : 'bg-[#161923] text-slate-300 border border-white/10 hover:text-white'
-                  }`}
-                >
-                  <Bookmark className="h-3 w-3" />
-                  Routes
-                  {routeRemainingCount > 0 && (
-                    <span className="rounded-full bg-amber-400 px-1.5 text-[9px] font-bold text-slate-950 tabular-nums">
-                      {routeRemainingCount}
-                    </span>
-                  )}
-                </button>
-              </div>
+          <button
+            onClick={() => setFiltersOpen((v) => !v)}
+            className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1.5 text-xs font-semibold transition ${
+              filtersOpen || hideCompleted || addMode || moveMode || measureMode
+                ? 'bg-[var(--accent-soft-primary)] text-[var(--accent-primary-ink)]'
+                : 'text-[var(--text-muted)] hover:bg-[var(--hover-btn-bg)]'
+            }`}
+          >
+            <SlidersHorizontal className="h-3.5 w-3.5" />
+            Tools
+          </button>
+        </div>
 
+        {/* Layer Presets */}
+        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+          {MAP_LAYER_PRESETS.map((preset) => {
+            const active = isPresetActive(preset);
+            return (
               <button
-                onClick={() => setFiltersOpen((v) => !v)}
-                className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium transition ${
-                  filtersOpen || hideCompleted || addMode || moveMode || measureMode
-                    ? 'text-[var(--hero-secondary)] bg-white/10 border border-white/25'
-                    : 'text-slate-300 hover:bg-white/5'
+                key={preset.id}
+                type="button"
+                onClick={() => {
+                  triggerHaptic('light');
+                  onApplyPreset(preset);
+                }}
+                className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold transition active:scale-95 ${
+                  active
+                    ? 'glass-primary'
+                    : 'glass-well text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
-                <SlidersHorizontal className="h-3 w-3" />
-                Filters
+                {preset.label}
+              </button>
+            );
+          })}
+        </div>
+
+        {filtersOpen && (
+          <div className="glass-well rounded-2xl p-2.5 space-y-2 text-xs">
+            <label className="flex items-center justify-between px-1 py-0.5 cursor-pointer">
+              <span className="text-[var(--text-secondary)]">Hide completed</span>
+              <input
+                type="checkbox"
+                checked={hideCompleted}
+                onChange={onToggleHideCompleted}
+                className="accent-[var(--accent-primary)]"
+              />
+            </label>
+            <div className="grid grid-cols-3 gap-1.5">
+              <button
+                onClick={onToggleAddMode}
+                className={`inline-flex items-center justify-center gap-1 rounded-full py-1.5 text-[11px] font-semibold transition ${
+                  addMode ? 'bg-teal-500 text-white' : 'bg-[var(--bg-surface)] text-[var(--text-secondary)]'
+                }`}
+              >
+                <Plus className="h-3 w-3" /> Add
+              </button>
+              <button
+                onClick={onToggleMoveMode}
+                className={`inline-flex items-center justify-center gap-1 rounded-full py-1.5 text-[11px] font-semibold transition ${
+                  moveMode ? 'bg-amber-500 text-white' : 'bg-[var(--bg-surface)] text-[var(--text-secondary)]'
+                }`}
+              >
+                <Move className="h-3 w-3" /> Move
+              </button>
+              <button
+                onClick={onToggleMeasureMode}
+                className={`inline-flex items-center justify-center gap-1 rounded-full py-1.5 text-[11px] font-semibold transition ${
+                  measureMode ? 'bg-rose-500 text-white' : 'bg-[var(--bg-surface)] text-[var(--text-secondary)]'
+                }`}
+              >
+                <Ruler className="h-3 w-3" /> Ruler
               </button>
             </div>
-
-            {/* Expandable Quick Tools / Filters */}
-            {filtersOpen && (
-              <div className="rounded-xl bg-[#141722] border border-white/10 p-2 space-y-1.5 text-[11px]">
-                <label className="flex items-center justify-between px-1 py-0.5 cursor-pointer">
-                  <span className="text-slate-300">Hide completed pins</span>
-                  <input
-                    type="checkbox"
-                    checked={hideCompleted}
-                    onChange={onToggleHideCompleted}
-                    className="accent-[var(--hero-accent)]"
-                  />
-                </label>
-                <div className="grid grid-cols-3 gap-1 pt-0.5">
-                  <button
-                    onClick={onToggleAddMode}
-                    className={`inline-flex items-center justify-center gap-1 rounded-lg py-1 text-[10px] font-semibold transition ${
-                      addMode ? 'bg-teal-600 text-white' : 'bg-white/8 text-slate-300 hover:bg-white/15'
-                    }`}
-                  >
-                    <Plus className="h-3 w-3" /> Add
-                  </button>
-                  <button
-                    onClick={onToggleMoveMode}
-                    className={`inline-flex items-center justify-center gap-1 rounded-lg py-1 text-[10px] font-semibold transition ${
-                      moveMode ? 'bg-amber-600 text-white' : 'bg-white/8 text-slate-300 hover:bg-white/15'
-                    }`}
-                  >
-                    <Move className="h-3 w-3" /> Move
-                  </button>
-                  <button
-                    onClick={onToggleMeasureMode}
-                    className={`inline-flex items-center justify-center gap-1 rounded-lg py-1 text-[10px] font-semibold transition ${
-                      measureMode ? 'bg-rose-600 text-white' : 'bg-white/8 text-slate-300 hover:bg-white/15'
-                    }`}
-                  >
-                    <Ruler className="h-3 w-3" /> Measure
-                  </button>
-                </div>
-                {canResetMap && (
-                  <button
-                    onClick={onResetMap}
-                    className="w-full inline-flex items-center justify-center gap-1 rounded-lg bg-white/8 hover:bg-white/15 py-1 text-[10px] font-semibold text-sky-300"
-                  >
-                    <RotateCcw className="h-3 w-3" /> Reset filters &amp; route
-                  </button>
-                )}
-              </div>
+            {canResetMap && (
+              <button
+                onClick={onResetMap}
+                className="w-full inline-flex items-center justify-center gap-1 rounded-full bg-[var(--bg-surface)] py-1.5 text-[11px] font-semibold text-[var(--accent-secondary-ink)]"
+              >
+                <RotateCcw className="h-3 w-3" /> Reset filters &amp; route
+              </button>
             )}
+          </div>
+        )}
 
-            {/* Search Dropdown Results */}
-            {q && (
-              <div className="max-h-44 overflow-y-auto rounded-xl bg-[#141722] border border-white/10 divide-y divide-white/5">
-                <div className="px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide text-slate-400">
-                  {searchMatches.length} result{searchMatches.length === 1 ? '' : 's'}
-                </div>
-                {searchMatches.length === 0 ? (
-                  <div className="px-2.5 py-3 text-[11px] text-slate-500 text-center">
-                    No matching markers
-                  </div>
-                ) : (
-                  searchMatches.map((pin) => {
-                    const done = isPinCompleted(pin, state);
-                    const meta = PIN_CATEGORY_META[pin.category];
+        {q && (
+          <div className="max-h-44 overflow-y-auto glass-well rounded-2xl divide-y divide-[var(--border-hairline)]">
+            {searchMatches.length === 0 ? (
+              <div className="px-3 py-3 text-xs text-[var(--text-muted)] text-center">
+                No matching markers{activeCountyLabel ? ` in ${activeCountyLabel}` : ''}
+              </div>
+            ) : (
+              searchMatches.map((pin) => {
+                const done = isPinCompleted(pin, state);
+                const meta = PIN_CATEGORY_META[pin.category];
+                return (
+                  <button
+                    key={pin.id}
+                    onClick={() => onSelectSearchResult(pin)}
+                    className="w-full flex items-center gap-2.5 px-3 py-2 text-left hover:bg-[var(--hover-btn-bg)] transition"
+                  >
+                    <span
+                      className="h-2.5 w-2.5 rounded-full shrink-0"
+                      style={{ background: done ? '#10b981' : pin.color ?? meta.color }}
+                    />
+                    <span className="min-w-0 flex-1">
+                      <span className={`block truncate text-xs font-semibold ${done ? 'line-through text-[var(--text-muted)]' : ''}`}>
+                        {pin.title}
+                      </span>
+                      <span className="block truncate text-[11px] text-[var(--text-muted)]">
+                        {meta.short}{pin.region ? ` · ${pin.region}` : ''}
+                      </span>
+                    </span>
+                  </button>
+                );
+              })
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* Categories Header + Search Within Layers */}
+      <div className="pt-2.5 pb-2 space-y-2 shrink-0">
+        <div className="flex items-center justify-between text-xs px-0.5">
+          <span className="font-semibold text-[var(--text-muted)]">
+            Layers{activeCountyLabel ? ` · ${activeCountyLabel}` : ''}
+          </span>
+          <div className="flex items-center gap-3 font-semibold">
+            <button onClick={onShowAll} className="text-[var(--text-secondary)] hover:text-[var(--text-primary)]">
+              All
+            </button>
+            <button onClick={onHideAll} className="text-[var(--accent-primary-ink)]">
+              None
+            </button>
+          </div>
+        </div>
+        <label className="relative flex items-center">
+          <Filter className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-[var(--text-muted)]" />
+          <input
+            value={layerQuery}
+            onChange={(e) => setLayerQuery(e.target.value)}
+            aria-label="Filter layer categories"
+            placeholder="Filter layers…"
+            className="w-full glass-well rounded-full pl-8 pr-7 py-1.5 text-[11px] outline-none placeholder:text-[var(--text-muted)]"
+          />
+          {layerQuery && (
+            <button
+              type="button"
+              onClick={() => setLayerQuery('')}
+              className="absolute right-2 text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+              aria-label="Clear layer filter"
+            >
+              <X className="h-3 w-3" />
+            </button>
+          )}
+        </label>
+      </div>
+
+      {/* Grouped Layer Toggles w/ Completion Rings */}
+      <div className="flex-1 overflow-y-auto pr-0.5 pb-3 space-y-3 pwa-scroll-contain">
+        {filteredGroups.length === 0 ? (
+          <div className="py-6 text-center text-xs text-[var(--text-muted)]">
+            No layer matches “{layerQuery}”
+          </div>
+        ) : (
+          filteredGroups.map((group) => {
+            let groupTotal = 0;
+            let groupDone = 0;
+            for (const c of group.categories) {
+              const s = catStats.get(c);
+              if (s) {
+                groupTotal += s.total;
+                groupDone += s.done;
+              }
+            }
+            const allGroupActive = group.categories.every((c) => activeCategories.includes(c));
+            return (
+              <div key={group.id} className="space-y-1">
+                <button
+                  onClick={() => {
+                    triggerHaptic('light');
+                    onToggleGroup(group.categories);
+                  }}
+                  className="w-full flex items-center justify-between py-1.5 px-1 text-left"
+                >
+                  <span className="flex items-center gap-2 min-w-0">
+                    <span
+                      className={`flex h-4.5 w-4.5 items-center justify-center rounded-md border transition shrink-0 ${
+                        allGroupActive
+                          ? 'bg-[var(--accent-primary)] border-transparent text-white'
+                          : 'border-[var(--text-muted)]/45 text-transparent'
+                      }`}
+                    >
+                      <Check className="h-3 w-3 stroke-[3]" />
+                    </span>
+                    <span className="text-xs font-bold truncate">{group.label}</span>
+                  </span>
+                  <span className="text-[11px] font-semibold text-[var(--text-muted)] tabular-nums">
+                    {groupDone}/{groupTotal}
+                  </span>
+                </button>
+
+                <div className="space-y-0.5">
+                  {group.categories.map((cat) => {
+                    const meta = PIN_CATEGORY_META[cat];
+                    const stats = catStats.get(cat) ?? { total: 0, done: 0 };
+                    const trackerProg = !activeCountyLabel ? getCategoryTrackerProgress(cat, state) : null;
+                    const active = activeCategories.includes(cat);
+                    const inRoute = routeCategories.includes(cat);
+
                     return (
-                      <button
-                        key={pin.id}
-                        onClick={() => onSelectSearchResult(pin)}
-                        className="w-full flex items-center gap-2 px-2.5 py-1.5 text-left hover:bg-white/10 transition"
+                      <div
+                        key={cat}
+                        onContextMenu={(e) => {
+                          e.preventDefault();
+                          setCtxMenu({
+                            cat,
+                            x: Math.min(window.innerWidth - 180, e.clientX),
+                            y: Math.min(window.innerHeight - 210, e.clientY),
+                          });
+                        }}
+                        className={`group flex items-center gap-2 rounded-xl px-1.5 py-1.5 transition ${
+                          active ? 'opacity-100' : 'opacity-45 hover:opacity-80'
+                        } hover:bg-[var(--hover-btn-bg)]`}
                       >
-                        <span
-                          className="h-2.5 w-2.5 rounded-full shrink-0"
-                          style={{ background: done ? '#10b981' : pin.color ?? meta.color }}
-                        />
-                        <span className="min-w-0 flex-1">
-                          <span
-                            className={`block truncate text-[11px] font-semibold ${
-                              done ? 'line-through text-slate-400' : 'text-slate-100'
-                            }`}
-                          >
-                            {pin.title}
-                          </span>
-                          <span className="block truncate text-[10px] text-slate-400">
-                            {meta.short}
-                            {pin.region ? ` · ${pin.region}` : ''}
-                          </span>
-                        </span>
-                      </button>
-                    );
-                  })
-                )}
-              </div>
-            )}
-          </div>
-
-          {/* Categories Section Header */}
-          <div className="px-3.5 pt-2.5 pb-1.5 space-y-1">
-            <div className="flex items-center justify-between text-[10px]">
-              <span className="font-bold uppercase tracking-wider text-slate-400">Categories</span>
-              <span className="text-slate-400 tabular-nums">
-                {activeCategories.length === Object.keys(PIN_CATEGORY_META).length
-                  ? 'All shown'
-                  : `${activeCategories.length} active`}
-              </span>
-            </div>
-            <div className="flex items-center justify-between text-[11px]">
-              <button onClick={onShowAll} className="text-slate-400 hover:text-white transition">
-                Show all
-              </button>
-              <button onClick={onHideAll} className="text-sky-400 hover:text-sky-300 font-medium transition">
-                Hide all
-              </button>
-            </div>
-          </div>
-
-          {/* Scrollable Category Groups matching Reference Checkboxes & Circular Icons */}
-          <div className="flex-1 overflow-y-auto px-3 pb-3 space-y-3">
-            {PIN_CATEGORY_GROUPS.map((group) => {
-              const groupPins = allPins.filter((p) => group.categories.includes(p.category));
-              const allGroupActive = group.categories.every((c) => activeCategories.includes(c));
-              return (
-                <div key={group.id} className="space-y-1">
-                  {/* Group Row */}
-                  <button
-                    onClick={() => onToggleGroup(group.categories)}
-                    className="w-full flex items-center justify-between py-1 text-left hover:opacity-90 transition"
-                  >
-                    <span className="flex items-center gap-2 min-w-0">
-                      <span
-                        className={`flex h-4 w-4 items-center justify-center rounded-[5px] border transition shrink-0 ${
-                          allGroupActive
-                            ? 'bg-white border-white text-slate-950'
-                            : 'border-slate-500 bg-transparent text-transparent'
-                        }`}
-                      >
-                        <Check className="h-3 w-3 stroke-[3]" />
-                      </span>
-                      <span className="text-xs font-bold text-slate-100 truncate">
-                        {group.label}
-                      </span>
-                    </span>
-                    <span className="text-[11px] font-semibold text-slate-400 tabular-nums">
-                      {groupPins.length}
-                    </span>
-                  </button>
-
-                  {/* Subcategory Rows */}
-                  <div className="space-y-0.5 pl-0.5">
-                    {group.categories.map((cat) => {
-                      const meta = PIN_CATEGORY_META[cat];
-                      const catPins = allPins.filter((p) => p.category === cat);
-                      const donePins = catPins.filter((p) => isPinCompleted(p, state)).length;
-                      const trackerProg = getCategoryTrackerProgress(cat, state);
-                      const active = activeCategories.includes(cat);
-                      const inRoute = routeCategories.includes(cat);
-
-                      return (
-                        <div
-                          key={cat}
-                          onContextMenu={(e) => {
-                            e.preventDefault();
-                            setCtxMenu({
-                              cat,
-                              x: Math.min(window.innerWidth - 180, e.clientX),
-                              y: Math.min(window.innerHeight - 210, e.clientY),
-                            });
+                        <button
+                          onClick={() => {
+                            triggerHaptic('light');
+                            onToggleCategory(cat);
                           }}
-                          className={`group flex items-center gap-2 rounded-xl px-1 py-1 transition ${
-                            active ? 'opacity-100' : 'opacity-50 hover:opacity-85'
-                          } hover:bg-white/[0.05]`}
+                          className="flex h-4 w-4 items-center justify-center rounded-md shrink-0 transition"
+                          style={{
+                            background: active ? meta.color : 'transparent',
+                            border: `1.5px solid ${active ? meta.color : 'rgba(148,163,184,0.6)'}`,
+                          }}
+                          aria-label={`Toggle ${meta.label}`}
                         >
-                          {/* Color-coded rounded-square checkbox */}
+                          {active && <Check className="h-2.5 w-2.5 stroke-[3] text-white" />}
+                        </button>
+
+                        <button
+                          onClick={() => {
+                            triggerHaptic('light');
+                            onToggleCategory(cat);
+                          }}
+                          className="flex flex-1 items-center gap-2 min-w-0 text-left"
+                        >
+                          <MiniCompletionRing
+                            done={stats.total > 0 ? stats.done : trackerProg?.done ?? 0}
+                            total={stats.total > 0 ? stats.total : trackerProg?.total ?? 0}
+                            color={meta.color}
+                            glyph={meta.glyph}
+                            active={active}
+                          />
+                          <span className="truncate text-xs font-medium">{meta.short}</span>
+                          {inRoute && <span className="h-1.5 w-1.5 rounded-full bg-amber-400 shrink-0" />}
+                        </button>
+
+                        <span className="text-[11px] tabular-nums text-[var(--text-muted)] shrink-0">
+                          {stats.total > 0
+                            ? `${stats.done}/${stats.total}`
+                            : trackerProg
+                              ? `${trackerProg.done}/${trackerProg.total}`
+                              : '0'}
+                        </span>
+
+                        {stats.total === 0 ? (
                           <button
-                            onClick={() => onToggleCategory(cat)}
-                            className="flex h-4 w-4 items-center justify-center rounded-[5px] shrink-0 transition"
-                            style={{
-                              background: active ? meta.color : 'transparent',
-                              border: `1.5px solid ${active ? meta.color : '#64748b'}`,
-                            }}
-                            aria-label={`Toggle ${meta.label}`}
+                            onClick={() => onStartPlaceCustomInCategory(cat)}
+                            className="rounded-md p-0.5 text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                            aria-label={`Place ${meta.short} pin`}
                           >
-                            {active && <Check className="h-3 w-3 stroke-[3] text-slate-950" />}
+                            <Plus className="h-3.5 w-3.5" />
                           </button>
-
-                          {/* Circular tinted icon badge */}
+                        ) : (
                           <button
-                            onClick={() => onToggleCategory(cat)}
-                            className="flex flex-1 items-center gap-2 min-w-0 text-left"
+                            onClick={() => onShowOnly(cat)}
+                            className="rounded-md p-0.5 text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                            title={`Solo ${meta.short}`}
+                            aria-label={`Show only ${meta.short}`}
                           >
-                            <span
-                              className="flex h-6 w-6 items-center justify-center rounded-full text-[11px] shrink-0"
-                              style={{
-                                background: `${meta.color}28`,
-                                border: `1px solid ${meta.color}55`,
-                              }}
-                            >
-                              {meta.glyph}
-                            </span>
-                            <span className="truncate text-[11.5px] font-medium text-slate-200">
-                              {meta.short}
-                            </span>
-                            {inRoute && (
-                              <span
-                                className="h-1.5 w-1.5 rounded-full bg-amber-400 shrink-0"
-                                title="In active route"
-                              />
-                            )}
+                            <Eye className="h-3.5 w-3.5" />
                           </button>
-
-                          <span className="text-[11px] tabular-nums text-slate-400 shrink-0">
-                            {catPins.length > 0
-                              ? `${donePins}/${catPins.length}`
-                              : trackerProg
-                                ? `${trackerProg.done}/${trackerProg.total}`
-                                : '0'}
-                          </span>
-
-                          {catPins.length === 0 ? (
-                            <button
-                              onClick={() => onStartPlaceCustomInCategory(cat)}
-                              className="rounded-md p-0.5 text-slate-400 hover:text-white"
-                              title={`Place a ${meta.short} pin`}
-                              aria-label={`Place ${meta.short} pin`}
-                            >
-                              <Plus className="h-3.5 w-3.5" />
-                            </button>
-                          ) : (
-                            <button
-                              onClick={() => onShowOnly(cat)}
-                              className="rounded-md p-0.5 text-slate-500 hover:text-white transition"
-                              title={`Show only ${meta.short}`}
-                              aria-label={`Show only ${meta.short}`}
-                            >
-                              <ChevronRight className="h-3.5 w-3.5" />
-                            </button>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
-              );
-            })}
-
-            {customPinCount > 0 && (
-              <div className="pt-1">
-                {confirmClearCustom ? (
-                  <div className="flex items-center gap-1.5 rounded-xl bg-rose-500/15 border border-rose-500/30 px-2.5 py-2">
-                    <span className="text-[10px] text-rose-200 flex-1">
-                      Delete {customPinCount} custom pin{customPinCount === 1 ? '' : 's'}?
-                    </span>
-                    <button
-                      onClick={() => {
-                        onClearAllCustomPins();
-                        setConfirmClearCustom(false);
-                      }}
-                      className="rounded-lg bg-rose-600 px-2 py-1 text-[10px] font-bold text-white"
-                    >
-                      Yes
-                    </button>
-                    <button
-                      onClick={() => setConfirmClearCustom(false)}
-                      className="rounded-lg bg-white/10 px-2 py-1 text-[10px] text-slate-200"
-                    >
-                      No
-                    </button>
-                  </div>
-                ) : (
-                  <button
-                    onClick={() => setConfirmClearCustom(true)}
-                    className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl border border-rose-500/25 bg-rose-500/10 py-1.5 text-[11px] font-semibold text-rose-300 hover:bg-rose-500/20 transition"
-                  >
-                    <Trash2 className="h-3 w-3" />
-                    Remove my markers ({customPinCount})
-                  </button>
-                )}
               </div>
+            );
+          })
+        )}
+
+        {customPinCount > 0 && (
+          <div className="pt-1">
+            {confirmClearCustom ? (
+              <div className="flex items-center gap-2 rounded-2xl bg-rose-500/12 border border-rose-500/25 px-3 py-2 text-xs">
+                <span className="text-rose-700 dark:text-rose-200 flex-1">Delete {customPinCount} custom?</span>
+                <button
+                  onClick={() => {
+                    onClearAllCustomPins();
+                    setConfirmClearCustom(false);
+                  }}
+                  className="rounded-full bg-rose-500 px-2.5 py-1 text-[11px] font-semibold text-white"
+                >
+                  Yes
+                </button>
+                <button
+                  onClick={() => setConfirmClearCustom(false)}
+                  className="rounded-full glass-well px-2.5 py-1 text-[11px] font-semibold"
+                >
+                  No
+                </button>
+              </div>
+            ) : (
+              <button
+                onClick={() => setConfirmClearCustom(true)}
+                className="w-full inline-flex items-center justify-center gap-1.5 rounded-full border border-rose-500/25 bg-rose-500/10 py-2 text-xs font-semibold text-rose-600 dark:text-rose-300"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                Remove custom ({customPinCount})
+              </button>
             )}
           </div>
-        </aside>
-      )}
+        )}
+      </div>
+    </div>
+  );
 
-      {/* Category Right-Click Context Menu */}
+  return (
+    <>
+      {/* Phone-Only Map Layers Bottom Sheet */}
+      <GlassBottomSheet
+        open={open}
+        onClose={onToggleOpen}
+        title="Map Layers"
+        subtitle={
+          activeCountyLabel
+            ? `${scopedPins.length} locations in ${activeCountyLabel}`
+            : `${allPins.length} total locations`
+        }
+        initialSnap="full"
+      >
+        <div className="h-[64dvh] min-h-[340px] flex flex-col">{bodyContent}</div>
+      </GlassBottomSheet>
+
       {ctxMenu && (
         <div
-          className="fixed z-[900] w-44 rounded-2xl bg-[#141722]/95 backdrop-blur-xl border border-white/15 p-1.5 shadow-2xl space-y-0.5 text-slate-100"
+          className="fixed z-[900] w-44 rounded-2xl liquid-glass-sheet p-1.5 shadow-2xl space-y-0.5 text-[var(--text-primary)]"
           style={{ left: ctxMenu.x, top: ctxMenu.y }}
           onClick={(e) => e.stopPropagation()}
         >
-          <div className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400 truncate">
+          <div className="px-2.5 py-1 text-[11px] font-semibold text-[var(--text-muted)] truncate">
             {PIN_CATEGORY_META[ctxMenu.cat].short}
           </div>
           <button
@@ -553,49 +665,49 @@ export function MapSidebar({
               onShowOnly(ctxMenu.cat);
               setCtxMenu(null);
             }}
-            className="w-full flex items-center gap-2 rounded-xl px-2.5 py-1.5 text-xs hover:bg-white/10 transition"
+            className="w-full flex items-center gap-2 rounded-xl px-2.5 py-1.5 text-xs hover:bg-[var(--hover-btn-bg)]"
           >
-            <Eye className="h-3.5 w-3.5 text-sky-400" /> Show only
+            <Eye className="h-3.5 w-3.5 text-sky-500" /> Solo layer
           </button>
           <button
             onClick={() => {
               onShowAll();
               setCtxMenu(null);
             }}
-            className="w-full flex items-center gap-2 rounded-xl px-2.5 py-1.5 text-xs hover:bg-white/10 transition"
+            className="w-full flex items-center gap-2 rounded-xl px-2.5 py-1.5 text-xs hover:bg-[var(--hover-btn-bg)]"
           >
-            <Layers className="h-3.5 w-3.5 text-slate-300" /> Show all
+            <Layers className="h-3.5 w-3.5" /> Show all
           </button>
           <button
             onClick={() => {
               onHideAll();
               setCtxMenu(null);
             }}
-            className="w-full flex items-center gap-2 rounded-xl px-2.5 py-1.5 text-xs hover:bg-white/10 transition"
+            className="w-full flex items-center gap-2 rounded-xl px-2.5 py-1.5 text-xs hover:bg-[var(--hover-btn-bg)]"
           >
-            <EyeOff className="h-3.5 w-3.5 text-slate-400" /> Hide all
+            <EyeOff className="h-3.5 w-3.5" /> Hide all
           </button>
-          <div className="my-1 border-t border-white/10" />
+          <div className="my-1 border-t border-[var(--border-hairline)]" />
           <button
             onClick={() => {
               onAddCategoryToRoute(ctxMenu.cat);
               setCtxMenu(null);
             }}
-            className="w-full flex items-center gap-2 rounded-xl px-2.5 py-1.5 text-xs hover:bg-white/10 transition"
+            className="w-full flex items-center gap-2 rounded-xl px-2.5 py-1.5 text-xs hover:bg-[var(--hover-btn-bg)]"
           >
-            <Route className="h-3.5 w-3.5 text-amber-400" /> Add to route
+            <Route className="h-3.5 w-3.5 text-amber-500" /> Add to route
           </button>
           <button
             onClick={() => {
               onCopyCategoryLink(ctxMenu.cat);
               setCtxMenu(null);
             }}
-            className="w-full flex items-center gap-2 rounded-xl px-2.5 py-1.5 text-xs hover:bg-white/10 transition"
+            className="w-full flex items-center gap-2 rounded-xl px-2.5 py-1.5 text-xs hover:bg-[var(--hover-btn-bg)]"
           >
-            <Copy className="h-3.5 w-3.5 text-emerald-400" /> Copy link
+            <Copy className="h-3.5 w-3.5 text-emerald-500" /> Copy link
           </button>
         </div>
       )}
-    </div>
+    </>
   );
 }

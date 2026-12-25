@@ -31,6 +31,7 @@ export default defineConfig({
           if (id.includes('node_modules/react') || id.includes('node_modules/lucide-react')) {
             return 'vendor-react';
           }
+          if (id.includes('/src/data/verifiedGtadbPins')) return 'map-pins-verified';
           if (id.includes('/src/data/')) return 'game-data';
         },
       },

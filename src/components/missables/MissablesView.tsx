@@ -1,17 +1,10 @@
 /*
  * ============================================================================
- * FILE: src/components/missables/MissablesView.tsx — 15-Slot Manual Save Plan
- * ============================================================================
- * In plain English:
- *   Since GTA VI has no mission replay, keeping smart manual saves protects
- *   your playthrough. This screen lays out the recommended 15-slot save plan
- *   (letting you check off each milestone save you create) along with notes
- *   about story decisions, early safeguards, and what is safe post-game.
+ * FILE: src/components/missables/MissablesView.tsx — Liquid Glass Save Strategy
  * ============================================================================
  */
 import { useMemo, useState } from 'react';
 import {
-  Check,
   CheckSquare,
   Save,
   ShieldAlert,
@@ -26,6 +19,7 @@ import { CONFIDENCE_META, MISSABLE_META } from '../../utils/format';
 import type { TrackerAnalytics } from '../../utils/progress';
 import { GlassBadge } from '../common/GlassBadge';
 import { SourceChips } from '../common/SourceChips';
+import { CheckBounce, GlassChip } from '../ui/LiquidGlass';
 
 interface MissablesViewProps {
   state: TrackerState;
@@ -36,9 +30,9 @@ interface MissablesViewProps {
 }
 
 const FILTER_OPTIONS: { id: 'all' | MissableRisk; label: string }[] = [
-  { id: 'all', label: 'All Save Notes' },
+  { id: 'all', label: 'All' },
   { id: 'story_decision', label: 'Story Decisions' },
-  { id: 'disputed_potential', label: 'Early Safeguards' },
+  { id: 'disputed_potential', label: 'Safeguards' },
   { id: 'time_sensitive', label: 'Time-Sensitive' },
   { id: 'safe_post_game', label: 'Post-Game Safe' },
 ];
@@ -59,84 +53,76 @@ export function MissablesView({
   const savesChecked = state.settings.manualSavesCreated.length;
 
   return (
-    <div className="space-y-4 animate-fade-up">
-      {/* 15-Slot Manual Save Planner */}
-      <section className="hud-panel rounded-[26px] p-5">
+    <div className="space-y-4">
+      <section className="glass-card p-5 space-y-3.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <Save className="h-4 w-4 text-sky-500" />
-            <h2 className="text-sm font-bold tracking-tight">Recommended 15-Slot Manual Save Strategy</h2>
+            <Save className="h-4 w-4 text-[var(--accent-secondary-ink)]" />
+            <h2 className="text-sm font-bold tracking-tight">15-Slot Manual Save Plan</h2>
           </div>
-          <span className="text-xs font-semibold tabular-nums text-slate-500 dark:text-slate-400">
-            {savesChecked} / {MANUAL_SAVE_PLAN.length} milestones saved
+          <span className="text-xs font-semibold tabular-nums text-[var(--text-muted)]">
+            {savesChecked} / {MANUAL_SAVE_PLAN.length} saved
           </span>
         </div>
-        <div className="mt-3 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
+        <div className="grid grid-cols-1 gap-2.5">
           {MANUAL_SAVE_PLAN.map((slot) => {
             const key = slot.slotRange;
             const checked = state.settings.manualSavesCreated.includes(key);
             return (
-              <button
+              <div
                 key={key}
                 onClick={() => onToggleSaveSlot(key)}
-                className={`hud-well rounded-2xl p-3 text-left flex items-start gap-2.5 transition ${
-                  checked ? 'bg-emerald-500/10 border-emerald-500/30' : 'hover:bg-slate-500/8'
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onToggleSaveSlot(key); } }}
+                className={`glass-well rounded-2xl p-3.5 text-left flex items-start gap-3 cursor-pointer transition ${
+                  checked ? 'bg-emerald-500/12 border-emerald-500/25' : 'hover:bg-[var(--hover-btn-bg)]'
                 }`}
               >
-                <span
-                  className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border ${
-                    checked
-                      ? 'bg-emerald-500 border-emerald-500 text-white'
-                      : 'border-slate-400/50'
-                  }`}
-                >
-                  {checked && <Check className="h-3 w-3 stroke-[3]" />}
-                </span>
+                <div className="mt-0.5">
+                  <CheckBounce
+                    size="sm"
+                    checked={checked}
+                    onClick={() => onToggleSaveSlot(key)}
+                    ariaLabel={`Toggle save slot ${slot.label}`}
+                  />
+                </div>
                 <div className="min-w-0">
-                  <div className="flex items-center gap-1.5">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-sky-600 dark:text-sky-300">
-                      {slot.slotRange}
-                    </span>
+                  <div className="text-[11px] font-semibold text-[var(--accent-secondary-ink)]">
+                    {slot.slotRange}
                   </div>
-                  <div className="text-xs font-semibold mt-0.5">{slot.label}</div>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 leading-snug">
+                  <div className="text-sm font-semibold mt-0.5">{slot.label}</div>
+                  <p className="text-xs text-[var(--text-secondary)] mt-0.5 leading-snug">
                     {slot.whenToSave}
                   </p>
-                  <p className="text-[10px] text-slate-400 mt-1 leading-snug">
+                  <p className="text-[11px] text-[var(--text-muted)] mt-1 leading-snug">
                     {slot.whyImportant}
                   </p>
                 </div>
-              </button>
+              </div>
             );
           })}
         </div>
       </section>
 
-      {/* Classification Filters */}
-      <div className="flex flex-wrap gap-1.5">
+      <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
         {FILTER_OPTIONS.map((opt) => (
-          <button
+          <GlassChip
             key={opt.id}
+            active={filter === opt.id}
+            label={opt.label}
             onClick={() => setFilter(opt.id)}
-            className={`rounded-full px-3 py-1.5 text-xs font-medium transition ${
-              filter === opt.id
-                ? 'bg-[var(--accent-primary-btn)] text-[var(--accent-on-primary)]'
-                : 'hud-btn text-slate-600 dark:text-slate-300'
-            }`}
-          >
-            {opt.label}
-          </button>
+          />
         ))}
       </div>
 
-      {/* Missable Entries */}
       <div className="space-y-3">
         {filtered.map((entry) => {
           const meta = MISSABLE_META[entry.classification];
           const conf = CONFIDENCE_META[entry.confidence];
           const isSafe = entry.classification === 'safe_post_game';
           return (
-            <div key={entry.id} className="hud-panel rounded-[26px] p-5 space-y-3">
+            <div key={entry.id} className="glass-card p-5 space-y-3.5">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
                   <div className="flex flex-wrap items-center gap-1.5">
@@ -158,35 +144,33 @@ export function MissablesView({
                 )}
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 text-xs">
-                <div className="hud-well rounded-2xl p-3">
-                  <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">What Can Be Missed</div>
-                  <p className="mt-1 text-slate-600 dark:text-slate-300 leading-relaxed">{entry.whatCanBeMissed}</p>
+              <div className="grid grid-cols-1 gap-2.5 text-xs">
+                <div className="glass-well rounded-2xl p-3.5">
+                  <div className="text-[11px] font-semibold text-[var(--text-muted)]">What Can Be Missed</div>
+                  <p className="mt-1 text-[var(--text-secondary)] leading-relaxed">{entry.whatCanBeMissed}</p>
                 </div>
-                <div className="hud-well rounded-2xl p-3">
-                  <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">When Unavailable</div>
-                  <p className="mt-1 text-slate-600 dark:text-slate-300 leading-relaxed">{entry.whenUnavailable}</p>
+                <div className="glass-well rounded-2xl p-3.5">
+                  <div className="text-[11px] font-semibold text-[var(--text-muted)]">When Unavailable</div>
+                  <p className="mt-1 text-[var(--text-secondary)] leading-relaxed">{entry.whenUnavailable}</p>
                 </div>
-                <div className="hud-well rounded-2xl p-3">
-                  <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">How To Prevent</div>
-                  <p className="mt-1 text-slate-600 dark:text-slate-300 leading-relaxed">{entry.howToPrevent}</p>
+                <div className="glass-well rounded-2xl p-3.5">
+                  <div className="text-[11px] font-semibold text-[var(--text-muted)]">How To Prevent</div>
+                  <p className="mt-1 text-[var(--text-secondary)] leading-relaxed">{entry.howToPrevent}</p>
                 </div>
               </div>
 
               {entry.disputeExplanation && (
-                <div className="rounded-2xl border border-orange-500/25 bg-orange-500/10 p-3 text-xs text-orange-900 dark:text-orange-200 leading-relaxed">
-                  <strong>Why Disputed / Community Context:</strong> {entry.disputeExplanation}
+                <div className="rounded-2xl border border-orange-500/25 bg-orange-500/10 p-3.5 text-xs text-orange-900 dark:text-orange-200 leading-relaxed">
+                  <strong>Community Context:</strong> {entry.disputeExplanation}
                 </div>
               )}
 
-              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
-                <span>
-                  Post-game recoverable:{' '}
-                  <strong className={entry.postGameRecoverable ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}>
-                    {entry.postGameRecoverable ? 'Yes' : 'No'}
-                  </strong>
-                  {entry.saveRecommendation && ` · ${entry.saveRecommendation}`}
-                </span>
+              <div className="text-xs text-[var(--text-muted)]">
+                Post-game recoverable:{' '}
+                <strong className={entry.postGameRecoverable ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}>
+                  {entry.postGameRecoverable ? 'Yes' : 'No'}
+                </strong>
+                {entry.saveRecommendation && ` · ${entry.saveRecommendation}`}
               </div>
 
               {(entry.relatedTrophyIds.length > 0 || entry.relatedChecklistIds.length > 0) && (
@@ -198,9 +182,9 @@ export function MissablesView({
                       <button
                         key={tid}
                         onClick={() => onJumpToTrophy(tid)}
-                        className="hud-btn inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium"
+                        className="glass-pill inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium"
                       >
-                        <Trophy className="h-3 w-3 text-amber-500" />
+                        <Trophy className="h-3.5 w-3.5 text-amber-500" />
                         {t.name}
                       </button>
                     );
@@ -212,9 +196,9 @@ export function MissablesView({
                       <button
                         key={cid}
                         onClick={() => onJumpToChecklist(cid)}
-                        className="hud-btn inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium"
+                        className="glass-pill inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium"
                       >
-                        <CheckSquare className="h-3 w-3 text-rose-500" />
+                        <CheckSquare className="h-3.5 w-3.5 text-rose-500" />
                         {c.name}
                       </button>
                     );

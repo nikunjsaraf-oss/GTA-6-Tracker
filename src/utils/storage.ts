@@ -90,12 +90,16 @@ export function createInitialState(): TrackerState {
     customPins: [],
     pinOverrides: {},
     hiddenPinIds: [],
+    fastEstimateOverrides: {},
+    snoozedTaskIds: [],
+    fastCurrentRegion: 'Leonida Keys',
   };
 }
 
 const VALID_PIN_CATEGORIES = new Set([
-  'vault', 'small_bank', 'drone', 'garage', 'shooting', 'yoga', 'gang', 'secret',
-  'waink', 'flamingo', 'card', 'underwater', 'stunt', 'dropoff', 'encounter', 'collectible', 'custom',
+  'vault', 'small_bank', 'payday', 'gang', 'dropoff', 'drone', 'shooting', 'yoga', 'stunt', 'race',
+  'garage', 'safehouse', 'shop', 'weapon', 'landmark', 'waink', 'flamingo', 'card', 'meteorite',
+  'doubloon', 'underwater', 'street_art', 'legendary_animal', 'collectible', 'encounter', 'secret', 'custom',
 ]);
 const VALID_PIN_SHAPES = new Set(['circle', 'square', 'diamond']);
 const HEX_COLOR_RE = /^#[0-9a-fA-F]{3,8}$/;
@@ -349,6 +353,35 @@ export function sanitizeAndMergeState(input: unknown): TrackerState {
   base.pinOverrides = sanitizePinOverrides(obj.pinOverrides);
   if (Array.isArray(obj.hiddenPinIds)) {
     base.hiddenPinIds = obj.hiddenPinIds.filter((id): id is string => typeof id === 'string').slice(0, 500);
+  }
+
+  // Fast 100% overrides, snoozes & region (sanitized against prototype pollution & NaN)
+  const validRegions = new Set([
+    'Leonida Keys', 'Port Gellhorn', 'Vice City', 'Kelly County', 'Balsero', 'Ambrosia', 'Moreau', 'Statewide',
+  ]);
+  const validChecklistIds = new Set(CHECKLIST_ITEMS.map((c) => c.id));
+  const cleanOverrides: Record<string, number> = {};
+  if (obj.fastEstimateOverrides && typeof obj.fastEstimateOverrides === 'object' && !Array.isArray(obj.fastEstimateOverrides)) {
+    for (const [k, v] of Object.entries(obj.fastEstimateOverrides as Record<string, unknown>).slice(0, 100)) {
+      if (k === '__proto__' || k === 'constructor' || k === 'prototype') continue;
+      if (!validChecklistIds.has(k)) continue;
+      if (typeof v === 'number' && Number.isFinite(v) && v >= 1) {
+        cleanOverrides[k] = Math.max(1, Math.min(10_000, Math.round(v)));
+      }
+    }
+  }
+  base.fastEstimateOverrides = cleanOverrides;
+
+  if (Array.isArray(obj.snoozedTaskIds)) {
+    base.snoozedTaskIds = Array.from(
+      new Set(
+        obj.snoozedTaskIds
+          .filter((id): id is string => typeof id === 'string' && validChecklistIds.has(id))
+      )
+    ).slice(0, 100);
+  }
+  if (typeof obj.fastCurrentRegion === 'string' && validRegions.has(obj.fastCurrentRegion)) {
+    base.fastCurrentRegion = obj.fastCurrentRegion as TrackerState['fastCurrentRegion'];
   }
 
   base.lastSavedAt =

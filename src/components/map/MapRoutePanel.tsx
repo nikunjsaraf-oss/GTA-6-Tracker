@@ -1,11 +1,6 @@
 /*
  * ============================================================================
- * FILE: src/components/map/MapRoutePanel.tsx — Step-by-Step Map Route Guide
- * ============================================================================
- * In plain English:
- *   When you activate a route (like Vault Loop or a custom category route),
- *   this panel shows the ordered list of stops, total estimated miles, and lets
- *   you check off each stop as you finish it in the game.
+ * FILE: src/components/map/MapRoutePanel.tsx — Liquid Glass Route Builder
  * ============================================================================
  */
 import { Check, MapPin, Navigation, Route, Trash2, X } from 'lucide-react';
@@ -38,10 +33,15 @@ interface MapRoutePanelProps {
 const ROUTEABLE_CATS: MapPinCategory[] = [
   'vault',
   'small_bank',
+  'payday',
   'drone',
   'garage',
+  'safehouse',
   'shooting',
   'gang',
+  'yoga',
+  'race',
+  'weapon',
   'secret',
   'custom',
 ];
@@ -76,15 +76,15 @@ export function MapRoutePanel({
 
   return (
     <div
-      className="absolute top-14 right-3 z-[530] w-[calc(100%-1.5rem)] sm:w-80 max-h-[calc(100%-4.5rem)] flex flex-col hud-panel-strong rounded-2xl border border-white/20 shadow-2xl overflow-hidden animate-fade-up"
+      className="absolute top-14 right-3 z-[530] w-[calc(100%-1.5rem)] sm:w-80 max-h-[calc(100%-5rem)] flex flex-col liquid-glass-sheet rounded-[26px] overflow-hidden text-[var(--text-primary)] animate-fade-up"
       aria-label="Route Planner"
     >
-      <div className="flex items-center justify-between px-4 py-2.5 border-b border-white/10">
+      <div className="flex items-center justify-between px-4 py-3 border-b border-[var(--border-hairline)]">
         <div className="flex items-center gap-2">
-          <Route className="h-4 w-4 text-amber-400" />
-          <span className="text-xs font-bold uppercase tracking-wide">Auto-Route Builder</span>
+          <Route className="h-4 w-4 text-amber-500" />
+          <span className="text-sm font-bold tracking-tight">Route Builder</span>
           {remaining.length > 0 && (
-            <span className="rounded-full bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-bold text-amber-300 tabular-nums">
+            <span className="rounded-full bg-amber-500/18 px-2 py-0.5 text-[10px] font-bold text-amber-600 dark:text-amber-300 tabular-nums">
               {remaining.length} left
             </span>
           )}
@@ -93,14 +93,14 @@ export function MapRoutePanel({
           {routeOrderedPins.length > 0 && (
             <button
               onClick={onClearRoute}
-              className="inline-flex items-center gap-1 rounded-full px-2 py-1 text-[10px] font-semibold text-rose-300 hover:bg-rose-500/20 transition"
+              className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold text-rose-500 hover:bg-rose-500/12"
             >
               <Trash2 className="h-3 w-3" /> Clear
             </button>
           )}
           <button
             onClick={onClose}
-            className="rounded-full p-1 text-slate-400 hover:bg-white/10 hover:text-white transition"
+            className="rounded-full p-1.5 glass-well text-[var(--text-muted)] hover:text-[var(--text-primary)]"
             aria-label="Close route planner"
           >
             <X className="h-4 w-4" />
@@ -108,29 +108,19 @@ export function MapRoutePanel({
         </div>
       </div>
 
-      <div className="overflow-y-auto p-3 space-y-3 text-xs">
-        {/* Quick Presets */}
-        <div className="grid grid-cols-2 gap-1.5">
-          <button
-            onClick={() => onLoadPreset('vault')}
-            className="hud-btn rounded-xl py-1.5 text-[11px] font-semibold text-amber-300 hover:bg-amber-500/15 transition"
-          >
-            ⚡ Vault Loop (8)
+      <div className="overflow-y-auto p-3.5 space-y-3 text-xs pwa-scroll-contain">
+        <div className="grid grid-cols-2 gap-2">
+          <button onClick={() => onLoadPreset('vault')} className="glass-pill py-2 text-xs font-semibold text-amber-600 dark:text-amber-300">
+            Vault Loop (8)
           </button>
-          <button
-            onClick={() => onLoadPreset('drone')}
-            className="hud-btn rounded-xl py-1.5 text-[11px] font-semibold text-pink-300 hover:bg-pink-500/15 transition"
-          >
-            🛸 Drone Loop (14)
+          <button onClick={() => onLoadPreset('drone')} className="glass-pill py-2 text-xs font-semibold text-pink-600 dark:text-pink-300">
+            Drone Loop (14)
           </button>
         </div>
 
-        {/* Category toggles */}
         <div>
-          <div className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-            Include categories
-          </div>
-          <div className="flex flex-wrap gap-1">
+          <div className="mb-1.5 text-[11px] font-semibold text-[var(--text-muted)]">Include categories</div>
+          <div className="flex flex-wrap gap-1.5">
             {ROUTEABLE_CATS.map((cat) => {
               const active = routeCategories.includes(cat);
               const meta = PIN_CATEGORY_META[cat];
@@ -138,10 +128,10 @@ export function MapRoutePanel({
                 <button
                   key={cat}
                   onClick={() => onToggleRouteCategory(cat)}
-                  className={`rounded-full px-2.5 py-1 text-[10px] font-semibold border transition ${
+                  className={`rounded-full px-2.5 py-1 text-[11px] font-semibold border transition ${
                     active
-                      ? 'border-amber-400/60 bg-amber-500/25 text-white'
-                      : 'border-white/10 bg-white/5 text-slate-400 hover:text-white'
+                      ? 'glass-primary border-transparent'
+                      : 'glass-well text-[var(--text-secondary)]'
                   }`}
                 >
                   {meta.short}
@@ -151,145 +141,116 @@ export function MapRoutePanel({
           </div>
         </div>
 
-        {/* Options */}
         <div className="grid grid-cols-2 gap-2">
           <label className="space-y-1">
-            <span className="block text-[10px] font-semibold text-slate-400">Order</span>
+            <span className="block text-[11px] font-medium text-[var(--text-muted)]">Order</span>
             <select
               value={strategy}
               onChange={(e) => onStrategyChange(e.target.value as RouteStrategy)}
-              className="hud-well w-full rounded-xl px-2 py-1.5 text-[11px] outline-none"
+              className="glass-well w-full rounded-xl px-2.5 py-2 text-xs outline-none"
             >
               <option value="nearest">Nearest first</option>
-              <option value="region">Group by region</option>
+              <option value="region">By region</option>
             </select>
           </label>
           <label className="space-y-1">
-            <span className="block text-[10px] font-semibold text-slate-400">Max stops</span>
+            <span className="block text-[11px] font-medium text-[var(--text-muted)]">Max stops</span>
             <select
               value={maxStops === null ? 'all' : String(maxStops)}
-              onChange={(e) =>
-                onMaxStopsChange(e.target.value === 'all' ? null : Number(e.target.value))
-              }
-              className="hud-well w-full rounded-xl px-2 py-1.5 text-[11px] outline-none"
+              onChange={(e) => onMaxStopsChange(e.target.value === 'all' ? null : Number(e.target.value))}
+              className="glass-well w-full rounded-xl px-2.5 py-2 text-xs outline-none"
             >
               <option value="25">25 stops</option>
               <option value="50">50 stops</option>
               <option value="100">100 stops</option>
-              <option value="all">Unlimited</option>
+              <option value="all">All</option>
             </select>
           </label>
         </div>
 
         <label className="block space-y-1">
-          <span className="block text-[10px] font-semibold text-slate-400">Starting point</span>
+          <span className="block text-[11px] font-medium text-[var(--text-muted)]">Start from</span>
           <select
             value={startMode}
-            onChange={(e) =>
-              onStartModeChange(e.target.value as 'first' | 'center' | 'custom')
-            }
-            className="hud-well w-full rounded-xl px-2 py-1.5 text-[11px] outline-none"
+            onChange={(e) => onStartModeChange(e.target.value as 'first' | 'center' | 'custom')}
+            className="glass-well w-full rounded-xl px-2.5 py-2 text-xs outline-none"
           >
             <option value="first">First stop</option>
-            <option value="center">Current map center</option>
+            <option value="center">Map center</option>
             {customStartPoint && (
-              <option value="custom">
-                Custom ({Math.round(customStartPoint.x)}, {Math.round(customStartPoint.y)})
-              </option>
+              <option value="custom">Custom ({Math.round(customStartPoint.x)}, {Math.round(customStartPoint.y)})</option>
             )}
           </select>
         </label>
 
-        <label className="flex items-center gap-2 text-[11px] text-slate-300 cursor-pointer">
+        <label className="flex items-center gap-2 text-xs text-[var(--text-secondary)] cursor-pointer">
           <input
             type="checkbox"
             checked={autoOpenNext}
             onChange={(e) => onAutoOpenNextChange(e.target.checked)}
-            className="rounded accent-amber-400"
+            className="accent-[var(--accent-primary)]"
           />
-          Auto-open next stop popup
+          Auto-open next stop
         </label>
 
-        {/* Active route summary & ordered list */}
         {routeOrderedPins.length === 0 ? (
-          <div className="rounded-xl bg-white/5 border border-white/10 p-3 text-center text-[11px] text-slate-400">
-            Select a preset or category above — or right-click any spot on the map and choose{' '}
-            <strong className="text-slate-200">Start route from here</strong>.
+          <div className="glass-well rounded-2xl p-3.5 text-center text-xs text-[var(--text-muted)]">
+            Choose a preset or category above to build an optimized route.
           </div>
         ) : (
           <div className="space-y-2">
-            <div className="flex items-center justify-between rounded-xl bg-amber-500/10 border border-amber-500/25 px-3 py-2 text-[11px]">
-              <span className="font-semibold text-amber-200 inline-flex items-center gap-1.5">
-                <Navigation className="h-3.5 w-3.5" />
-                {routeOrderedPins.length} stops
+            <div className="flex items-center justify-between rounded-2xl bg-amber-500/12 border border-amber-500/25 px-3 py-2 text-xs">
+              <span className="font-semibold text-amber-700 dark:text-amber-300 inline-flex items-center gap-1.5">
+                <Navigation className="h-3.5 w-3.5" /> {routeOrderedPins.length} stops
               </span>
-              <span className="tabular-nums font-bold text-amber-300">
+              <span className="tabular-nums font-bold text-amber-700 dark:text-amber-300">
                 ~{routeTotalMiles.toFixed(1)} mi ({totalKm.toFixed(1)} km)
               </span>
             </div>
 
-            <div className="max-h-52 overflow-y-auto space-y-1 pr-0.5">
+            <div className="max-h-52 overflow-y-auto space-y-1.5 pr-0.5">
               {routeOrderedPins.map((pin, idx) => {
                 const done = routeCompletedIds.includes(pin.id);
                 const isNext = pin.id === nextStopId;
                 return (
                   <div
                     key={pin.id}
-                    className={`flex items-center gap-2 rounded-xl px-2 py-1.5 border transition ${
+                    className={`flex items-center gap-2 rounded-2xl px-2.5 py-2 border transition ${
                       isNext
-                        ? 'border-emerald-400/50 bg-emerald-500/15'
+                        ? 'border-emerald-500/35 bg-emerald-500/12'
                         : done
-                          ? 'border-white/5 bg-white/[0.02] opacity-55'
-                          : 'border-white/8 bg-white/5'
+                          ? 'border-[var(--border-hairline)] opacity-50'
+                          : 'glass-well'
                     }`}
                   >
                     <button
                       onClick={() => onFocusStop(pin)}
-                      className={`h-5 w-5 rounded-full text-[10px] font-bold flex items-center justify-center shrink-0 ${
-                        isNext
-                          ? 'bg-amber-400 text-slate-950'
-                          : done
-                            ? 'bg-emerald-600 text-white'
-                            : 'bg-indigo-600 text-white'
+                      className={`h-6 w-6 rounded-full text-[11px] font-bold flex items-center justify-center shrink-0 ${
+                        isNext ? 'bg-amber-400 text-slate-950' : done ? 'bg-emerald-500 text-white' : 'bg-[var(--accent-primary)] text-white'
                       }`}
                     >
                       {done ? '✓' : idx + 1}
                     </button>
-                    <button
-                      onClick={() => onFocusStop(pin)}
-                      className="flex-1 min-w-0 text-left"
-                    >
-                      <span
-                        className={`block truncate text-[11px] font-semibold ${
-                          done ? 'line-through text-slate-400' : ''
-                        }`}
-                      >
+                    <button onClick={() => onFocusStop(pin)} className="flex-1 min-w-0 text-left">
+                      <span className={`block truncate text-xs font-semibold ${done ? 'line-through text-[var(--text-muted)]' : ''}`}>
                         {pin.title}
                       </span>
-                      <span className="block truncate text-[9.5px] text-slate-400">
+                      <span className="block truncate text-[10px] text-[var(--text-muted)]">
                         {pin.region ?? PIN_CATEGORY_META[pin.category].short}
-                        {isNext ? ' · Next stop' : ''}
+                        {isNext ? ' · Next' : ''}
                       </span>
                     </button>
-                    <button
-                      onClick={() => onFocusStop(pin)}
-                      className="p-1 text-slate-400 hover:text-white"
-                      title="Jump to stop"
-                      aria-label="Jump to stop"
-                    >
-                      <MapPin className="h-3 w-3" />
+                    <button onClick={() => onFocusStop(pin)} className="p-1 text-[var(--text-muted)] hover:text-[var(--text-primary)]" aria-label="Jump to stop">
+                      <MapPin className="h-3.5 w-3.5" />
                     </button>
                     <button
                       onClick={() => onFinishStop(pin)}
-                      className={`rounded-md p-1 transition ${
-                        done
-                          ? 'bg-emerald-600 text-white'
-                          : 'bg-white/10 text-slate-300 hover:bg-emerald-600 hover:text-white'
+                      className={`rounded-full p-1 transition ${
+                        done ? 'bg-emerald-500 text-white' : 'glass-well text-[var(--text-secondary)] hover:bg-emerald-500 hover:text-white'
                       }`}
-                      title={done ? 'Undo route stop' : 'Finish this stop'}
                       aria-label={done ? 'Undo route stop' : 'Finish this stop'}
                     >
-                      <Check className="h-3 w-3" />
+                      <Check className="h-3.5 w-3.5" />
                     </button>
                   </div>
                 );

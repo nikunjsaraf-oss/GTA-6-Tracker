@@ -47,5 +47,17 @@ jobs:
       - name: Run regression tests
         run: npm test
 
+      - name: Run Vitest unit, fuzz & component tests with coverage
+        run: npm run test:coverage
+
       - name: Build application
         run: npm run build
+
+      - name: Run performance & bundle budget benchmarks
+        run: npm run bench
+
+      - name: Install Playwright browsers (Chromium, WebKit, Firefox)
+        run: npx playwright install --with-deps chromium webkit firefox
+
+      - name: Run Playwright E2E & axe accessibility suite
+        run: npm run test:e2e

@@ -74,6 +74,7 @@ export type VisualThemeId =
 
 export type NavSection =
   | 'dashboard'
+  | 'fast'
   | 'checklist'
   | 'trophies'
   | 'map'
@@ -86,23 +87,35 @@ export type NavSection =
   | 'legal'
   | 'gallery';
 
+export type TaskDifficulty = 'easy' | 'medium' | 'hard';
+
 export type MapPinCategory =
   | 'vault'
   | 'small_bank'
+  | 'payday'
+  | 'gang'
+  | 'dropoff'
   | 'drone'
-  | 'garage'
   | 'shooting'
   | 'yoga'
-  | 'gang'
-  | 'secret'
+  | 'stunt'
+  | 'race'
+  | 'garage'
+  | 'safehouse'
+  | 'shop'
+  | 'weapon'
+  | 'landmark'
   | 'waink'
   | 'flamingo'
   | 'card'
+  | 'meteorite'
+  | 'doubloon'
   | 'underwater'
-  | 'stunt'
-  | 'dropoff'
-  | 'encounter'
+  | 'street_art'
+  | 'legendary_animal'
   | 'collectible'
+  | 'encounter'
+  | 'secret'
   | 'custom';
 
 export type MapPinShape = 'circle' | 'square' | 'diamond';
@@ -124,6 +137,7 @@ export interface MapPin {
   confidence?: 'verified' | 'approximate';
   sourceUrls?: string[];
   gameVersion?: string;
+  lastVerified?: string; // ISO date YYYY-MM-DD
   isCustom?: boolean;
   icon?: string;
   color?: string;
@@ -214,6 +228,7 @@ export interface ChecklistItem {
   officialOrder: number;
   regions: RegionTag[];
   estimatedMinutes?: number;
+  difficulty?: TaskDifficulty;
   relatedTrophyIds: string[];
   subItems?: ChecklistSubItem[];
   confidence: ConfidenceLabel;
@@ -368,4 +383,10 @@ export interface TrackerState {
   customPins: MapPin[];
   pinOverrides: Record<string, { x: number; y: number }>;
   hiddenPinIds: string[];
+  /** User-customized estimated completion minutes per checklist item ID (Fast 100% tab). */
+  fastEstimateOverrides?: Record<string, number>;
+  /** Snoozed/skipped checklist item IDs hidden from the active Fast 100% queue. */
+  snoozedTaskIds?: string[];
+  /** Current region/county used to estimate travel overhead in Fast 100%. */
+  fastCurrentRegion?: RegionTag;
 }

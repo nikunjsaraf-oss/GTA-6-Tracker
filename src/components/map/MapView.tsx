@@ -20,6 +20,7 @@ import 'leaflet/dist/leaflet.css';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Check,
+  ChevronDown,
   Copy,
   Download,
   Layers,
@@ -45,7 +46,6 @@ import {
 } from '../../data/counties';
 import {
   buildAutoRoute,
-  clusterPins,
   computeOverlapOffsets,
   CUSTOM_PIN_COLORS,
   CUSTOM_PIN_ICONS,
@@ -53,7 +53,6 @@ import {
   DRONE_ROUTE_PIN_IDS,
   loadMapPrefs,
   MAP_HEIGHT,
-  MAP_REGION_PRESETS,
   MAP_WIDTH,
   type MapBaseStyle,
   type MapPreferences,
@@ -64,8 +63,21 @@ import {
   VAULT_ROUTE_PIN_IDS,
 } from '../../data/mapPins';
 import type { MapPin as MapPinType, MapPinCategory, MapPinShape, TrackerState } from '../../types';
+import {
+  buildGtadbTileUrl,
+  buildWorkerQuadtree,
+  type ClusterResultItem,
+  MAP_TILE_BOUNDS,
+  type MapLayerPreset,
+  runFilterAndClusterPipeline,
+  type WorkerPinRecord,
+} from '../../utils/mapPipeline';
+import type { BoundingBox, Quadtree } from '../../utils/spatialIndex';
+import { prefetchBaseTiles, prefetchRegionAndAdjacentZoom } from '../../utils/tilePrefetch';
+import type { ClusterWorkerResponse } from '../../workers/cluster.worker';
 import { MapRoutePanel } from './MapRoutePanel';
 import { MapSidebar } from './MapSidebar';
+import { GlassBottomSheet, GlassChip, triggerHaptic } from '../ui/LiquidGlass';
 
 interface MapViewProps {
   state: TrackerState;
@@ -91,16 +103,24 @@ interface MapViewProps {
 
 const ALL_CATEGORIES = Object.keys(PIN_CATEGORY_META) as MapPinCategory[];
 const PX_PER_MILE = 48;
+const COUNTY_STORAGE_KEY = 'gta6-map-county-v1';
 
-// Exact CC BY 4.0 tile coverage bounds from rolux/gtadb.org (maps/tiles/6/day/{z}/{z},{y},{x}.jpg)
-const GTADB_TILE_BOUNDS: Record<number, { minX: number; maxX: number; minY: number; maxY: number }> = {
-  0: { minX: 0, maxX: 2, minY: 0, maxY: 3 },
-  1: { minX: 1, maxX: 5, minY: 1, maxY: 6 },
-  2: { minX: 2, maxX: 10, minY: 2, maxY: 12 },
-  3: { minX: 4, maxX: 20, minY: 4, maxY: 25 },
-  4: { minX: 8, maxX: 41, minY: 8, maxY: 51 },
-  5: { minX: 17, maxX: 83, minY: 17, maxY: 103 },
-};
+// Quick thumb-zone category chips (long-press any chip to solo it)
+const CHIP_RAIL_CATEGORIES: MapPinCategory[] = [
+  'vault',
+  'small_bank',
+  'payday',
+  'gang',
+  'drone',
+  'yoga',
+  'stunt',
+  'garage',
+  'weapon',
+  'waink',
+  'landmark',
+  'shop',
+  'secret',
+];
 
 const OCEAN_TILE_DATA_URI =
   "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='256' height='256'%3E%3Crect width='256' height='256' fill='%232f90ae'/%3E%3C/svg%3E";
@@ -156,11 +176,48 @@ function getBaseFilter(style: MapBaseStyle, zoomLevel: number): string {
   return 'contrast(1.02) saturate(1.02)';
 }
 
-function getClusterColor(count: number): { bg: string; text: string } {
-  if (count >= 20) return { bg: '#8b5cf6', text: '#ffffff' }; // violet
-  if (count >= 10) return { bg: '#ec4899', text: '#ffffff' }; // magenta
-  if (count >= 5) return { bg: '#f97316', text: '#ffffff' }; // orange
-  return { bg: '#eab308', text: '#0f172a' }; // yellow
+const DISTRICT_LABELS: [string, number, number, boolean][] = [
+  ['MOREAU', 415, 255, true],
+  ['MILLPORT', 488, 295, false],
+  ['WANING SANDS', 530, 355, false],
+  ['AMBROSIA', 436, 378, true],
+  ['BELVILLE', 484, 422, false],
+  ['DRAPER ISLAND', 274, 338, false],
+  ['PORT GELLHORN', 310, 392, true],
+  ['KELLY COUNTY', 370, 420, false],
+  ['BUCKSKIN SWAMP', 392, 470, false],
+  ['BALSERO', 442, 486, false],
+  ['CAPRI', 312, 504, false],
+  ['VICE CITY', 494, 514, true],
+  ['VCIA', 428, 540, false],
+  ['VICE BEACH', 562, 485, false],
+  ['OCEAN BEACH', 566, 526, false],
+  ['DALTON ISLAND', 568, 560, false],
+  ['PEACOCK BAY', 488, 588, false],
+  ['WATSON BAY', 370, 622, false],
+  ['HAMLET', 428, 616, false],
+  ['KEY LENTO', 432, 686, true],
+  ['MILE ZERO', 298, 708, true],
+];
+
+function getVibrantClusterColor(count: number, dominantColor: string): string {
+  // Neutral slate (#64748b shop-heavy clusters) gets vibrant density coloring
+  if (dominantColor && dominantColor.toLowerCase() !== '#64748b') return dominantColor;
+  if (count >= 20) return '#8b5cf6';
+  if (count >= 10) return '#ec4899';
+  if (count >= 5) return '#f97316';
+  return '#eab308';
+}
+
+function getClusterSvgRing(count: number, completedCount: number, size: number, accent: string): string {
+  if (count <= 0 || completedCount <= 0) return '';
+  const r = size / 2 - 2;
+  const circ = 2 * Math.PI * r;
+  const pct = Math.min(1, completedCount / count);
+  return `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" style="position:absolute;inset:0;transform:rotate(-90deg);pointer-events:none;" aria-hidden="true">
+    <circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="rgba(255,255,255,0.28)" stroke-width="2.5" />
+    <circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="${pct >= 1 ? '#10b981' : accent}" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="${circ}" stroke-dashoffset="${circ * (1 - pct)}" />
+  </svg>`;
 }
 
 export function MapView({
@@ -191,15 +248,20 @@ export function MapView({
   const canvasRendererRef = useRef<L.Canvas | null>(null);
   const routeLayerRef = useRef<L.LayerGroup | null>(null);
   const measureLayerRef = useRef<L.LayerGroup | null>(null);
+  const labelLayerRef = useRef<L.LayerGroup | null>(null);
   const vectorLayerRef = useRef<L.SVGOverlay | null>(null);
   const tileLayerRef = useRef<L.TileLayer | null>(null);
+  const underlayTileLayerRef = useRef<L.TileLayer | null>(null);
   const pinImportRef = useRef<HTMLInputElement>(null);
+  const clusterWorkerRef = useRef<Worker | null>(null);
+  const fallbackTreeRef = useRef<Quadtree<WorkerPinRecord> | null>(null);
+  const queryReqIdRef = useRef(0);
+  const cameraTimerRef = useRef<number | null>(null);
 
   const [prefs, setPrefs] = useState<MapPreferences>(() => loadMapPrefs());
-  const [sidebarOpen, setSidebarOpen] = useState(() =>
-    typeof window !== 'undefined' ? window.innerWidth >= 1024 : true
-  );
+  const [sidebarOpen, setSidebarOpen] = useState(false);
   const [sidebarMode, setSidebarMode] = useState<'explore' | 'routes'>('explore');
+  const [countyPickerOpen, setCountyPickerOpen] = useState(false);
   const [layersPopoverOpen, setLayersPopoverOpen] = useState(false);
   const [morePopoverOpen, setMorePopoverOpen] = useState(false);
 
@@ -210,17 +272,26 @@ export function MapView({
   const [moveMode, setMoveMode] = useState(false);
   const [measureMode, setMeasureMode] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
-  const [activeRegion, setActiveRegion] = useState('all');
   const [activeCounty, setActiveCounty] = useState<string>(() => {
     try {
       const c = new URLSearchParams(window.location.search).get('county');
       if (c && LEONIDA_COUNTIES.some((lc) => lc.id === c)) return c;
+      const saved = window.localStorage.getItem(COUNTY_STORAGE_KEY);
+      if (saved && LEONIDA_COUNTIES.some((lc) => lc.id === saved)) return saved;
     } catch {
       // ignore
     }
     return 'all';
   });
   const [zoomLevel, setZoomLevel] = useState(0);
+  const [viewportBounds, setViewportBounds] = useState<BoundingBox | null>(null);
+  const [pipelineOut, setPipelineOut] = useState<{
+    singleIds: string[];
+    clusters: ClusterResultItem[];
+    totalFiltered: number;
+    culledCount: number;
+    elapsedMs: number;
+  }>({ singleIds: [], clusters: [], totalFiltered: 0, culledCount: 0, elapsedMs: 0 });
   const [measurePts, setMeasurePts] = useState<{ x: number; y: number }[]>([]);
   const [selectedPinId, setSelectedPinId] = useState<string | null>(null);
   const [revealedSpoilerPinIds, setRevealedSpoilerPinIds] = useState<string[]>([]);
@@ -280,28 +351,97 @@ export function MapView({
     return false;
   };
 
-  const visiblePins = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return allPins.filter((pin) => {
-      if (!activeCategories.includes(pin.category)) return false;
-      if (activeCounty !== 'all' && getCountyForPin(pin) !== activeCounty) return false;
-      if (hideCompleted && isPinCompleted(pin, state)) return false;
-      if (q && !`${pin.title} ${pin.region ?? ''} ${pin.notes ?? ''}`.toLowerCase().includes(q)) {
-        return false;
-      }
-      return true;
+  const allPinsById = useMemo(() => {
+    const map = new Map<string, MapPinType>();
+    for (const p of allPins) map.set(p.id, p);
+    return map;
+  }, [allPins]);
+
+  const pinCountyMap = useMemo(() => {
+    const map = new Map<string, string | null>();
+    for (const p of allPins) map.set(p.id, getCountyForPin(p));
+    return map;
+  }, [allPins]);
+
+  const countyScopedPins = useMemo(() => {
+    if (activeCounty === 'all') return allPins;
+    return allPins.filter((p) => pinCountyMap.get(p.id) === activeCounty);
+  }, [allPins, activeCounty, pinCountyMap]);
+
+  const activeCountyDef = useMemo(
+    () => (activeCounty === 'all' ? null : LEONIDA_COUNTIES.find((c) => c.id === activeCounty) ?? null),
+    [activeCounty]
+  );
+
+  // Pre-flattened records sent to the Web Worker once per dataset/completion update
+  const workerPins = useMemo<WorkerPinRecord[]>(() => {
+    return allPins.map((pin) => {
+      const done = isPinCompleted(pin, state);
+      const meta = PIN_CATEGORY_META[pin.category];
+      const masked = isPinSpoilerMasked(pin);
+      const searchText = masked
+        ? `${pin.region ?? ''} ${meta.label}`.toLowerCase()
+        : `${pin.title} ${pin.region ?? ''} ${pin.notes ?? ''} ${meta.label}`.toLowerCase();
+      return {
+        id: pin.id,
+        x: pin.x,
+        y: pin.y,
+        category: pin.category,
+        county: pinCountyMap.get(pin.id) ?? null,
+        completed: done,
+        searchText,
+        color: done ? '#10b981' : safeHexColor(pin.color, meta.color),
+      };
     });
-  }, [allPins, activeCategories, activeCounty, hideCompleted, search, state]);
+  }, [allPins, state, pinCountyMap, revealedSpoilerPinIds]);
 
   const countyCounts = useMemo(() => {
     const counts: Record<string, number> = { all: allPins.length };
-    for (const c of LEONIDA_COUNTIES) counts[c.id] = 0;
-    for (const p of allPins) {
-      const cid = getCountyForPin(p);
-      if (cid) counts[cid] = (counts[cid] ?? 0) + 1;
+    const doneCounts: Record<string, number> = { all: 0 };
+    for (const c of LEONIDA_COUNTIES) {
+      counts[c.id] = 0;
+      doneCounts[c.id] = 0;
     }
-    return counts;
-  }, [allPins]);
+    for (const wp of workerPins) {
+      if (wp.completed) doneCounts.all += 1;
+      if (wp.county) {
+        counts[wp.county] = (counts[wp.county] ?? 0) + 1;
+        if (wp.completed) doneCounts[wp.county] = (doneCounts[wp.county] ?? 0) + 1;
+      }
+    }
+    return { total: counts, done: doneCounts };
+  }, [allPins.length, workerPins]);
+
+  // Spawn dedicated module Web Worker for off-thread Quadtree culling + clustering
+  useEffect(() => {
+    fallbackTreeRef.current = buildWorkerQuadtree(workerPins);
+    if (typeof Worker === 'undefined') return;
+    let worker = clusterWorkerRef.current;
+    if (!worker) {
+      try {
+        worker = new Worker(new URL('../../workers/cluster.worker.ts', import.meta.url), {
+          type: 'module',
+        });
+        worker.onmessage = (ev: MessageEvent<ClusterWorkerResponse>) => {
+          const data = ev.data;
+          if (!data || data.type !== 'RESULT') return;
+          if (data.requestId !== queryReqIdRef.current) return;
+          setPipelineOut(data.result);
+        };
+        clusterWorkerRef.current = worker;
+      } catch {
+        return;
+      }
+    }
+    worker.postMessage({ type: 'LOAD_PINS', version: Date.now(), pins: workerPins });
+  }, [workerPins]);
+
+  useEffect(() => {
+    return () => {
+      clusterWorkerRef.current?.terminate();
+      clusterWorkerRef.current = null;
+    };
+  }, []);
 
   // Dynamic Route Computation
   const { ordered: routeOrderedPins, totalMiles: routeTotalMiles } = useMemo(() => {
@@ -351,6 +491,18 @@ export function MapView({
 
   const toLatLng = (x: number, y: number): L.LatLngExpression => [MAP_HEIGHT - y, x];
 
+  // Focus a pin cleanly above the mobile bottom sheet (~27% from top instead of hidden behind sheet)
+  const focusPinAboveSheet = (pin: MapPinType, targetZoom: number, duration = 0.45) => {
+    const map = mapRef.current;
+    if (!map) return;
+    const z = Math.max(0, Math.min(5, targetZoom));
+    const containerH = containerRef.current?.clientHeight ?? 600;
+    const latLng = toLatLng(pin.x, pin.y);
+    const pinPt = map.project(latLng, z);
+    const shiftedCenter = map.unproject([pinPt.x, pinPt.y + Math.round(containerH * 0.21)], z);
+    map.flyTo(shiftedCenter, z, { duration });
+  };
+
   useEffect(() => {
     if (!mapCtxMenu) return;
     const close = () => setMapCtxMenu(null);
@@ -358,7 +510,7 @@ export function MapView({
     return () => window.removeEventListener('click', close);
   }, [mapCtxMenu]);
 
-  // Initialize Leaflet map with zoomSnap: 1 (exact native pyramid z=0..5)
+  // Initialize Leaflet map with smooth finger-centered pinch, inertia & progressive underlay
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
     const bounds: L.LatLngBoundsExpression = [
@@ -369,22 +521,30 @@ export function MapView({
       crs: L.CRS.Simple,
       minZoom: 0,
       maxZoom: 5,
-      zoomSnap: 1,
+      zoomSnap: 0.5,
       zoomDelta: 1,
+      touchZoom: true,
+      doubleClickZoom: true,
+      inertia: true,
+      inertiaDeceleration: 2600,
+      inertiaMaxSpeed: 1800,
+      wheelDebounceTime: 25,
+      wheelPxPerZoomLevel: 90,
+      bounceAtZoomLimits: true,
       preferCanvas: true,
       zoomControl: false,
       attributionControl: false,
       maxBounds: [
-        [-48, -48],
-        [MAP_HEIGHT + 48, MAP_WIDTH + 48],
+        [-64, -64],
+        [MAP_HEIGHT + 64, MAP_WIDTH + 64],
       ],
-      maxBoundsViscosity: 0.8,
+      maxBoundsViscosity: 0.78,
     });
 
     class GtadbTileLayer extends L.TileLayer {
       getTileUrl(coords: L.Coords): string {
         const z = coords.z;
-        const b = GTADB_TILE_BOUNDS[z];
+        const b = MAP_TILE_BOUNDS[z];
         if (!b) return OCEAN_TILE_DATA_URI;
         const rowsAtZ = 4 * Math.pow(2, z);
         const fileCol = coords.x;
@@ -392,19 +552,35 @@ export function MapView({
         if (fileCol < b.minX || fileCol > b.maxX || fileRow < b.minY || fileRow > b.maxY) {
           return OCEAN_TILE_DATA_URI;
         }
-        return `${import.meta.env.BASE_URL}map/gtadb/${z}/${z},${fileRow},${fileCol}.jpg`;
+        return buildGtadbTileUrl(import.meta.env.BASE_URL, z, fileRow, fileCol);
       }
     }
 
+    // Progressive low-res z=0..1 underlay guarantees zero blank ocean flashes during fast pinch/zoom
+    const underlayTileLayer = new GtadbTileLayer('', {
+      tileSize: 256,
+      minZoom: 0,
+      maxZoom: 5,
+      minNativeZoom: 0,
+      maxNativeZoom: 1,
+      noWrap: true,
+      bounds,
+      keepBuffer: 6,
+      updateWhenZooming: true,
+      updateWhenIdle: false,
+      zIndex: 150,
+      className: 'gta6-raster-base gta6-underlay',
+    }).addTo(map);
+
     const tileLayer = new GtadbTileLayer('', {
       tileSize: 256,
-      minZoom: -1,
+      minZoom: 0,
       maxZoom: 5,
       minNativeZoom: 0,
       maxNativeZoom: 5,
       noWrap: true,
       bounds,
-      keepBuffer: 8,
+      keepBuffer: 10,
       updateWhenZooming: true,
       updateWhenIdle: false,
       zIndex: 200,
@@ -421,7 +597,7 @@ export function MapView({
       }, 150);
     });
 
-    // Crisp infinite-sharp SVG coordinate grid + district labels
+    // Crisp infinite-sharp SVG coordinate grid + zoom-tiered district labels
     const svgEl = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     svgEl.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
     svgEl.setAttribute('viewBox', `0 0 ${MAP_WIDTH} ${MAP_HEIGHT}`);
@@ -443,44 +619,18 @@ export function MapView({
       for (let c = 0; c < 6; c++) {
         const sx = (212 + c * colW + 4).toFixed(1);
         const sy = (216 + r * rowH + 9).toFixed(1);
-        sectorMarkup += `<text x="${sx}" y="${sy}" font-family="-apple-system, BlinkMacSystemFont, 'SF Mono', ui-monospace, monospace" font-size="6" font-weight="700" fill="rgba(241,245,249,0.48)" stroke="rgba(15,23,42,0.55)" stroke-width="1.4" paint-order="stroke">${rowLetters[r]}${c + 1}</text>`;
+        sectorMarkup += `<text x="${sx}" y="${sy}" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="5.5" font-weight="700" fill="rgba(241,245,249,0.44)" stroke="rgba(15,23,42,0.52)" stroke-width="1.2" paint-order="stroke">${rowLetters[r]}${c + 1}</text>`;
       }
     }
-    const districtLabels: [string, number, number, number][] = [
-      ['MOREAU', 415, 255, 8],
-      ['MILLPORT', 488, 295, 7],
-      ['WANING SANDS', 530, 355, 6.5],
-      ['AMBROSIA', 436, 378, 8.5],
-      ['BELVILLE', 484, 422, 7.5],
-      ['DRAPER ISLAND', 274, 338, 6],
-      ['PORT GELLHORN', 310, 392, 8.5],
-      ['KELLY COUNTY', 370, 420, 7],
-      ['BUCKSKIN SWAMP', 392, 470, 6],
-      ['BALSERO', 442, 486, 7],
-      ['CAPRI', 312, 504, 7],
-      ['VICE CITY', 494, 514, 11],
-      ['VCIA', 428, 540, 8],
-      ['VICE BEACH', 562, 485, 8],
-      ['OCEAN BEACH', 566, 526, 6.5],
-      ['DALTON ISLAND', 568, 560, 6],
-      ['PEACOCK BAY', 488, 588, 6.5],
-      ['WATSON BAY', 370, 622, 7],
-      ['HAMLET', 428, 616, 7.5],
-      ['KEY LENTO', 432, 686, 7],
-      ['MILE ZERO', 298, 708, 7],
-    ];
-    let labelMarkup = '';
-    for (const [text, lx, ly, sz] of districtLabels) {
-      labelMarkup += `<text x="${lx}" y="${ly}" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif" font-size="${sz}" font-weight="800" letter-spacing="0.8" text-anchor="middle" fill="#f8fafc" stroke="rgba(9,13,22,0.86)" stroke-width="2.2" paint-order="stroke">${text}</text>`;
-    }
-    svgEl.innerHTML = `<g class="gta6-grid-lines">${gridMarkup}</g><g class="gta6-sector-marks">${sectorMarkup}</g><g class="gta6-district-labels">${labelMarkup}</g>`;
+    svgEl.innerHTML = `<g class="gta6-grid-lines">${gridMarkup}</g><g class="gta6-sector-marks">${sectorMarkup}</g>`;
 
     const vecOverlay = L.svgOverlay(svgEl, bounds, { interactive: false, opacity: 0.9 }).addTo(map);
+    const labelLayer = L.layerGroup().addTo(map);
     const countyLayer = L.layerGroup().addTo(map);
     const routeLayer = L.layerGroup().addTo(map);
     const measureLayer = L.layerGroup().addTo(map);
     const markerLayer = L.layerGroup().addTo(map);
-    const canvasRenderer = L.canvas({ padding: 0.5 });
+    const canvasRenderer = L.canvas({ padding: 0.5, tolerance: 8 });
 
     let restoredCamera = false;
     try {
@@ -492,7 +642,10 @@ export function MapView({
           typeof parsed.lng === 'number' && Number.isFinite(parsed.lng) &&
           typeof parsed.zoom === 'number' && Number.isFinite(parsed.zoom)
         ) {
-          map.setView([parsed.lat, parsed.lng], Math.max(0, Math.min(5, parsed.zoom)), { animate: false });
+          const clampedLat = Math.max(0, Math.min(MAP_HEIGHT, parsed.lat));
+          const clampedLng = Math.max(0, Math.min(MAP_WIDTH, parsed.lng));
+          const clampedZ = Math.max(0, Math.min(5, parsed.zoom));
+          map.setView([clampedLat, clampedLng], clampedZ, { animate: false });
           restoredCamera = true;
         }
       }
@@ -502,19 +655,49 @@ export function MapView({
     if (!restoredCamera) {
       map.fitBounds(ISLAND_FIT_BOUNDS);
     }
-    setZoomLevel(map.getZoom());
+
+    const syncViewportBounds = () => {
+      const b = map.getBounds();
+      setViewportBounds({
+        minX: b.getWest(),
+        maxX: b.getEast(),
+        minY: MAP_HEIGHT - b.getNorth(),
+        maxY: MAP_HEIGHT - b.getSouth(),
+      });
+    };
+
+    const zNow = map.getZoom();
+    setZoomLevel(zNow);
+    syncViewportBounds();
+
+    // Warm base z=0..1 island tiles during idle time
+    prefetchBaseTiles(import.meta.env.BASE_URL);
 
     const persistCamera = () => {
       const c = map.getCenter();
+      const b = map.getBounds();
+      const z = map.getZoom();
       setMapCenterCoords({ x: c.lng, y: MAP_HEIGHT - c.lat });
-      try {
-        window.localStorage.setItem(
-          'gta6-map-camera-v1',
-          JSON.stringify({ lat: c.lat, lng: c.lng, zoom: map.getZoom() })
-        );
-      } catch {
-        // ignore quota errors
-      }
+      const logicalBounds = {
+        minX: b.getWest(),
+        maxX: b.getEast(),
+        minY: MAP_HEIGHT - b.getNorth(),
+        maxY: MAP_HEIGHT - b.getSouth(),
+      };
+      setViewportBounds(logicalBounds);
+
+      if (cameraTimerRef.current !== null) window.clearTimeout(cameraTimerRef.current);
+      cameraTimerRef.current = window.setTimeout(() => {
+        try {
+          window.localStorage.setItem(
+            'gta6-map-camera-v1',
+            JSON.stringify({ lat: c.lat, lng: c.lng, zoom: z })
+          );
+        } catch {
+          // ignore quota errors
+        }
+        prefetchRegionAndAdjacentZoom(import.meta.env.BASE_URL, logicalBounds, z);
+      }, 180);
     };
 
     map.on('zoomend', () => {
@@ -522,6 +705,75 @@ export function MapView({
       persistCamera();
     });
     map.on('moveend', persistCamera);
+
+    // One-hand double-tap-and-drag vertical zoom (Google / Apple Maps gesture)
+    const el = containerRef.current;
+    let lastTapTime = 0;
+    let lastTapX = 0;
+    let lastTapY = 0;
+    let dtDragging = false;
+    let dtActive = false;
+    let dtStartY = 0;
+    let dtStartZoom = 0;
+    let dtAnchor: L.LatLng | null = null;
+
+    const onTouchStart = (ev: TouchEvent) => {
+      if (ev.touches.length !== 1) {
+        dtActive = false;
+        if (dtDragging) {
+          dtDragging = false;
+          map.dragging.enable();
+        }
+        return;
+      }
+      const target = ev.target as HTMLElement | null;
+      if (target?.closest('button, a, input, select, textarea, .gta6-map-pin-wrapper')) return;
+      const t = ev.touches[0];
+      const now = Date.now();
+      const dt = now - lastTapTime;
+      const dist = Math.hypot(t.clientX - lastTapX, t.clientY - lastTapY);
+      if (dt > 40 && dt < 320 && dist < 30) {
+        const rect = el.getBoundingClientRect();
+        dtActive = true;
+        dtDragging = false;
+        dtStartY = t.clientY;
+        dtStartZoom = map.getZoom();
+        dtAnchor = map.containerPointToLatLng([t.clientX - rect.left, t.clientY - rect.top]);
+        lastTapTime = 0;
+      } else {
+        lastTapTime = now;
+        lastTapX = t.clientX;
+        lastTapY = t.clientY;
+        dtActive = false;
+      }
+    };
+
+    const onTouchMove = (ev: TouchEvent) => {
+      if (!dtActive || !dtAnchor || ev.touches.length !== 1) return;
+      const dy = ev.touches[0].clientY - dtStartY;
+      if (!dtDragging && Math.abs(dy) < 6) return;
+      if (!dtDragging) {
+        dtDragging = true;
+        map.dragging.disable();
+      }
+      ev.preventDefault();
+      const nextZoom = Math.max(0, Math.min(5, dtStartZoom + dy * 0.014));
+      map.setZoomAround(dtAnchor, nextZoom, { animate: false });
+    };
+
+    const onTouchEnd = () => {
+      if (dtDragging) {
+        dtDragging = false;
+        map.dragging.enable();
+      }
+      dtActive = false;
+      dtAnchor = null;
+    };
+
+    el.addEventListener('touchstart', onTouchStart, { passive: true });
+    el.addEventListener('touchmove', onTouchMove, { passive: false });
+    el.addEventListener('touchend', onTouchEnd, { passive: true });
+    el.addEventListener('touchcancel', onTouchEnd, { passive: true });
 
     map.on('contextmenu', (e: L.LeafletMouseEvent) => {
       e.originalEvent.preventDefault();
@@ -536,8 +788,10 @@ export function MapView({
     });
 
     mapRef.current = map;
+    underlayTileLayerRef.current = underlayTileLayer;
     tileLayerRef.current = tileLayer;
     vectorLayerRef.current = vecOverlay;
+    labelLayerRef.current = labelLayer;
     countyLayerRef.current = countyLayer;
     routeLayerRef.current = routeLayer;
     measureLayerRef.current = measureLayer;
@@ -545,50 +799,86 @@ export function MapView({
     canvasRendererRef.current = canvasRenderer;
 
     const ro = new ResizeObserver(() => {
-      map.invalidateSize({ animate: false });
+      if (mapRef.current) mapRef.current.invalidateSize({ animate: false });
     });
-    if (containerRef.current) ro.observe(containerRef.current);
+    ro.observe(el);
 
     return () => {
+      if (cameraTimerRef.current !== null) window.clearTimeout(cameraTimerRef.current);
+      el.removeEventListener('touchstart', onTouchStart);
+      el.removeEventListener('touchmove', onTouchMove);
+      el.removeEventListener('touchend', onTouchEnd);
+      el.removeEventListener('touchcancel', onTouchEnd);
       ro.disconnect();
-      map.remove();
       mapRef.current = null;
+      underlayTileLayerRef.current = null;
       tileLayerRef.current = null;
       vectorLayerRef.current = null;
+      labelLayerRef.current = null;
       countyLayerRef.current = null;
       routeLayerRef.current = null;
       measureLayerRef.current = null;
       markerLayerRef.current = null;
       canvasRendererRef.current = null;
+      try {
+        map.stop();
+        map.remove();
+      } catch {
+        // ignore Leaflet unmount race if mid-animation
+      }
     };
   }, []);
 
   // Invalidate map size on fullscreen or sidebar toggle
   useEffect(() => {
-    const map = mapRef.current;
-    if (map) {
-      window.setTimeout(() => map.invalidateSize(), 120);
-    }
-    if (!fullscreen) return;
+    const t = window.setTimeout(() => {
+      if (mapRef.current) mapRef.current.invalidateSize({ animate: false });
+    }, 120);
+    if (!fullscreen) return () => window.clearTimeout(t);
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setFullscreen(false);
     };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    return () => {
+      window.clearTimeout(t);
+      window.removeEventListener('keydown', onKey);
+    };
   }, [fullscreen, sidebarOpen]);
+
+  // Run off-thread worker query (with instant sync fallback) on filter/viewport/zoom changes
+  const shouldCluster = !moveMode && routeOrderedPins.length === 0 && zoomLevel < 3;
+  useEffect(() => {
+    const query = {
+      activeCategories,
+      activeCounty,
+      hideCompleted,
+      searchQuery: search,
+      viewportBounds: shouldCluster ? null : viewportBounds,
+      zoomLevel,
+      clusterEnabled: shouldCluster,
+    };
+    const reqId = (queryReqIdRef.current += 1);
+    const worker = clusterWorkerRef.current;
+    if (worker) {
+      worker.postMessage({ type: 'QUERY', requestId: reqId, query });
+      return;
+    }
+    const result = runFilterAndClusterPipeline(workerPins, fallbackTreeRef.current, query);
+    setPipelineOut(result);
+  }, [activeCategories, activeCounty, hideCompleted, search, viewportBounds, zoomLevel, shouldCluster, workerPins]);
 
   // Handle deep-link or "Show on Map" pin focus
   useEffect(() => {
     if (!focusedPinId || !mapRef.current) return;
-    const pin = allPins.find((p) => p.id === focusedPinId);
+    const pin = allPinsById.get(focusedPinId);
     if (pin) {
       setActiveCategories((prev) => (prev.includes(pin.category) ? prev : [...prev, pin.category]));
       setHideCompleted(false);
       setSelectedPinId(pin.id);
-      mapRef.current.flyTo(toLatLng(pin.x, pin.y), 4, { duration: 0.6 });
+      focusPinAboveSheet(pin, 4, 0.55);
     }
     onClearFocusedPin?.();
-  }, [focusedPinId, allPins, onClearFocusedPin]);
+  }, [focusedPinId, allPinsById, onClearFocusedPin]);
 
   useEffect(() => {
     if (!focusedCategory) return;
@@ -657,14 +947,16 @@ export function MapView({
     }
   }, [measurePts]);
 
-  // Base Style + SVG Grid/District Labels
+  // Base Style + Zoom-Tiered SVG Grid/District Labels
   useEffect(() => {
     const tileContainer = tileLayerRef.current?.getContainer();
+    const underlayContainer = underlayTileLayerRef.current?.getContainer();
     const vecOverlay = vectorLayerRef.current;
     if (!vecOverlay) return;
 
     const filter = getBaseFilter(prefs.baseStyle, zoomLevel);
     if (tileContainer) tileContainer.style.filter = filter;
+    if (underlayContainer) underlayContainer.style.filter = filter;
 
     if (!prefs.showGrid) {
       vecOverlay.setOpacity(0);
@@ -677,21 +969,55 @@ export function MapView({
     }
 
     const vecEl = vecOverlay.getElement();
-    const labelGroup = vecEl?.querySelector('.gta6-district-labels') as SVGElement | null;
-    if (labelGroup) {
-      labelGroup.style.transition = 'opacity 0.25s ease';
-      labelGroup.style.opacity = zoomLevel >= 3.5 ? '0' : '1';
+    const gridGroup = vecEl?.querySelector('.gta6-grid-lines') as SVGElement | null;
+    const sectorGroup = vecEl?.querySelector('.gta6-sector-marks') as SVGElement | null;
+
+    const setOp = (node: SVGElement | null | undefined, visible: boolean) => {
+      if (!node) return;
+      node.style.transition = 'opacity 0.2s ease';
+      node.style.opacity = visible ? '1' : '0';
+    };
+    setOp(gridGroup, zoomLevel >= 1.5);
+    setOp(sectorGroup, zoomLevel >= 1.5 && zoomLevel < 3.5);
+
+    // Fixed screen-size HTML district labels by zoom tier (never giant scaled SVG text!)
+    const lblLayer = labelLayerRef.current;
+    if (lblLayer) {
+      lblLayer.clearLayers();
+      if (prefs.showGrid && zoomLevel < 3.5) {
+        for (const [text, lx, ly, isMajor] of DISTRICT_LABELS) {
+          if (!isMajor && zoomLevel < 1.5) continue;
+          const icon = L.divIcon({
+            className: 'gta6-map-pin-wrapper',
+            html: `<div style="
+              pointer-events:none;white-space:nowrap;transform:translate(-50%,-50%);
+              font-size:${isMajor ? 10.5 : 9.5}px;font-weight:800;letter-spacing:0.06em;
+              color:#f8fafc;
+              text-shadow:0 1px 3px rgba(5,8,17,0.95), 0 0 2px rgba(5,8,17,0.95);
+              opacity:${isMajor ? 0.96 : 0.84};
+            ">${text}</div>`,
+            iconSize: [0, 0],
+            iconAnchor: [0, 0],
+          });
+          L.marker(toLatLng(lx, ly), { icon, interactive: false, zIndexOffset: -100 }).addTo(lblLayer);
+        }
+      }
     }
   }, [zoomLevel, prefs.baseStyle, prefs.showGrid]);
 
-  // Sync activeCounty boundary polygon & URL ?county= query param (§8.7)
+  // Sync activeCounty inverse-dim boundary mask, persistence, prefetch & URL ?county=
   useEffect(() => {
     const layer = countyLayerRef.current;
     const map = mapRef.current;
     try {
       const url = new URL(window.location.href);
-      if (activeCounty === 'all') url.searchParams.delete('county');
-      else url.searchParams.set('county', activeCounty);
+      if (activeCounty === 'all') {
+        url.searchParams.delete('county');
+        window.localStorage.removeItem(COUNTY_STORAGE_KEY);
+      } else {
+        url.searchParams.set('county', activeCounty);
+        window.localStorage.setItem(COUNTY_STORAGE_KEY, activeCounty);
+      }
       window.history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`);
     } catch {
       // ignore
@@ -701,13 +1027,26 @@ export function MapView({
     if (activeCounty === 'all') return;
     const county = LEONIDA_COUNTIES.find((c) => c.id === activeCounty);
     if (!county) return;
-    const latLngs = county.polygon.map(([px, py]) => toLatLng(px, py));
-    L.polygon(latLngs, {
+    const hole = county.polygon.map(([px, py]) => toLatLng(px, py));
+    // Inverse world-dim polygon with hole cut out for the active county
+    const outerRing: L.LatLngExpression[] = [
+      [MAP_HEIGHT + 240, -240],
+      [MAP_HEIGHT + 240, MAP_WIDTH + 240],
+      [-240, MAP_WIDTH + 240],
+      [-240, -240],
+    ];
+    L.polygon([outerRing, hole], {
+      stroke: false,
+      fillColor: '#050811',
+      fillOpacity: 0.44,
+      interactive: false,
+    }).addTo(layer);
+    L.polygon(hole, {
       color: county.color,
       weight: 2.5,
       dashArray: '6 5',
       fillColor: county.color,
-      fillOpacity: 0.08,
+      fillOpacity: 0.05,
       interactive: false,
     }).addTo(layer);
     const b = getCountyBounds(county);
@@ -718,57 +1057,83 @@ export function MapView({
       ],
       { padding: [36, 36], maxZoom: 3, animate: true }
     );
+    prefetchRegionAndAdjacentZoom(import.meta.env.BASE_URL, b, 2);
   }, [activeCounty]);
 
-  // Render density-tiered clusters (at z < 3 when not routing) + individual pins (Canvas fast-path > 250)
+  // Render Canvas-first pins + SVG completion-ring cluster badges from worker output
   useEffect(() => {
     const layer = markerLayerRef.current;
     if (!layer) return;
     layer.clearLayers();
 
-    const shouldCluster = !moveMode && routeOrderedPins.length === 0 && zoomLevel < 3;
-    const { singles, clusters } = clusterPins(visiblePins, zoomLevel, shouldCluster);
+    const { singleIds, clusters, totalFiltered, culledCount, elapsedMs } = pipelineOut;
+    const singles: MapPinType[] = [];
+    for (let i = 0; i < singleIds.length; i++) {
+      const p = allPinsById.get(singleIds[i]);
+      if (p) singles.push(p);
+    }
 
-    // 1) Render density-tiered cluster badges (matching reference yellow/orange/magenta/violet)
+    // Expose live metrics for headless Chrome perf proof
+    try {
+      (window as Window & { __gta6MapMetrics?: Record<string, unknown> }).__gta6MapMetrics = {
+        pinCount: allPins.length,
+        totalFiltered,
+        culledCount,
+        clusterCount: clusters.length,
+        singleCount: singles.length,
+        lastPipelineMs: Number(elapsedMs.toFixed(2)),
+        renderMode: moveMode || routeOrderedPins.length > 0 ? 'dom' : 'canvas',
+        zoomLevel,
+        activeCounty,
+      };
+    } catch {
+      // ignore
+    }
+
+    // 1) Density-tiered cluster badges with completion arc ring
     for (const cl of clusters) {
-      const count = cl.pins.length;
-      const { bg, text } = getClusterColor(count);
-      const size = count >= 20 ? 34 : count >= 10 ? 30 : count >= 5 ? 27 : 24;
+      const count = cl.count;
+      const size = count >= 20 ? 36 : count >= 10 ? 32 : count >= 5 ? 28 : 25;
+      const ringHtml = getClusterSvgRing(count, cl.completedCount, size, '#34d399');
+      const bg = getVibrantClusterColor(count, cl.dominantColor);
+      const textCol = bg === '#eab308' ? '#0f172a' : '#ffffff';
       const icon = L.divIcon({
         className: 'gta6-map-pin-wrapper',
         html: `<div style="
-          width:${size}px;height:${size}px;border-radius:9999px;
-          background:${bg};color:${text};
+          position:relative;width:${size}px;height:${size}px;border-radius:9999px;
+          background:${bg};color:${textCol};
           border:2px solid #0d0f17;
           box-shadow:0 4px 12px rgba(0,0,0,0.45);
           display:flex;align-items:center;justify-content:center;
           font-size:${count >= 20 ? 12 : 11}px;font-weight:800;
           cursor:pointer;
-        ">${count}</div>`,
+        ">${ringHtml}<span style="position:relative;z-index:1;">${count}</span></div>`,
         iconSize: [size, size],
         iconAnchor: [size / 2, size / 2],
       });
       const marker = L.marker(toLatLng(cl.x, cl.y), { icon, zIndexOffset: 200 });
       marker.on('click', (ev) => {
         L.DomEvent.stopPropagation(ev);
-        mapRef.current?.flyTo(toLatLng(cl.x, cl.y), Math.min(5, Math.max(3, zoomLevel + 2)), {
-          duration: 0.45,
+        mapRef.current?.flyTo(toLatLng(cl.x, cl.y), Math.min(5, Math.max(3, zoomLevel + 1.5)), {
+          duration: 0.4,
         });
       });
       marker.addTo(layer);
     }
 
-    // 2) Render individual pins (Canvas fast-path for >250 unclustered pins so 10k+ stays smooth)
+    // 2) Canvas-first individual pins (DOM divIcon only for selected, route stops, or moveMode)
     const offsets = computeOverlapOffsets(singles, zoomLevel, prefs.separateOverlaps && !moveMode);
-    const rawBase = zoomLevel >= 3 ? 24 : zoomLevel >= 1.5 ? 18 : 14;
+    const rawBase = zoomLevel >= 3.5 ? 22 : zoomLevel >= 2 ? 17 : 13;
     const baseSize = Math.round(rawBase * prefs.markerScale);
-    const useCanvasFastPath = singles.length > 250 && !moveMode && routeOrderedPins.length === 0;
+    const showCompactLabels = prefs.baseStyle !== 'day' && zoomLevel >= 4 && !moveMode;
+    let labelBudget = 28;
 
     for (const pin of singles) {
       const done = isPinCompleted(pin, state);
       const routeNum = routeOrderIndex.get(pin.id);
       const routeDone = routeCompletedIds.includes(pin.id);
       const isNextStop = pin.id === nextRouteStopId;
+      const isSelected = selectedPinId === pin.id;
       const meta = PIN_CATEGORY_META[pin.category];
       const baseColor = done ? '#10b981' : safeHexColor(pin.color, meta.color);
       const color = isNextStop
@@ -778,24 +1143,37 @@ export function MapView({
             ? '#10b981'
             : '#7c3aed'
           : baseColor;
-      const isSelected = selectedPinId === pin.id;
       const pinScale = pin.scale ?? 1;
       const size = Math.round((isSelected ? baseSize + 6 : routeNum ? baseSize + 4 : baseSize) * pinScale);
       const masked = isPinSpoilerMasked(pin);
       const displayTitle = masked ? 'Hidden Pin (Spoiler-Free)' : pin.title;
+      const [dx, dy] = offsets.get(pin.id) ?? [pin.x, pin.y];
+      const needsDom = moveMode || isSelected || isNextStop || Boolean(routeNum);
 
-      if (useCanvasFastPath && canvasRendererRef.current && !isSelected) {
-        const cm = L.circleMarker(toLatLng(pin.x, pin.y), {
+      if (!needsDom && canvasRendererRef.current) {
+        const cm = L.circleMarker(toLatLng(dx, dy), {
           renderer: canvasRendererRef.current,
-          radius: Math.max(5, Math.round(size * 0.36)),
+          radius: Math.max(5, Math.round(size * 0.38)),
           fillColor: color,
-          fillOpacity: done ? 0.5 : 0.92,
+          fillOpacity: done ? 0.55 : 0.94,
           color: '#0d0f17',
-          weight: 1.5,
+          weight: 1.6,
         });
+        if (showCompactLabels && labelBudget > 0) {
+          labelBudget -= 1;
+          const tooltipEl = document.createElement('span');
+          tooltipEl.textContent = displayTitle;
+          cm.bindTooltip(tooltipEl, {
+            direction: 'top',
+            offset: [0, -8],
+            permanent: true,
+            className: 'gta6-pin-tooltip gta6-pin-tooltip-compact',
+          });
+        }
         cm.on('click', (ev) => {
           L.DomEvent.stopPropagation(ev);
           setSelectedPinId(pin.id);
+          focusPinAboveSheet(pin, Math.max(zoomLevel, 3), 0.4);
         });
         cm.addTo(layer);
         continue;
@@ -837,7 +1215,6 @@ export function MapView({
         iconAnchor: [size / 2, size / 2],
       });
 
-      const [dx, dy] = offsets.get(pin.id) ?? [pin.x, pin.y];
       const marker = L.marker(toLatLng(moveMode ? pin.x : dx, moveMode ? pin.y : dy), {
         icon,
         draggable: moveMode,
@@ -845,21 +1222,22 @@ export function MapView({
         zIndexOffset: isSelected ? 1000 : isNextStop ? 900 : routeNum ? 500 : 100,
       });
 
-      const isPermanentLabel = prefs.baseStyle !== 'day' && zoomLevel >= 4 && !moveMode;
-      const tooltipEl = document.createElement('span');
-      tooltipEl.textContent = displayTitle;
-      marker.bindTooltip(tooltipEl, {
-        direction: 'top',
-        offset: [0, -(size / 2 + 2)],
-        permanent: isPermanentLabel,
-        className: isPermanentLabel
-          ? 'gta6-pin-tooltip gta6-pin-tooltip-compact'
-          : 'gta6-pin-tooltip',
-      });
+      if (showCompactLabels && (isSelected || labelBudget > 0)) {
+        if (!isSelected) labelBudget -= 1;
+        const tooltipEl = document.createElement('span');
+        tooltipEl.textContent = displayTitle;
+        marker.bindTooltip(tooltipEl, {
+          direction: 'top',
+          offset: [0, -(size / 2 + 2)],
+          permanent: true,
+          className: 'gta6-pin-tooltip gta6-pin-tooltip-compact',
+        });
+      }
 
       marker.on('click', (ev) => {
         L.DomEvent.stopPropagation(ev);
         setSelectedPinId(pin.id);
+        focusPinAboveSheet(pin, Math.max(zoomLevel, 3), 0.4);
       });
 
       if (moveMode) {
@@ -874,11 +1252,14 @@ export function MapView({
       marker.addTo(layer);
     }
   }, [
-    visiblePins,
+    pipelineOut,
+    allPins.length,
+    allPinsById,
     state,
     selectedPinId,
     moveMode,
     zoomLevel,
+    activeCounty,
     prefs.baseStyle,
     prefs.separateOverlaps,
     prefs.markerScale,
@@ -899,22 +1280,7 @@ export function MapView({
   }, [measurePts]);
 
   const recenterMap = () => {
-    setActiveRegion('all');
     mapRef.current?.fitBounds(ISLAND_FIT_BOUNDS);
-  };
-
-  const jumpToRegion = (regionId: string) => {
-    setActiveRegion(regionId);
-    const map = mapRef.current;
-    if (!map) return;
-    const preset = MAP_REGION_PRESETS.find((r) => r.id === regionId);
-    if (!preset || !preset.center) {
-      recenterMap();
-      return;
-    }
-    map.flyTo(toLatLng(preset.center[0], preset.center[1]), preset.zoom ?? 3, {
-      duration: 0.55,
-    });
   };
 
   const toggleCategory = (cat: MapPinCategory) => {
@@ -977,9 +1343,7 @@ export function MapView({
         const upcoming = routeOrderedPins.find((p) => !next.includes(p.id));
         if (upcoming && mapRef.current) {
           setSelectedPinId(upcoming.id);
-          mapRef.current.flyTo(toLatLng(upcoming.x, upcoming.y), Math.max(zoomLevel, 3), {
-            duration: 0.55,
-          });
+          focusPinAboveSheet(upcoming, Math.max(zoomLevel, 3), 0.5);
         }
       }
       return next;
@@ -1117,7 +1481,7 @@ export function MapView({
       className={
         fullscreen
           ? 'fixed inset-0 z-[70] bg-[#2f90ae] flex flex-row'
-          : 'relative flex flex-row rounded-[24px] overflow-hidden border border-white/12 shadow-2xl h-[74vh] sm:h-[78vh] min-h-[520px] animate-fade-up'
+          : 'relative flex flex-row rounded-[28px] overflow-hidden border border-[var(--glass-border)] shadow-[var(--glass-shadow)] h-[calc(100dvh-10.75rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] min-h-[260px]'
       }
     >
       {/* Hidden file input for Import Pins JSON */}
@@ -1129,7 +1493,7 @@ export function MapView({
         className="hidden"
       />
 
-      {/* Left-Docked 280px Sidebar */}
+      {/* Left-Docked 296px Sidebar (Desktop) / GlassBottomSheet (Mobile) */}
       <MapSidebar
         open={sidebarOpen}
         onToggleOpen={() => setSidebarOpen((v) => !v)}
@@ -1137,6 +1501,8 @@ export function MapView({
         onModeChange={(m) => setSidebarMode(m)}
         routeRemainingCount={remainingRouteCount}
         allPins={allPins}
+        scopedPins={countyScopedPins}
+        activeCountyLabel={activeCountyDef ? activeCountyDef.name.replace(' / Lummox', '') : null}
         state={state}
         activeCategories={activeCategories}
         routeCategories={routeCategories}
@@ -1167,9 +1533,17 @@ export function MapView({
         onResetMap={handleResetMap}
         onToggleCategory={toggleCategory}
         onToggleGroup={toggleGroup}
+        onApplyPreset={(preset: MapLayerPreset) => {
+          setActiveCategories(preset.categories === 'all' ? ALL_CATEGORIES : [...preset.categories]);
+          setHideCompleted(Boolean(preset.hideCompleted));
+          onNotify('Layer preset applied', preset.label, 'info');
+        }}
         onShowAll={() => setActiveCategories(ALL_CATEGORIES)}
         onHideAll={() => setActiveCategories([])}
-        onShowOnly={(cat) => setActiveCategories([cat])}
+        onShowOnly={(cat) => {
+          setActiveCategories([cat]);
+          onNotify('Layer soloed', `${PIN_CATEGORY_META[cat].short} — tap All to reset`, 'info');
+        }}
         onAddCategoryToRoute={handleAddCategoryToRoute}
         onCopyCategoryLink={(cat) =>
           copyShareLink({ category: cat }, `Isolated ${PIN_CATEGORY_META[cat].label}`)
@@ -1179,14 +1553,14 @@ export function MapView({
             prev.includes(pin.category) ? prev : [...prev, pin.category]
           );
           setSelectedPinId(pin.id);
-          mapRef.current?.flyTo(toLatLng(pin.x, pin.y), 4, { duration: 0.55 });
-          if (window.innerWidth < 1024) setSidebarOpen(false);
+          focusPinAboveSheet(pin, 4, 0.5);
+          setSidebarOpen(false);
         }}
         onStartPlaceCustomInCategory={(cat) => {
           setNewCategory(cat);
           setAddMode(true);
           onNotify('Tap anywhere on the map', `Places a new ${PIN_CATEGORY_META[cat].short} pin.`, 'info');
-          if (window.innerWidth < 1024) setSidebarOpen(false);
+          setSidebarOpen(false);
         }}
         onClearAllCustomPins={onClearAllCustomPins}
         customPinCount={state.customPins.length}
@@ -1207,93 +1581,129 @@ export function MapView({
           }}
         />
 
-        {/* Mobile / Collapsed Sidebar Trigger (Top-Left) */}
-        {!sidebarOpen && (
-          <button
-            onClick={() => setSidebarOpen(true)}
-            className="lg:hidden absolute top-3 left-3 z-[460] flex items-center gap-1.5 liquid-glass-pill rounded-xl px-3 py-2 text-xs font-semibold text-white"
-          >
-            <Layers className="h-3.5 w-3.5 text-[var(--hero-accent)]" />
-            Layers
-          </button>
-        )}
+        {/* Top-Left Controls: Layers Trigger + County Picker Pill */}
+        <div className="absolute top-3 left-3 z-[460] flex items-center gap-2 max-w-[calc(100%-64px)]">
+          {!sidebarOpen && (
+            <button
+              onClick={() => {
+                triggerHaptic('light');
+                setSidebarOpen(true);
+              }}
+              className="shrink-0 flex items-center gap-1.5 liquid-glass-dock rounded-full px-3.5 py-2 min-h-[44px] text-xs font-semibold text-[var(--text-primary)] active:scale-95 transition"
+            >
+              <Layers className="h-4 w-4 text-[var(--accent-primary-ink)]" />
+              Layers
+            </button>
+          )}
 
-        {/* County Filter Chip Rail (§8.7) */}
-        <div
-          className="absolute bottom-[68px] inset-x-2.5 z-[455] flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 pointer-events-auto"
-          aria-label="Map county filter"
-        >
           <button
             onClick={() => {
-              setActiveCounty('all');
+              triggerHaptic('light');
+              setCountyPickerOpen(true);
             }}
-            className={`shrink-0 rounded-full px-3 py-1.5 text-[11px] font-semibold border backdrop-blur-xl transition ${
-              activeCounty === 'all'
-                ? 'bg-[var(--accent-primary-btn)] text-[var(--accent-on-primary)] border-transparent'
-                : 'bg-[#12151f]/88 text-slate-100 border-white/15 hover:bg-white/15'
+            aria-label="Select county filter"
+            className={`shrink-0 flex items-center gap-1.5 rounded-full px-3 py-2 min-h-[44px] text-xs font-semibold transition active:scale-95 ${
+              activeCountyDef
+                ? 'text-white border border-white/40 shadow-lg'
+                : 'liquid-glass-dock text-[var(--text-primary)]'
             }`}
+            style={activeCountyDef ? { backgroundColor: activeCountyDef.color } : undefined}
           >
-            All ({allPins.length})
-          </button>
-          <div className="h-4 w-px bg-white/20 shrink-0 mx-0.5" />
-          {LEONIDA_COUNTIES.map((c) => {
-            const selected = activeCounty === c.id;
-            return (
-              <button
-                key={c.id}
-                onClick={() => setActiveCounty(selected ? 'all' : c.id)}
-                className={`shrink-0 rounded-full px-2.5 py-1.5 text-[11px] font-semibold border backdrop-blur-xl transition ${
-                  selected
-                    ? 'text-white border-white/60 shadow-lg'
-                    : 'bg-[#12151f]/85 text-slate-200 border-white/12 hover:bg-white/12'
-                }`}
-                style={selected ? { backgroundColor: c.color } : undefined}
+            {activeCountyDef ? (
+              <span className="h-2 w-2 rounded-full bg-white/90 shrink-0" />
+            ) : (
+              <MapPin className="h-3.5 w-3.5 text-[var(--accent-secondary-ink)] shrink-0" />
+            )}
+            <span className="truncate max-w-[125px]">
+              {activeCountyDef ? activeCountyDef.name.replace(' / Lummox', '') : 'All Counties'}
+            </span>
+            <span className="text-[11px] tabular-nums opacity-85">
+              {countyCounts.total[activeCounty] ?? allPins.length}
+            </span>
+            {activeCountyDef ? (
+              <span
+                role="button"
+                aria-label="Clear county filter"
+                onClick={(ev) => {
+                  ev.stopPropagation();
+                  triggerHaptic('light');
+                  setActiveCounty('all');
+                  recenterMap();
+                }}
+                className="ml-0.5 rounded-full bg-black/25 p-0.5 hover:bg-black/40"
               >
-                {c.name.replace(' / Lummox', '')} ({countyCounts[c.id] ?? 0})
-              </button>
+                <X className="h-3 w-3" />
+              </span>
+            ) : (
+              <ChevronDown className="h-3.5 w-3.5 opacity-70 shrink-0" />
+            )}
+          </button>
+        </div>
+
+        {/* Category Chip Rail (Thumb-Zone — Tap to toggle, Long-Press to Solo) */}
+        <div
+          className="absolute bottom-[74px] inset-x-2.5 z-[455] flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 pointer-events-auto"
+          aria-label="Map category quick filter (long-press to solo)"
+        >
+          <GlassChip
+            active={activeCategories.length === ALL_CATEGORIES.length}
+            label="All"
+            count={countyScopedPins.length}
+            onClick={() => {
+              setActiveCategories(ALL_CATEGORIES);
+              setHideCompleted(false);
+            }}
+          />
+          {CHIP_RAIL_CATEGORIES.map((cat) => {
+            const meta = PIN_CATEGORY_META[cat];
+            const active = activeCategories.includes(cat);
+            const count = countyScopedPins.filter((p) => p.category === cat).length;
+            return (
+              <GlassChip
+                key={cat}
+                active={active && activeCategories.length < ALL_CATEGORIES.length}
+                label={meta.short}
+                count={count}
+                icon={<span className="text-[12px] leading-none">{meta.glyph}</span>}
+                onClick={() => toggleCategory(cat)}
+                onLongPress={() => {
+                  setActiveCategories([cat]);
+                  onNotify('Layer soloed', `${meta.short} — tap All to show all`, 'info');
+                }}
+                className={!active ? 'opacity-50' : ''}
+              />
             );
           })}
         </div>
 
-        {/* Top-Right Quick Zoom Chips + North Compass */}
+        {/* Top-Right North Compass & Zoom Readout */}
         <div className="absolute top-3 right-3 z-[450] flex flex-col items-end gap-2">
-          <div className="hidden sm:flex flex-wrap items-center justify-end gap-1 rounded-2xl bg-[#12151f]/90 backdrop-blur-xl border border-white/12 p-1 shadow-xl">
-            {MAP_REGION_PRESETS.map((preset) => (
-              <button
-                key={preset.id}
-                onClick={() => jumpToRegion(preset.id)}
-                className={`rounded-xl px-2.5 py-1 text-[11px] font-semibold transition ${
-                  activeRegion === preset.id
-                    ? 'bg-[var(--accent-primary-btn)] text-[var(--accent-on-primary)] font-display font-bold uppercase tracking-wider'
-                    : 'text-slate-300 hover:bg-white/10 hover:text-white'
-                }`}
-              >
-                {preset.label}
-              </button>
-            ))}
-          </div>
-
-          {/* Minimalist North Indicator matching reference */}
           <div
-            className="pointer-events-none select-none flex flex-col items-center text-white/85 drop-shadow mr-1.5"
+            className="pointer-events-none select-none flex flex-col items-center justify-center h-9 w-9 rounded-full liquid-glass-pill text-[var(--text-primary)]"
             aria-hidden="true"
           >
-            <span className="text-[10px] font-black leading-none tracking-wider">N</span>
-            <span className="text-sm font-bold leading-none">↑</span>
+            <span className="text-[9px] font-bold leading-none">N</span>
+            <span className="text-xs font-bold leading-none">↑</span>
+          </div>
+          <div
+            className="pointer-events-none select-none rounded-full liquid-glass-pill px-2 py-0.5 text-[10px] font-bold tabular-nums text-[var(--text-secondary)]"
+            aria-hidden="true"
+          >
+            z{zoomLevel.toFixed(1).replace(/\.0$/, '')}
           </div>
         </div>
 
-        {/* Active Mode Banner (Add Pin / Move Pins / Measure) */}
+        {/* Active Mode Banner */}
         {(addMode || moveMode || measureMode) && (
-          <div className="absolute top-3 left-1/2 -translate-x-1/2 z-[460] flex items-center gap-2 rounded-full bg-[#12151f]/95 backdrop-blur-xl border border-white/15 px-3.5 py-1.5 text-xs font-semibold text-white shadow-xl">
+          <div className="absolute top-3 left-1/2 -translate-x-1/2 z-[460] flex items-center gap-2 rounded-full liquid-glass-dock px-4 py-2 text-xs font-semibold text-[var(--text-primary)]">
             <span>
               {addMode
-                ? 'Tap anywhere on the map to place a pin'
+                ? 'Tap map to place a pin'
                 : moveMode
-                  ? 'Drag any pin to fine-tune its coordinates'
+                  ? 'Drag any pin to reposition'
                   : measurePts.length > 0
                     ? `~${measureDistanceMiles.toFixed(2)} mi (${(measureDistanceMiles * 1.60934).toFixed(2)} km)`
-                    : 'Tap points on map to measure distance'}
+                    : 'Tap points to measure'}
             </span>
             <button
               onClick={() => {
@@ -1302,97 +1712,155 @@ export function MapView({
                 setMeasureMode(false);
                 setMeasurePts([]);
               }}
-              className="text-[var(--hero-secondary)] hover:underline text-[11px]"
+              className="text-[var(--accent-primary-ink)] hover:underline"
             >
               Done
             </button>
           </div>
         )}
 
-        {/* Bottom-Center Floating Dark Pill Dock (+ | - | Recenter | Layers | ...) matching reference UI */}
-        <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-[460] flex items-center rounded-2xl bg-[#12151f]/95 backdrop-blur-xl border border-white/15 p-1 shadow-2xl text-slate-100">
+        {/* Bottom-Center Floating Liquid Glass Thumb-Zone Dock (48px targets) */}
+        <div className="absolute bottom-3.5 left-1/2 -translate-x-1/2 z-[460] flex items-center rounded-full liquid-glass-dock p-1 text-[var(--text-primary)]">
           <button
-            onClick={() => mapRef.current?.zoomIn()}
+            onClick={() => {
+              triggerHaptic('light');
+              mapRef.current?.zoomIn(1);
+            }}
             disabled={zoomLevel >= 5}
-            className="flex h-9 w-9 items-center justify-center rounded-xl hover:bg-white/10 disabled:opacity-35 transition"
-            title="Zoom in"
+            className="flex h-12 w-12 items-center justify-center rounded-full hover:bg-[var(--hover-btn-bg)] disabled:opacity-35 transition active:scale-90"
             aria-label="Zoom in"
           >
-            <Plus className="h-4 w-4" />
-          </button>
-          <button
-            onClick={() => mapRef.current?.zoomOut()}
-            disabled={zoomLevel <= 0}
-            className="flex h-9 w-9 items-center justify-center rounded-xl hover:bg-white/10 disabled:opacity-35 transition"
-            title="Zoom out"
-            aria-label="Zoom out"
-          >
-            <Minus className="h-4 w-4" />
-          </button>
-
-          <div className="mx-1 h-5 w-px bg-white/12" />
-
-          <button
-            onClick={recenterMap}
-            className="flex h-9 w-9 items-center justify-center rounded-xl hover:bg-white/10 transition"
-            title="Show all Leonida"
-            aria-label="Show all Leonida"
-          >
-            <Scan className="h-4 w-4" />
+            <Plus className="h-5 w-5" />
           </button>
           <button
             onClick={() => {
+              triggerHaptic('light');
+              mapRef.current?.zoomOut(1);
+            }}
+            disabled={zoomLevel <= 0}
+            className="flex h-12 w-12 items-center justify-center rounded-full hover:bg-[var(--hover-btn-bg)] disabled:opacity-35 transition active:scale-90"
+            aria-label="Zoom out"
+          >
+            <Minus className="h-5 w-5" />
+          </button>
+
+          <div className="mx-0.5 h-5 w-px bg-[var(--border-hairline)]" />
+
+          <button
+            onClick={() => {
+              triggerHaptic('light');
+              recenterMap();
+            }}
+            className="flex h-12 w-12 items-center justify-center rounded-full hover:bg-[var(--hover-btn-bg)] transition active:scale-90"
+            aria-label="Show all Leonida"
+          >
+            <Scan className="h-5 w-5" />
+          </button>
+          <button
+            onClick={() => {
+              triggerHaptic('light');
               setLayersPopoverOpen((v) => !v);
               setMorePopoverOpen(false);
             }}
-            className={`flex h-9 w-9 items-center justify-center rounded-xl transition ${
-              layersPopoverOpen ? 'bg-white/15 text-[var(--hero-accent)]' : 'hover:bg-white/10 hover:text-[var(--hero-secondary)]'
+            className={`flex h-12 w-12 items-center justify-center rounded-full transition active:scale-90 ${
+              layersPopoverOpen ? 'bg-[var(--accent-soft-primary)] text-[var(--accent-primary-ink)]' : 'hover:bg-[var(--hover-btn-bg)]'
             }`}
-            title="Map style & appearance"
             aria-label="Map style & appearance"
           >
-            <Layers className="h-4 w-4" />
+            <Layers className="h-5 w-5" />
           </button>
           <button
             onClick={() => {
+              triggerHaptic('light');
               setMorePopoverOpen((v) => !v);
               setLayersPopoverOpen(false);
             }}
-            className={`flex h-9 w-9 items-center justify-center rounded-xl transition ${
-              morePopoverOpen ? 'bg-white/15 text-[var(--hero-accent)]' : 'hover:bg-white/10 hover:text-[var(--hero-secondary)]'
+            className={`flex h-12 w-12 items-center justify-center rounded-full transition active:scale-90 ${
+              morePopoverOpen ? 'bg-[var(--accent-soft-primary)] text-[var(--accent-primary-ink)]' : 'hover:bg-[var(--hover-btn-bg)]'
             }`}
-            title="More map options"
             aria-label="More map options"
           >
-            <MoreHorizontal className="h-4 w-4" />
+            <MoreHorizontal className="h-5 w-5" />
           </button>
         </div>
 
-        {/* Map Appearance Popover (above bottom-center dock) */}
-        {layersPopoverOpen && (
-          <div className="absolute bottom-16 left-1/2 -translate-x-1/2 z-[530] w-72 rounded-2xl bg-[#12151f]/95 backdrop-blur-xl border border-white/15 p-3.5 shadow-2xl space-y-3 text-xs text-slate-100 animate-fade-up">
-            <div className="flex items-center justify-between">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-300">
-                Map Appearance
+        {/* County Picker Bottom Sheet (highlight + outside dim + rescope) */}
+        <GlassBottomSheet
+          open={countyPickerOpen}
+          onClose={() => setCountyPickerOpen(false)}
+          title="Filter by County"
+          subtitle="Dims outside areas & rescopes layer counts"
+          initialSnap="half"
+        >
+          <div className="space-y-2 text-sm">
+            <button
+              onClick={() => {
+                triggerHaptic('light');
+                setActiveCounty('all');
+                setCountyPickerOpen(false);
+                recenterMap();
+              }}
+              className={`w-full flex items-center justify-between rounded-2xl px-4 py-3 text-left transition ${
+                activeCounty === 'all' ? 'glass-primary' : 'glass-well hover:bg-[var(--hover-btn-bg)]'
+              }`}
+            >
+              <span className="font-semibold">All Leonida Counties</span>
+              <span className="text-xs tabular-nums opacity-85">
+                {countyCounts.done.all ?? 0}/{countyCounts.total.all ?? allPins.length}
               </span>
-              <button
-                onClick={() => setLayersPopoverOpen(false)}
-                className="text-slate-400 hover:text-white"
-                aria-label="Close appearance"
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
-            </div>
+            </button>
+            {LEONIDA_COUNTIES.map((c) => {
+              const selected = activeCounty === c.id;
+              const tot = countyCounts.total[c.id] ?? 0;
+              const dn = countyCounts.done[c.id] ?? 0;
+              const pct = tot > 0 ? Math.round((dn / tot) * 100) : 0;
+              return (
+                <button
+                  key={c.id}
+                  onClick={() => {
+                    triggerHaptic('light');
+                    setActiveCounty(c.id);
+                    setCountyPickerOpen(false);
+                  }}
+                  className={`w-full flex items-center justify-between gap-3 rounded-2xl px-4 py-3 text-left transition ${
+                    selected ? 'text-white shadow-lg' : 'glass-well hover:bg-[var(--hover-btn-bg)]'
+                  }`}
+                  style={selected ? { backgroundColor: c.color } : undefined}
+                >
+                  <span className="flex items-center gap-3 min-w-0">
+                    <span
+                      className="h-3 w-3 rounded-full shrink-0 border border-white/50"
+                      style={{ backgroundColor: selected ? '#fff' : c.color }}
+                    />
+                    <span className="font-semibold truncate">{c.name}</span>
+                  </span>
+                  <span className="text-xs tabular-nums shrink-0 opacity-90">
+                    {dn}/{tot} ({pct}%)
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </GlassBottomSheet>
 
-            <div className="grid grid-cols-3 gap-1.5">
+        {/* Map Appearance Bottom Sheet */}
+        <GlassBottomSheet
+          open={layersPopoverOpen}
+          onClose={() => setLayersPopoverOpen(false)}
+          title="Map Appearance"
+          subtitle="Base style, grid & marker scale"
+          initialSnap="half"
+        >
+          <div className="space-y-4 text-sm">
+            <div className="grid grid-cols-3 gap-2">
               {(['day', 'tactical', 'night'] as MapBaseStyle[]).map((style) => (
                 <button
                   key={style}
                   onClick={() => updatePrefs({ baseStyle: style })}
-                  className={`rounded-xl py-1.5 text-[11px] font-semibold capitalize transition ${
+                  className={`rounded-2xl py-2.5 text-xs font-semibold capitalize transition ${
                     prefs.baseStyle === style
-                      ? 'bg-[var(--accent-primary-btn)] text-[var(--accent-on-primary)] font-display font-bold uppercase tracking-wider'
-                      : 'bg-white/8 text-slate-300 hover:bg-white/15'
+                      ? 'glass-primary'
+                      : 'glass-well text-[var(--text-secondary)]'
                   }`}
                 >
                   {style}
@@ -1400,30 +1868,30 @@ export function MapView({
               ))}
             </div>
 
-            <label className="flex items-center justify-between text-[11px] cursor-pointer">
-              <span>District Labels &amp; Grid (A1–H6)</span>
+            <label className="flex items-center justify-between py-1 cursor-pointer">
+              <span className="font-medium">District Labels &amp; Grid (A1–H6)</span>
               <input
                 type="checkbox"
                 checked={prefs.showGrid}
                 onChange={(e) => updatePrefs({ showGrid: e.target.checked })}
-                className="accent-[var(--hero-accent)]"
+                className="h-5 w-5 accent-[var(--accent-primary)]"
               />
             </label>
 
-            <label className="flex items-center justify-between text-[11px] cursor-pointer">
-              <span>Separate overlapping pins</span>
+            <label className="flex items-center justify-between py-1 cursor-pointer">
+              <span className="font-medium">Separate overlapping pins</span>
               <input
                 type="checkbox"
                 checked={prefs.separateOverlaps}
                 onChange={(e) => updatePrefs({ separateOverlaps: e.target.checked })}
-                className="accent-[var(--hero-accent)]"
+                className="h-5 w-5 accent-[var(--accent-primary)]"
               />
             </label>
 
-            <label className="block space-y-1">
-              <div className="flex items-center justify-between text-[11px]">
-                <span>Marker size</span>
-                <span className="tabular-nums font-mono font-bold text-[var(--hero-accent)]">
+            <label className="block space-y-2">
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-semibold text-[var(--text-muted)]">Marker size</span>
+                <span className="tabular-nums font-bold text-[var(--accent-primary-ink)]">
                   {Math.round(prefs.markerScale * 100)}%
                 </span>
               </div>
@@ -1434,98 +1902,77 @@ export function MapView({
                 step={0.1}
                 value={prefs.markerScale}
                 onChange={(e) => updatePrefs({ markerScale: Number(e.target.value) })}
-                className="w-full accent-[var(--hero-accent)]"
+                className="w-full accent-[var(--accent-primary)]"
               />
             </label>
           </div>
-        )}
+        </GlassBottomSheet>
 
-        {/* More Map Options Popover (above bottom-center dock) */}
-        {morePopoverOpen && (
-          <div className="absolute bottom-16 left-1/2 -translate-x-1/2 z-[530] w-60 rounded-2xl bg-[#12151f]/95 backdrop-blur-xl border border-white/15 p-1.5 shadow-2xl space-y-0.5 text-xs text-slate-100 animate-fade-up">
-            <div className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-              Map Options
-            </div>
+        {/* More Map Options Bottom Sheet */}
+        <GlassBottomSheet
+          open={morePopoverOpen}
+          onClose={() => setMorePopoverOpen(false)}
+          title="Map Options"
+          initialSnap="half"
+        >
+          <div className="space-y-1.5 text-sm">
             <button
-              onClick={() => {
-                setFullscreen((v) => !v);
-                setMorePopoverOpen(false);
-              }}
-              className="w-full flex items-center gap-2 rounded-xl px-2.5 py-1.5 hover:bg-white/10 transition"
+              onClick={() => { setFullscreen((v) => !v); setMorePopoverOpen(false); }}
+              className="w-full flex items-center gap-3 rounded-2xl glass-well px-4 py-3 font-medium hover:bg-[var(--hover-btn-bg)]"
             >
-              {fullscreen ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
+              {fullscreen ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
               {fullscreen ? 'Exit full-screen' : 'Enter full-screen'}
             </button>
             <button
-              onClick={() => {
-                setAddMode(true);
-                setMorePopoverOpen(false);
-              }}
-              className="w-full flex items-center gap-2 rounded-xl px-2.5 py-1.5 hover:bg-white/10 transition"
+              onClick={() => { setAddMode(true); setMorePopoverOpen(false); }}
+              className="w-full flex items-center gap-3 rounded-2xl glass-well px-4 py-3 font-medium hover:bg-[var(--hover-btn-bg)]"
             >
-              <Plus className="h-3.5 w-3.5 text-teal-400" /> Add custom pin
+              <Plus className="h-4 w-4 text-teal-500" /> Add custom pin
             </button>
             <button
-              onClick={() => {
-                setMoveMode((v) => !v);
-                setMorePopoverOpen(false);
-              }}
-              className="w-full flex items-center gap-2 rounded-xl px-2.5 py-1.5 hover:bg-white/10 transition"
+              onClick={() => { setMoveMode((v) => !v); setMorePopoverOpen(false); }}
+              className="w-full flex items-center gap-3 rounded-2xl glass-well px-4 py-3 font-medium hover:bg-[var(--hover-btn-bg)]"
             >
-              <Move className="h-3.5 w-3.5 text-amber-400" /> {moveMode ? 'Stop moving pins' : 'Move pins mode'}
+              <Move className="h-4 w-4 text-amber-500" /> {moveMode ? 'Stop moving pins' : 'Move pins mode'}
             </button>
             <button
-              onClick={() => {
-                setMeasureMode((v) => !v);
-                setMorePopoverOpen(false);
-              }}
-              className="w-full flex items-center gap-2 rounded-xl px-2.5 py-1.5 hover:bg-white/10 transition"
+              onClick={() => { setMeasureMode((v) => !v); setMorePopoverOpen(false); }}
+              className="w-full flex items-center gap-3 rounded-2xl glass-well px-4 py-3 font-medium hover:bg-[var(--hover-btn-bg)]"
             >
-              <Ruler className="h-3.5 w-3.5 text-rose-400" /> Measure distance
+              <Ruler className="h-4 w-4 text-rose-500" /> Measure distance
             </button>
-            <div className="my-1 border-t border-white/10" />
-            <button
-              onClick={() => {
-                handleExportPins();
-                setMorePopoverOpen(false);
-              }}
-              className="w-full flex items-center gap-2 rounded-xl px-2.5 py-1.5 hover:bg-white/10 transition"
-            >
-              <Download className="h-3.5 w-3.5 text-sky-400" /> Export pins JSON
-            </button>
-            <button
-              onClick={() => {
-                pinImportRef.current?.click();
-                setMorePopoverOpen(false);
-              }}
-              className="w-full flex items-center gap-2 rounded-xl px-2.5 py-1.5 hover:bg-white/10 transition"
-            >
-              <Upload className="h-3.5 w-3.5 text-sky-400" /> Import pins JSON
-            </button>
+            <div className="grid grid-cols-2 gap-2 pt-2">
+              <button
+                onClick={() => { handleExportPins(); setMorePopoverOpen(false); }}
+                className="glass-pill flex items-center justify-center gap-2 py-2.5 text-xs font-semibold"
+              >
+                <Download className="h-4 w-4 text-sky-500" /> Export JSON
+              </button>
+              <button
+                onClick={() => { pinImportRef.current?.click(); setMorePopoverOpen(false); }}
+                className="glass-pill flex items-center justify-center gap-2 py-2.5 text-xs font-semibold"
+              >
+                <Upload className="h-4 w-4 text-sky-500" /> Import JSON
+              </button>
+            </div>
             {Object.keys(state.pinOverrides).length > 0 && (
               <button
-                onClick={() => {
-                  onResetPinPositions();
-                  setMorePopoverOpen(false);
-                }}
-                className="w-full flex items-center gap-2 rounded-xl px-2.5 py-1.5 text-amber-300 hover:bg-white/10 transition"
+                onClick={() => { onResetPinPositions(); setMorePopoverOpen(false); }}
+                className="w-full flex items-center gap-3 rounded-2xl glass-well px-4 py-3 font-medium text-amber-600 dark:text-amber-300"
               >
-                <RotateCcw className="h-3.5 w-3.5" /> Reset moved pins ({Object.keys(state.pinOverrides).length})
+                <RotateCcw className="h-4 w-4" /> Reset moved pins ({Object.keys(state.pinOverrides).length})
               </button>
             )}
             {canResetMap && (
               <button
-                onClick={() => {
-                  handleResetMap();
-                  setMorePopoverOpen(false);
-                }}
-                className="w-full flex items-center gap-2 rounded-xl px-2.5 py-1.5 text-sky-300 hover:bg-white/10 transition"
+                onClick={() => { handleResetMap(); setMorePopoverOpen(false); }}
+                className="w-full flex items-center gap-3 rounded-2xl glass-well px-4 py-3 font-medium text-[var(--accent-secondary-ink)]"
               >
-                <RotateCcw className="h-3.5 w-3.5" /> Reset filters &amp; route
+                <RotateCcw className="h-4 w-4" /> Reset filters &amp; route
               </button>
             )}
           </div>
-        )}
+        </GlassBottomSheet>
 
         {/* Auto-Route Builder Panel (opens when sidebarMode === 'routes') */}
         <MapRoutePanel
@@ -1563,9 +2010,7 @@ export function MapView({
           onFinishStop={handleFinishRouteStop}
           onFocusStop={(pin) => {
             setSelectedPinId(pin.id);
-            mapRef.current?.flyTo(toLatLng(pin.x, pin.y), Math.max(zoomLevel, 3), {
-              duration: 0.55,
-            });
+            focusPinAboveSheet(pin, Math.max(zoomLevel, 3), 0.45);
           }}
           onClearRoute={() => {
             setRoutePresetIds(null);
@@ -1574,182 +2019,174 @@ export function MapView({
           }}
         />
 
-        {/* Right-Side Floating Pin Detail Drawer (matches reference detail card) */}
+        {/* Pin Detail Bottom Sheet (drag, snap points, background scale-down) */}
         {selectedPin && (
-          <div className="absolute top-16 right-3 z-[520] w-[calc(100%-1.5rem)] sm:w-84 max-h-[calc(100%-6.5rem)] overflow-y-auto rounded-2xl bg-[#12151f]/95 backdrop-blur-xl border border-white/15 p-4 space-y-3 text-slate-100 shadow-2xl animate-fade-up">
-            <div className="flex items-start justify-between gap-2">
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span
-                    className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider"
-                    style={{
-                      background: `${PIN_CATEGORY_META[selectedPin.category].color}25`,
-                      color: PIN_CATEGORY_META[selectedPin.category].color,
-                    }}
-                  >
-                    {PIN_CATEGORY_META[selectedPin.category].glyph}{' '}
-                    {PIN_CATEGORY_META[selectedPin.category].short}
+          <GlassBottomSheet
+            open
+            onClose={() => setSelectedPinId(null)}
+            title={selectedMasked ? 'Hidden Pin' : selectedPin.title}
+            subtitle={selectedPin.region ?? PIN_CATEGORY_META[selectedPin.category].label}
+            initialSnap="half"
+          >
+            <div className="space-y-3.5 text-xs">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span
+                  className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold"
+                  style={{
+                    background: `${PIN_CATEGORY_META[selectedPin.category].color}22`,
+                    color: PIN_CATEGORY_META[selectedPin.category].color,
+                  }}
+                >
+                  {PIN_CATEGORY_META[selectedPin.category].glyph}{' '}
+                  {PIN_CATEGORY_META[selectedPin.category].short}
+                </span>
+                {selectedPin.confidence === 'verified' && !selectedPin.isApprox ? (
+                  <span className="rounded-full bg-emerald-500/14 px-2.5 py-1 text-[11px] font-semibold text-emerald-600 dark:text-emerald-300">
+                    Verified{selectedPin.lastVerified ? ` · ${selectedPin.lastVerified}` : ''}
                   </span>
-                  {selectedPin.isApprox && (
-                    <span className="rounded-md bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-amber-300">
-                      Approx.
-                    </span>
-                  )}
-                  {routeOrderIndex.has(selectedPin.id) && (
-                    <span className="rounded-md bg-white/15 px-1.5 py-0.5 text-[10px] font-bold text-zinc-100">
-                      Stop #{routeOrderIndex.get(selectedPin.id)}
-                    </span>
-                  )}
-                </div>
-                <h3 className="mt-1.5 text-sm font-extrabold uppercase tracking-tight leading-snug">
-                  {selectedMasked ? 'Hidden Pin (Spoiler-Free)' : selectedPin.title}
-                </h3>
-                {selectedPin.region && (
-                  <div className="text-[11px] text-slate-400">{selectedPin.region}</div>
+                ) : (
+                  <span className="rounded-full bg-amber-500/15 px-2.5 py-1 text-[11px] font-semibold text-amber-600 dark:text-amber-300">
+                    Approx.
+                  </span>
+                )}
+                {routeOrderIndex.has(selectedPin.id) && (
+                  <span className="rounded-full bg-[var(--accent-soft-primary)] px-2.5 py-1 text-[11px] font-semibold text-[var(--accent-primary-ink)]">
+                    Stop #{routeOrderIndex.get(selectedPin.id)}
+                  </span>
                 )}
               </div>
-              <button
-                onClick={() => setSelectedPinId(null)}
-                className="rounded-full p-1 text-slate-400 hover:bg-white/10 hover:text-white"
-                aria-label="Close pin details"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
 
-            {/* Copyable Map Reference Coordinate Box */}
-            {selectedWorld && (
-              <div className="rounded-xl bg-[#181b26] border border-white/10 px-3 py-2 flex items-center justify-between gap-2">
-                <div>
-                  <div className="text-[9px] font-bold uppercase tracking-wider text-slate-400">
-                    Map Reference
+              {selectedWorld && (
+                <div className="glass-well rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-2">
+                  <div>
+                    <div className="text-[11px] font-medium text-[var(--text-muted)]">Map Reference</div>
+                    <div className="text-xs font-semibold tabular-nums">
+                      {selectedWorld.grid} · X {selectedWorld.wx} · Y {selectedWorld.wy}
+                    </div>
                   </div>
-                  <div className="font-mono text-[11px] font-semibold text-slate-200 tabular-nums">
-                    {selectedWorld.grid} · X {selectedWorld.wx} · Y {selectedWorld.wy}
-                  </div>
+                  <button
+                    onClick={() => {
+                      const txt = `${selectedWorld.grid} X ${selectedWorld.wx} Y ${selectedWorld.wy}`;
+                      navigator.clipboard?.writeText(txt).catch(() => undefined);
+                      onNotify('Coordinates copied', txt, 'info');
+                    }}
+                    className="glass-pill p-2 text-[var(--text-secondary)]"
+                    aria-label="Copy coordinates"
+                  >
+                    <Copy className="h-3.5 w-3.5" />
+                  </button>
                 </div>
-                <button
-                  onClick={() => {
-                    const txt = `${selectedWorld.grid} X ${selectedWorld.wx} Y ${selectedWorld.wy}`;
-                    navigator.clipboard?.writeText(txt).catch(() => undefined);
-                    onNotify('Coordinates copied', txt, 'info');
-                  }}
-                  className="rounded-lg p-1.5 text-slate-400 hover:bg-white/10 hover:text-white transition"
-                  title="Copy coordinates"
-                  aria-label="Copy coordinates"
-                >
-                  <Copy className="h-3.5 w-3.5" />
-                </button>
-              </div>
-            )}
-
-            {selectedMasked ? (
-              <button
-                onClick={() => setRevealedSpoilerPinIds((prev) => [...prev, selectedPin.id])}
-                className="w-full rounded-xl bg-amber-500/15 border border-amber-500/30 py-2 text-xs font-semibold text-amber-300"
-              >
-                Tap to reveal hidden pin details
-              </button>
-            ) : (
-              selectedPin.notes && (
-                <p className="text-xs text-slate-300 leading-relaxed">{selectedPin.notes}</p>
-              )
-            )}
-
-            <div className="flex flex-wrap gap-1.5 pt-1">
-              <button
-                onClick={() => handleTogglePinDone(selectedPin)}
-                className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition ${
-                  isPinCompleted(selectedPin, state)
-                    ? 'bg-emerald-600 text-white'
-                    : 'bg-[var(--accent-primary-btn)] text-[var(--accent-on-primary)] font-display font-bold uppercase tracking-wider shadow-md'
-                }`}
-              >
-                <Check className="h-3.5 w-3.5" />
-                {isPinCompleted(selectedPin, state) ? 'Completed' : 'Mark Complete'}
-              </button>
-              <button
-                onClick={() => {
-                  mapRef.current?.flyTo(toLatLng(selectedPin.x, selectedPin.y), 5, { duration: 0.5 });
-                }}
-                className="inline-flex items-center gap-1 rounded-xl bg-white/8 hover:bg-white/15 px-2.5 py-2 text-[11px] font-semibold"
-                title="Zoom to street level"
-              >
-                <MapPin className="h-3 w-3 text-sky-400" /> Locate
-              </button>
-              <button
-                onClick={() => handleAddCategoryToRoute(selectedPin.category)}
-                className="inline-flex items-center gap-1 rounded-xl bg-white/8 hover:bg-white/15 px-2.5 py-2 text-[11px] font-semibold"
-              >
-                <Route className="h-3 w-3 text-amber-400" /> Route
-              </button>
-              <button
-                onClick={() =>
-                  copyShareLink(
-                    { pin: selectedPin.id },
-                    selectedMasked ? 'Hidden pin link' : selectedPin.title
-                  )
-                }
-                className="inline-flex items-center gap-1 rounded-xl bg-white/8 hover:bg-white/15 px-2.5 py-2 text-[11px] font-semibold"
-              >
-                <Copy className="h-3 w-3" /> Share
-              </button>
-              {selectedPin.checklistId && (
-                <button
-                  onClick={() => {
-                    setFullscreen(false);
-                    onJumpToChecklist(selectedPin.checklistId!);
-                  }}
-                  className="rounded-xl bg-white/8 hover:bg-white/15 px-2.5 py-2 text-[11px] font-semibold"
-                >
-                  Checklist
-                </button>
               )}
-              {selectedPin.trophyId && (
+
+              {selectedMasked ? (
                 <button
-                  onClick={() => {
-                    setFullscreen(false);
-                    onJumpToTrophy(selectedPin.trophyId!);
-                  }}
-                  className="rounded-xl bg-white/8 hover:bg-white/15 px-2.5 py-2 text-[11px] font-semibold"
+                  onClick={() => setRevealedSpoilerPinIds((prev) => [...prev, selectedPin.id])}
+                  className="w-full rounded-2xl bg-amber-500/15 border border-amber-500/30 py-3 text-xs font-semibold text-amber-700 dark:text-amber-300"
                 >
-                  Trophy
+                  Tap to reveal hidden pin details
                 </button>
+              ) : (
+                selectedPin.notes && (
+                  <p className="text-sm text-[var(--text-secondary)] leading-relaxed">{selectedPin.notes}</p>
+                )
               )}
-              {selectedPin.isCustom && (
+
+              <div className="flex flex-wrap gap-2 pt-1">
                 <button
                   onClick={() => {
-                    onDeleteCustomPin(selectedPin.id);
+                    triggerHaptic('success');
+                    handleTogglePinDone(selectedPin);
+                  }}
+                  className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2.5 text-xs font-semibold transition active:scale-95 ${
+                    isPinCompleted(selectedPin, state)
+                      ? 'bg-emerald-500 text-white'
+                      : 'glass-primary'
+                  }`}
+                >
+                  <Check className="h-4 w-4" />
+                  {isPinCompleted(selectedPin, state) ? 'Completed' : 'Mark Complete'}
+                </button>
+                <button
+                  onClick={() => {
+                    mapRef.current?.flyTo(toLatLng(selectedPin.x, selectedPin.y), 5, { duration: 0.5 });
                     setSelectedPinId(null);
                   }}
-                  className="rounded-xl bg-rose-500/15 border border-rose-500/30 px-2.5 py-2 text-xs font-medium text-rose-400"
-                  aria-label="Delete custom pin"
+                  className="glass-pill inline-flex items-center gap-1.5 px-3.5 py-2.5 text-xs font-semibold"
                 >
-                  <Trash2 className="h-3.5 w-3.5" />
+                  <MapPin className="h-3.5 w-3.5 text-sky-500" /> Locate
                 </button>
+                <button
+                  onClick={() => handleAddCategoryToRoute(selectedPin.category)}
+                  className="glass-pill inline-flex items-center gap-1.5 px-3.5 py-2.5 text-xs font-semibold"
+                >
+                  <Route className="h-3.5 w-3.5 text-amber-500" /> Route
+                </button>
+                <button
+                  onClick={() =>
+                    copyShareLink({ pin: selectedPin.id }, selectedMasked ? 'Hidden pin link' : selectedPin.title)
+                  }
+                  className="glass-pill inline-flex items-center gap-1.5 px-3.5 py-2.5 text-xs font-semibold"
+                >
+                  <Copy className="h-3.5 w-3.5" /> Share
+                </button>
+                {selectedPin.checklistId && (
+                  <button
+                    onClick={() => { setFullscreen(false); onJumpToChecklist(selectedPin.checklistId!); }}
+                    className="glass-pill px-3.5 py-2.5 text-xs font-semibold"
+                  >
+                    Checklist
+                  </button>
+                )}
+                {selectedPin.trophyId && (
+                  <button
+                    onClick={() => { setFullscreen(false); onJumpToTrophy(selectedPin.trophyId!); }}
+                    className="glass-pill px-3.5 py-2.5 text-xs font-semibold"
+                  >
+                    Trophy
+                  </button>
+                )}
+                {selectedPin.isCustom && (
+                  <button
+                    onClick={() => { onDeleteCustomPin(selectedPin.id); setSelectedPinId(null); }}
+                    className="rounded-full bg-rose-500/15 border border-rose-500/30 px-3.5 py-2.5 text-xs font-medium text-rose-500"
+                    aria-label="Delete custom pin"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                )}
+              </div>
+
+              {selectedPin.sourceUrls && selectedPin.sourceUrls.length > 0 && (
+                <div className="pt-2 border-t border-[var(--border-hairline)] flex flex-wrap items-center gap-1.5">
+                  <span className="text-[11px] font-medium text-[var(--text-muted)] mr-1">Sources:</span>
+                  {selectedPin.sourceUrls.map((url) => {
+                    let host = url;
+                    try { host = new URL(url).hostname.replace(/^www\./, ''); } catch { /* ignore */ }
+                    return (
+                      <a
+                        key={url}
+                        href={url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="glass-well rounded-full px-2.5 py-1 text-[11px] font-medium text-[var(--accent-secondary-ink)] hover:underline"
+                      >
+                        {host}
+                      </a>
+                    );
+                  })}
+                </div>
               )}
             </div>
-          </div>
+          </GlassBottomSheet>
         )}
 
-        {/* Flush Bottom-Right CC BY 4.0 Attribution Bar */}
-        <div className="hidden sm:flex absolute bottom-0 right-0 z-[440] items-center gap-1 rounded-tl-xl bg-[#0d0f17]/90 border-t border-l border-white/10 px-2.5 py-1 text-[10px] text-slate-300">
-          <span>GTA VI Map Tiles ·</span>
-          <a
-            href="https://map.gtadb.org"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="font-semibold text-sky-300 hover:underline"
-          >
-            gtadb.org &amp; contributors
+        {/* Subtle CC BY 4.0 Attribution Pill (clear of dock, chip rail & compass on every viewport) */}
+        <div className="absolute top-[64px] left-3 z-[440] flex items-center gap-1 rounded-full liquid-glass-pill px-2.5 py-0.5 text-[9px] text-[var(--text-secondary)]">
+          <a href="https://map.gtadb.org" target="_blank" rel="noopener noreferrer" className="font-semibold text-[var(--accent-secondary-ink)] hover:underline">
+            gtadb.org
           </a>
           <span>·</span>
-          <a
-            href="https://creativecommons.org/licenses/by/4.0/"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-slate-300 hover:underline"
-          >
+          <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer" className="hover:underline">
             CC BY 4.0
           </a>
         </div>
@@ -1757,21 +2194,18 @@ export function MapView({
         {/* Right-Click Map Context Menu */}
         {mapCtxMenu && (
           <div
-            className="fixed z-[900] w-48 rounded-2xl bg-[#141722]/95 backdrop-blur-xl border border-white/15 p-1.5 shadow-2xl space-y-0.5 text-slate-100"
+            className="fixed z-[900] w-48 rounded-2xl liquid-glass-sheet p-1.5 shadow-2xl space-y-0.5 text-[var(--text-primary)]"
             style={{ left: mapCtxMenu.screenX, top: mapCtxMenu.screenY }}
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-2.5 py-1 text-[10px] font-semibold text-slate-400 tabular-nums">
+            <div className="px-2.5 py-1 text-[11px] font-semibold text-[var(--text-muted)] tabular-nums">
               Map ({mapCtxMenu.mapX}, {mapCtxMenu.mapY})
             </div>
             <button
-              onClick={() => {
-                setPendingCoords({ x: mapCtxMenu.mapX, y: mapCtxMenu.mapY });
-                setMapCtxMenu(null);
-              }}
-              className="w-full flex items-center gap-2 rounded-xl px-2.5 py-1.5 text-xs hover:bg-white/10 transition"
+              onClick={() => { setPendingCoords({ x: mapCtxMenu.mapX, y: mapCtxMenu.mapY }); setMapCtxMenu(null); }}
+              className="w-full flex items-center gap-2 rounded-xl px-2.5 py-1.5 text-xs hover:bg-[var(--hover-btn-bg)] transition"
             >
-              <Plus className="h-3.5 w-3.5 text-teal-400" /> Add marker here
+              <Plus className="h-3.5 w-3.5 text-teal-500" /> Add marker here
             </button>
             <button
               onClick={() => {
@@ -1782,64 +2216,43 @@ export function MapView({
                 setSidebarMode('routes');
                 setMapCtxMenu(null);
               }}
-              className="w-full flex items-center gap-2 rounded-xl px-2.5 py-1.5 text-xs hover:bg-white/10 transition"
+              className="w-full flex items-center gap-2 rounded-xl px-2.5 py-1.5 text-xs hover:bg-[var(--hover-btn-bg)] transition"
             >
-              <Route className="h-3.5 w-3.5 text-amber-400" /> Start route from here
+              <Route className="h-3.5 w-3.5 text-amber-500" /> Start route from here
             </button>
             <button
-              onClick={() => {
-                recenterMap();
-                setMapCtxMenu(null);
-              }}
-              className="w-full flex items-center gap-2 rounded-xl px-2.5 py-1.5 text-xs hover:bg-white/10 transition"
+              onClick={() => { recenterMap(); setMapCtxMenu(null); }}
+              className="w-full flex items-center gap-2 rounded-xl px-2.5 py-1.5 text-xs hover:bg-[var(--hover-btn-bg)] transition"
             >
-              <Scan className="h-3.5 w-3.5 text-sky-400" /> Show all Leonida
+              <Scan className="h-3.5 w-3.5 text-sky-500" /> Show all Leonida
             </button>
           </div>
         )}
 
-        {/* Rich Custom Pin Form Modal */}
+        {/* Custom Pin Creator Bottom Sheet */}
         {pendingCoords && (
-          <div className="absolute inset-0 z-[600] flex items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4">
-            <form
-              onSubmit={submitNewPin}
-              className="w-full max-w-sm rounded-3xl bg-[#12151f]/95 backdrop-blur-xl p-5 space-y-3 border border-white/15 text-slate-100 animate-fade-up max-h-[90vh] overflow-y-auto"
-            >
-              <div className="flex items-center justify-between">
-                <h3 className="text-sm font-bold">
-                  Place Marker ({pendingCoords.x}, {pendingCoords.y})
-                </h3>
-                <button
-                  type="button"
-                  onClick={() => setPendingCoords(null)}
-                  className="text-slate-400 hover:text-white"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              </div>
-
-              <div className="flex items-center gap-3 rounded-2xl bg-white/5 border border-white/10 p-2.5">
+          <GlassBottomSheet
+            open
+            onClose={() => setPendingCoords(null)}
+            title="New Marker"
+            subtitle={`Position (${pendingCoords.x}, ${pendingCoords.y})`}
+            initialSnap="full"
+          >
+            <form onSubmit={submitNewPin} className="space-y-3.5">
+              <div className="flex items-center gap-3 glass-well rounded-2xl p-3">
                 <div
-                  className="flex h-9 w-9 items-center justify-center border-2 border-white/90 shadow-lg text-sm font-bold"
+                  className="flex h-10 w-10 items-center justify-center border-2 border-white shadow-md text-sm font-bold"
                   style={{
                     background: newColor,
-                    borderRadius:
-                      newShape === 'circle' ? '9999px' : newShape === 'square' ? '9px' : '5px',
-                    transform:
-                      newShape === 'diamond'
-                        ? `rotate(45deg) scale(${0.8 + newScale * 0.2})`
-                        : `scale(${0.8 + newScale * 0.2})`,
+                    borderRadius: newShape === 'circle' ? '9999px' : newShape === 'square' ? '10px' : '6px',
+                    transform: newShape === 'diamond' ? `rotate(45deg) scale(${0.8 + newScale * 0.2})` : `scale(${0.8 + newScale * 0.2})`,
                   }}
                 >
-                  <span style={{ transform: newShape === 'diamond' ? 'rotate(-45deg)' : 'none' }}>
-                    {newIcon}
-                  </span>
+                  <span style={{ transform: newShape === 'diamond' ? 'rotate(-45deg)' : 'none' }}>{newIcon}</span>
                 </div>
                 <div className="min-w-0">
-                  <div className="truncate text-xs font-bold">{newTitle.trim() || 'Pin Preview'}</div>
-                  <div className="text-[10px] text-slate-400">
-                    {PIN_CATEGORY_META[newCategory].label}
-                  </div>
+                  <div className="truncate text-sm font-bold">{newTitle.trim() || 'Pin Preview'}</div>
+                  <div className="text-xs text-[var(--text-muted)]">{PIN_CATEGORY_META[newCategory].label}</div>
                 </div>
               </div>
 
@@ -1848,14 +2261,14 @@ export function MapView({
                 required
                 value={newTitle}
                 onChange={(e) => setNewTitle(e.target.value)}
-                placeholder="Title (e.g., Flamingo #14 — Rooftop)"
-                className="w-full rounded-2xl bg-[#181b26] border border-white/10 px-3 py-2 text-xs outline-none placeholder:text-slate-500"
+                placeholder="Title (e.g., Flamingo #14)"
+                className="glass-well w-full rounded-2xl px-3.5 py-2.5 text-sm outline-none placeholder:text-[var(--text-muted)]"
               />
 
               <select
                 value={newCategory}
                 onChange={(e) => setNewCategory(e.target.value as MapPinCategory)}
-                className="w-full rounded-2xl bg-[#181b26] border border-white/10 px-3 py-2 text-xs outline-none"
+                className="glass-well w-full rounded-2xl px-3.5 py-2.5 text-xs outline-none"
               >
                 {ALL_CATEGORIES.map((cat) => (
                   <option key={cat} value={cat}>
@@ -1868,20 +2281,20 @@ export function MapView({
                 value={newNotes}
                 onChange={(e) => setNewNotes(e.target.value)}
                 rows={2}
-                placeholder="Optional description or clue…"
-                className="w-full rounded-2xl bg-[#181b26] border border-white/10 px-3 py-2 text-xs outline-none placeholder:text-slate-500 resize-none"
+                placeholder="Optional note or clue…"
+                className="glass-well w-full rounded-2xl p-3 text-xs outline-none placeholder:text-[var(--text-muted)] resize-none"
               />
 
               <div>
-                <div className="text-[10px] font-semibold text-slate-400 mb-1">Icon</div>
-                <div className="grid grid-cols-8 gap-1">
+                <div className="text-xs font-semibold text-[var(--text-muted)] mb-1.5">Icon</div>
+                <div className="grid grid-cols-8 gap-1.5">
                   {CUSTOM_PIN_ICONS.map((ic) => (
                     <button
                       type="button"
                       key={ic}
                       onClick={() => setNewIcon(ic)}
-                      className={`rounded-lg py-1 text-sm transition ${
-                        newIcon === ic ? 'bg-white/25 ring-1 ring-zinc-300' : 'bg-white/5 hover:bg-white/15'
+                      className={`rounded-xl py-1.5 text-sm transition ${
+                        newIcon === ic ? 'bg-[var(--accent-soft-primary)] ring-1 ring-[var(--accent-primary)]' : 'glass-well'
                       }`}
                     >
                       {ic}
@@ -1891,16 +2304,14 @@ export function MapView({
               </div>
 
               <div>
-                <div className="text-[10px] font-semibold text-slate-400 mb-1">Color</div>
-                <div className="flex flex-wrap gap-1.5">
+                <div className="text-xs font-semibold text-[var(--text-muted)] mb-1.5">Color</div>
+                <div className="flex flex-wrap gap-2">
                   {CUSTOM_PIN_COLORS.map((col) => (
                     <button
                       type="button"
                       key={col}
                       onClick={() => setNewColor(col)}
-                      className={`h-6 w-6 rounded-full transition ${
-                        newColor === col ? 'ring-2 ring-white scale-110' : 'opacity-80 hover:opacity-100'
-                      }`}
+                      className={`h-7 w-7 rounded-full transition ${newColor === col ? 'ring-2 ring-[var(--text-primary)] scale-110' : 'opacity-85'}`}
                       style={{ background: col }}
                       aria-label={`Color ${col}`}
                     />
@@ -1908,17 +2319,17 @@ export function MapView({
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <div className="text-[10px] font-semibold text-slate-400 mb-1">Shape</div>
+                  <div className="text-xs font-semibold text-[var(--text-muted)] mb-1.5">Shape</div>
                   <div className="grid grid-cols-3 gap-1">
                     {(['circle', 'square', 'diamond'] as MapPinShape[]).map((sh) => (
                       <button
                         type="button"
                         key={sh}
                         onClick={() => setNewShape(sh)}
-                        className={`rounded-lg py-1 text-[10px] font-semibold capitalize ${
-                          newShape === sh ? 'bg-zinc-100 text-zinc-950' : 'bg-white/5 text-slate-300'
+                        className={`rounded-xl py-1.5 text-[11px] font-semibold capitalize ${
+                          newShape === sh ? 'glass-primary' : 'glass-well text-[var(--text-secondary)]'
                         }`}
                       >
                         {sh}
@@ -1927,7 +2338,7 @@ export function MapView({
                   </div>
                 </div>
                 <label className="block">
-                  <div className="flex justify-between text-[10px] font-semibold text-slate-400 mb-1">
+                  <div className="flex justify-between text-xs font-semibold text-[var(--text-muted)] mb-1.5">
                     <span>Scale</span>
                     <span className="tabular-nums">{Math.round(newScale * 100)}%</span>
                   </div>
@@ -1938,28 +2349,21 @@ export function MapView({
                     step={0.1}
                     value={newScale}
                     onChange={(e) => setNewScale(Number(e.target.value))}
-                    className="w-full accent-[var(--hero-accent)]"
+                    className="w-full accent-[var(--accent-primary)]"
                   />
                 </label>
               </div>
 
-              <div className="flex justify-end gap-2 pt-1">
-                <button
-                  type="button"
-                  onClick={() => setPendingCoords(null)}
-                  className="rounded-full bg-white/8 px-3.5 py-1.5 text-xs font-medium hover:bg-white/15"
-                >
+              <div className="flex justify-end gap-2 pt-2">
+                <button type="button" onClick={() => setPendingCoords(null)} className="glass-pill px-4 py-2.5 text-xs font-semibold">
                   Cancel
                 </button>
-                <button
-                  type="submit"
-                  className="rounded-full bg-zinc-100 px-4 py-1.5 text-xs font-semibold text-zinc-950"
-                >
-                  Save marker
+                <button type="submit" className="glass-primary px-5 py-2.5 text-xs font-semibold">
+                  Save Marker
                 </button>
               </div>
             </form>
-          </div>
+          </GlassBottomSheet>
         )}
       </div>
     </div>

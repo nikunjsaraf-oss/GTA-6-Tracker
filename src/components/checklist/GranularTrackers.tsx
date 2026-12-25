@@ -1,18 +1,11 @@
 /*
  * ============================================================================
- * FILE: src/components/checklist/GranularTrackers.tsx — Detailed Sub-Trackers
- * ============================================================================
- * In plain English:
- *   Inside certain Story 100% checklist cards, a single number isn't enough.
- *   This file provides mini check-grids for:
- *     - All 14 Drone Race vans (Races 1, 2, and 3 for each van).
- *     - Shooting Range medal tiers across venues.
- *     - WAiNK photography categories (landmarks, sculptures, billboards, etc.).
- *   Updating any cell automatically updates the parent requirement's total.
+ * FILE: src/components/checklist/GranularTrackers.tsx — Frosted Sub-Trackers
  * ============================================================================
  */
 import { Check, Minus, Plus } from 'lucide-react';
 import { DRONE_VANS, SHOOTING_COURSES, WAINK_CATEGORIES } from '../../data/companion';
+import { triggerHaptic } from '../ui/LiquidGlass';
 
 export function DroneRaceMatrix({
   matrix,
@@ -26,23 +19,23 @@ export function DroneRaceMatrix({
 
   return (
     <div className="space-y-2.5">
-      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
-        <span className="font-semibold uppercase tracking-wider text-slate-400">
-          14 × 3 Drone Race Matrix (Auto-syncs Count &amp; Top Fun)
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+        <span className="font-semibold text-[var(--text-muted)]">
+          14 × 3 Drone Race Matrix
         </span>
-        <span className="tabular-nums font-semibold text-sky-600 dark:text-sky-300">
+        <span className="tabular-nums font-semibold text-[var(--accent-secondary-ink)]">
           R1: {race1Checked}/14 · Total: {totalChecked}/42
         </span>
       </div>
-      <div className="hud-well rounded-2xl overflow-hidden divide-y divide-slate-500/10">
+      <div className="glass-well rounded-2xl overflow-hidden divide-y divide-[var(--border-hairline)]">
         {DRONE_VANS.map((van, idx) => (
-          <div key={van.id} className="px-3 py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div key={van.id} className="px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div className="min-w-0">
               <div className="text-xs font-semibold truncate">
                 {idx + 1}. {van.name}{' '}
-                <span className="text-[10px] font-normal text-slate-400">· {van.region}</span>
+                <span className="font-normal text-[var(--text-muted)]">· {van.region}</span>
               </div>
-              <div className="text-[10px] text-slate-400 truncate">
+              <div className="text-[11px] text-[var(--text-muted)] truncate">
                 {van.courses.join(' / ')}
               </div>
             </div>
@@ -52,17 +45,19 @@ export function DroneRaceMatrix({
                 return (
                   <button
                     key={r}
-                    onClick={() => onToggleCell(van.id, r)}
-                    title={`Race ${r}: ${van.courses[r - 1]}${r === 1 ? ' (Counts for Top Fun)' : ' (100%)'}`}
-                    className={`rounded-xl border px-2.5 py-1 text-[10px] font-semibold transition inline-flex items-center gap-1 ${
+                    onClick={() => {
+                      triggerHaptic(checked ? 'light' : 'success');
+                      onToggleCell(van.id, r);
+                    }}
+                    className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold transition active:scale-95 inline-flex items-center gap-1 ${
                       checked
                         ? 'bg-emerald-500 border-emerald-500 text-white'
                         : r === 1
-                          ? 'bg-amber-500/10 border-amber-500/30 text-amber-700 dark:text-amber-300 hover:bg-amber-500/20'
-                          : 'hud-well hover:bg-slate-500/10 text-slate-500 dark:text-slate-300'
+                          ? 'bg-amber-500/12 border-amber-500/25 text-amber-700 dark:text-amber-300'
+                          : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-secondary)]'
                     }`}
                   >
-                    {checked && <Check className="h-2.5 w-2.5 stroke-[3]" />}
+                    {checked && <Check className="h-3 w-3 stroke-[3]" />}
                     R{r}{r === 1 ? '★' : ''}
                   </button>
                 );
@@ -71,8 +66,8 @@ export function DroneRaceMatrix({
           </div>
         ))}
       </div>
-      <p className="text-[10px] text-slate-400">
-        ★ Completing all 14 <strong>R1</strong> cells automatically unlocks <strong>Top Fun</strong>. Complete all 42 for Story 100%.
+      <p className="text-[11px] text-[var(--text-muted)]">
+        Completing all 14 R1 cells unlocks <strong>Top Fun</strong> automatically.
       </p>
     </div>
   );
@@ -90,9 +85,9 @@ export function ShootingRangeMatrix({
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
-        <span className="font-semibold uppercase tracking-wider text-slate-400">
-          42 Gold Medal Tier Matrix (Auto-syncs Count &amp; The Shootist)
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+        <span className="font-semibold text-[var(--text-muted)]">
+          42 Gold Medal Tiers
         </span>
         <span className="tabular-nums font-semibold text-amber-600 dark:text-amber-300">
           {totalChecked} / 42 Golds
@@ -107,14 +102,14 @@ export function ShootingRangeMatrix({
           0
         );
         return (
-          <div key={venue} className="hud-well rounded-2xl overflow-hidden">
-            <div className="bg-slate-500/8 px-3 py-1.5 flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-300">
+          <div key={venue} className="glass-well rounded-2xl overflow-hidden">
+            <div className="px-3.5 py-2 border-b border-[var(--border-hairline)] flex items-center justify-between text-xs font-semibold text-[var(--text-secondary)]">
               <span>{venue}</span>
               <span className="tabular-nums">{venueDone}/{venueMax}</span>
             </div>
-            <div className="divide-y divide-slate-500/10">
+            <div className="divide-y divide-[var(--border-hairline)]">
               {courses.map((course) => (
-                <div key={course.id} className="px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+                <div key={course.id} className="px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
                   <span className="text-xs font-medium">{course.label}</span>
                   <div className="flex items-center gap-1.5">
                     {Array.from({ length: course.tiers }, (_, idx) => {
@@ -123,14 +118,17 @@ export function ShootingRangeMatrix({
                       return (
                         <button
                           key={tier}
-                          onClick={() => onToggleCell(course.id, tier)}
-                          className={`rounded-lg border px-2 py-1 text-[10px] font-semibold transition inline-flex items-center gap-0.5 ${
+                          onClick={() => {
+                            triggerHaptic(checked ? 'light' : 'success');
+                            onToggleCell(course.id, tier);
+                          }}
+                          className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold transition active:scale-95 inline-flex items-center gap-0.5 ${
                             checked
                               ? 'bg-amber-500 border-amber-500 text-white'
-                              : 'hud-well text-slate-500 dark:text-slate-300 hover:bg-amber-500/15'
+                              : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-secondary)]'
                           }`}
                         >
-                          {checked && <Check className="h-2.5 w-2.5 stroke-[3]" />}
+                          {checked && <Check className="h-3 w-3 stroke-[3]" />}
                           T{tier}
                         </button>
                       );
@@ -155,37 +153,40 @@ export function WainkCategoryCounters({
 }) {
   const total = WAINK_CATEGORIES.reduce((s, c) => s + (counts[c.id] ?? 0), 0);
   return (
-    <div className="space-y-2">
-      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
-        <span className="font-semibold uppercase tracking-wider text-slate-400">
-          5 WAiNK Categories (108 Total · 100 Needed)
+    <div className="space-y-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+        <span className="font-semibold text-[var(--text-muted)]">
+          5 WAiNK Categories (100 Needed)
         </span>
-        <span className="tabular-nums font-semibold text-sky-600 dark:text-sky-300">
-          Sum: {total} / 108
+        <span className="tabular-nums font-semibold text-[var(--accent-secondary-ink)]">
+          {total} / 108
         </span>
       </div>
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+      <div className="grid grid-cols-1 gap-2">
         {WAINK_CATEGORIES.map((cat) => {
           const val = counts[cat.id] ?? 0;
           const done = val >= cat.total;
           return (
             <div
               key={cat.id}
-              className={`hud-well rounded-2xl px-3 py-2 flex items-center justify-between gap-2 ${
-                done ? 'bg-emerald-500/10 border-emerald-500/25' : ''
+              className={`glass-well rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-2 ${
+                done ? 'bg-emerald-500/12 border-emerald-500/25' : ''
               }`}
             >
               <div className="min-w-0">
                 <div className="text-xs font-semibold truncate">{cat.label}</div>
-                <div className="text-[10px] text-slate-400 tabular-nums">Max {cat.total}</div>
+                <div className="text-[11px] text-[var(--text-muted)] tabular-nums">Max {cat.total}</div>
               </div>
               <div className="inline-flex items-center gap-1 shrink-0">
                 <button
-                  onClick={() => onSetCategory(cat.id, Math.max(0, val - 1))}
-                  className="h-6 w-6 rounded-full flex items-center justify-center hover:bg-slate-500/15"
+                  onClick={() => {
+                    triggerHaptic('light');
+                    onSetCategory(cat.id, Math.max(0, val - 1));
+                  }}
+                  className="h-7 w-7 rounded-full flex items-center justify-center hover:bg-[var(--hover-btn-bg)]"
                   aria-label={`Decrease ${cat.label}`}
                 >
-                  <Minus className="h-3 w-3" />
+                  <Minus className="h-3.5 w-3.5" />
                 </button>
                 <input
                   type="number"
@@ -199,11 +200,14 @@ export function WainkCategoryCounters({
                   className="w-10 bg-transparent text-center text-xs font-bold tabular-nums outline-none"
                 />
                 <button
-                  onClick={() => onSetCategory(cat.id, Math.min(cat.total, val + 1))}
-                  className="h-6 w-6 rounded-full flex items-center justify-center hover:bg-slate-500/15"
+                  onClick={() => {
+                    triggerHaptic('light');
+                    onSetCategory(cat.id, Math.min(cat.total, val + 1));
+                  }}
+                  className="h-7 w-7 rounded-full flex items-center justify-center hover:bg-[var(--hover-btn-bg)]"
                   aria-label={`Increase ${cat.label}`}
                 >
-                  <Plus className="h-3 w-3" />
+                  <Plus className="h-3.5 w-3.5" />
                 </button>
               </div>
             </div>

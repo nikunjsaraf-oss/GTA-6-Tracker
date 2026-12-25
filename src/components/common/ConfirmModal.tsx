@@ -1,14 +1,10 @@
 /*
  * ============================================================================
- * FILE: src/components/common/ConfirmModal.tsx — Safety "Are You Sure?" Popup
- * ============================================================================
- * In plain English:
- *   A reusable confirmation dialog shown before risky actions like resetting
- *   your checklist, clearing your journal, or overwriting progress with an
- *   imported backup file.
+ * FILE: src/components/common/ConfirmModal.tsx — Frosted Confirmation Sheet
  * ============================================================================
  */
 import { AlertTriangle, X } from 'lucide-react';
+import { useShellScaleEffect } from '../ui/LiquidGlass';
 
 interface ConfirmModalProps {
   open: boolean;
@@ -29,14 +25,15 @@ export function ConfirmModal({
   onConfirm,
   onCancel,
 }: ConfirmModalProps) {
+  useShellScaleEffect(open);
   if (!open) return null;
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 backdrop-blur-sm p-4"
+      className="fixed inset-0 z-[90] flex items-end sm:items-center justify-center bg-slate-950/38 dark:bg-black/55 backdrop-blur-sm p-3 sm:p-4 drawer-scrim-in"
       onClick={onCancel}
     >
       <div
-        className="hud-panel-strong w-full max-w-md rounded-3xl p-6 animate-fade-up"
+        className="liquid-glass-sheet w-full max-w-md rounded-[28px] p-6 safe-bottom glass-sheet-in"
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"
@@ -46,36 +43,36 @@ export function ConfirmModal({
             <div
               className={`flex h-10 w-10 items-center justify-center rounded-2xl ${
                 destructive
-                  ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400'
-                  : 'bg-sky-500/15 text-sky-600 dark:text-sky-400'
+                  ? 'bg-rose-500/14 text-rose-600 dark:text-rose-400'
+                  : 'bg-sky-500/14 text-sky-600 dark:text-sky-400'
               }`}
             >
               <AlertTriangle className="h-5 w-5" />
             </div>
-            <h3 className="text-base font-semibold">{title}</h3>
+            <h3 className="text-base font-bold tracking-tight">{title}</h3>
           </div>
           <button
             onClick={onCancel}
-            className="rounded-full p-1.5 text-slate-500 hover:bg-slate-500/10"
+            className="rounded-full p-1.5 glass-well text-[var(--text-muted)] hover:text-[var(--text-primary)]"
             aria-label="Close"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
-        <p className="mt-3 text-sm leading-relaxed text-slate-600 dark:text-slate-300">{message}</p>
+        <p className="mt-3 text-sm leading-relaxed text-[var(--text-secondary)]">{message}</p>
         <div className="mt-6 flex items-center justify-end gap-2.5">
           <button
             onClick={onCancel}
-            className="hud-btn rounded-full px-4 py-2 text-sm font-medium"
+            className="glass-pill px-4 py-2.5 min-h-[42px] text-sm font-semibold"
           >
             Cancel
           </button>
           <button
             onClick={onConfirm}
-            className={`rounded-full px-4 py-2 text-sm font-semibold text-white transition ${
+            className={`rounded-full px-5 py-2.5 min-h-[42px] text-sm font-semibold text-white transition active:scale-95 ${
               destructive
-                ? 'bg-rose-600 hover:bg-rose-500'
-                : 'bg-sky-600 hover:bg-sky-500'
+                ? 'bg-rose-500 hover:bg-rose-600 shadow-[0_6px_20px_-6px_rgba(244,63,94,0.55)]'
+                : 'bg-sky-500 hover:bg-sky-600 shadow-[0_6px_20px_-6px_rgba(14,165,233,0.55)]'
             }`}
           >
             {confirmLabel}

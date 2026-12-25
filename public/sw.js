@@ -10,7 +10,7 @@
  *   Also responds to Settings' "Clear Map Cache" button and tile count checks.
  * ============================================================================
  */
-const CACHE_NAME = 'gta6-tracker-v33';
+const CACHE_NAME = 'gta6-tracker-v34';
 const TILE_CACHE_NAME = 'gta6-tiles-v1';
 const MAX_MAP_TILES = 2500;
 const APP_SHELL = ['./', './index.html', './manifest.webmanifest', './icon.svg'];
@@ -50,6 +50,10 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('message', (event) => {
   const data = event.data;
   if (!data || typeof data !== 'object') return;
+  if (data.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+    return;
+  }
   if (data.type === 'CLEAR_TILE_CACHE') {
     event.waitUntil(
       caches.delete(TILE_CACHE_NAME).then(() => {
@@ -63,6 +67,31 @@ self.addEventListener('message', (event) => {
           event.ports[0]?.postMessage({ ok: true, count: keys.length, max: MAX_MAP_TILES });
         })
       )
+    );
+  } else if (data.type === 'PREFETCH_TILES' && Array.isArray(data.urls)) {
+    const safeUrls = data.urls
+      .filter((u) => typeof u === 'string' && u.includes('/map/gtadb/'))
+      .slice(0, 64);
+    event.waitUntil(
+      caches.open(TILE_CACHE_NAME).then(async (cache) => {
+        for (const rawUrl of safeUrls) {
+          try {
+            const parsed = new URL(rawUrl, self.location.origin);
+            if (parsed.origin !== self.location.origin) continue;
+            const req = new Request(parsed.toString(), { method: 'GET' });
+            const exists = await cache.match(req);
+            if (exists) continue;
+            const res = await fetch(req);
+            const ct = res.headers.get('content-type') || '';
+            if (res.status === 200 && res.type === 'basic' && ct.startsWith('image/')) {
+              await cache.put(req, res);
+            }
+          } catch {
+            // Skip failed prefetch silently
+          }
+        }
+        await trimTileCache();
+      })
     );
   }
 });
@@ -82,8 +111,12 @@ self.addEventListener('fetch', (event) => {
       caches.open(TILE_CACHE_NAME).then((cache) =>
         cache.match(event.request).then((cached) => {
           if (cached) {
-            // Refresh insertion order for LRU approximation
-            cache.put(event.request, cached.clone()).catch(() => undefined);
+            // True LRU touch: delete then re-insert so the entry moves to the tail.
+            const touched = cached.clone();
+            cache
+              .delete(event.request)
+              .then(() => cache.put(event.request, touched))
+              .catch(() => undefined);
             return cached;
           }
           return fetch(event.request).then((response) => {

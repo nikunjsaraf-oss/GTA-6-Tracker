@@ -8,11 +8,27 @@
  *   clean scratch folder, runs every automated check, and cleans up after itself.
  * ============================================================================
  */
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { build } from 'vite';
+
+// Validate standalone PWA manifest directly in Node
+const manifest = JSON.parse(readFileSync(resolve('public/manifest.webmanifest'), 'utf8'));
+const manifestOk =
+  manifest.display === 'standalone' &&
+  manifest.orientation === 'any' &&
+  Array.isArray(manifest.icons) &&
+  manifest.icons.some((i) => i.sizes === '192x192') &&
+  manifest.icons.some((i) => i.sizes === '512x512');
+if (!manifestOk) {
+  console.error('FAIL TC-PWA-MANIFEST — Invalid manifest.webmanifest', manifest);
+  process.exit(1);
+}
+console.log(
+  `PASS TC-PWA-MANIFEST — manifest.webmanifest valid standalone PWA (display=${manifest.display}, orientation=${manifest.orientation}, icons=${manifest.icons.length})`
+);
 
 const outDir = mkdtempSync(join(tmpdir(), 'gta6-qa-'));
 try {

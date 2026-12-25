@@ -1,23 +1,14 @@
 /*
  * ============================================================================
- * FILE: src/components/planner/PlannerView.tsx — Post-Story Cleanup Planner
- * ============================================================================
- * In plain English:
- *   Helps you finish remaining activities efficiently after the main story.
- *   Groups incomplete requirements and trophies by map region (like Vice City,
- *   Port Gellhorn, Leonida Keys) and highlights "high efficiency" tasks that
- *   advance both Story 100% and a trophy at the same time.
+ * FILE: src/components/planner/PlannerView.tsx — Liquid Glass Cleanup Planner
  * ============================================================================
  */
 import { useMemo, useState } from 'react';
 import {
-  Check,
-  CheckSquare,
   Clock,
   Compass,
   MapPin,
   Sparkles,
-  TrendingUp,
   Trophy,
 } from 'lucide-react';
 import { CHECKLIST_ITEMS } from '../../data/checklist';
@@ -27,6 +18,7 @@ import type { RegionTag, TrackerState } from '../../types';
 import { formatDuration, formatNumber, GRADE_META } from '../../utils/format';
 import { getChecklistItemFraction, PLATINUM_TROPHY_ID, type TrackerAnalytics } from '../../utils/progress';
 import { GlassBadge } from '../common/GlassBadge';
+import { CheckBounce, GlassChip, GlassSegmentedControl } from '../ui/LiquidGlass';
 
 const REGIONS: ('All' | RegionTag)[] = [
   'All',
@@ -40,12 +32,7 @@ const REGIONS: ('All' | RegionTag)[] = [
   'Statewide',
 ];
 
-// Fallback effort estimates (minutes) strictly for ROI ordering when exact guide time isn't listed
-function estimateRemainingMinutes(
-  id: string,
-  remainingFrac: number,
-  explicitMinutes?: number
-): number {
+function estimateRemainingMinutes(id: string, remainingFrac: number, explicitMinutes?: number): number {
   const base =
     explicitMinutes ??
     (id === 'unique-playlists' ? 20
@@ -95,44 +82,31 @@ export function PlannerView({
 
   const roiItems = useMemo(() => {
     return CHECKLIST_ITEMS.filter((item) => {
-      const done = state.checklist[item.id]?.completed;
-      if (done) return false;
+      if (state.checklist[item.id]?.completed) return false;
       if (region !== 'All' && !item.regions.includes(region)) return false;
       return true;
     })
       .map((item) => {
         const cur = state.checklist[item.id]?.current ?? 0;
-        const fracDone = getChecklistItemFraction(item, cur);
-        const fracLeft = Math.max(0, 1 - fracDone);
+        const fracLeft = Math.max(0, 1 - getChecklistItemFraction(item, cur));
         const percentLeft = item.weightPercent * fracLeft;
         const estMins = estimateRemainingMinutes(item.id, fracLeft, item.estimatedMinutes);
         const pctPerHour = estMins > 0 ? percentLeft / (estMins / 60) : 0;
-        return {
-          item,
-          cur,
-          fracLeft,
-          percentLeft,
-          estMins,
-          pctPerHour,
-        };
+        return { item, cur, percentLeft, estMins, pctPerHour };
       })
       .sort((a, b) => b.pctPerHour - a.pctPerHour || b.percentLeft - a.percentLeft);
   }, [state.checklist, region]);
 
-  // Platinum-only trophies NOT covered by Story 100% checklist
   const platinumOnlyTrophies = useMemo(() => {
     return TROPHIES.filter((t) => {
-      if (t.id === PLATINUM_TROPHY_ID) return false;
-      if (t.contributesTo100) return false;
+      if (t.id === PLATINUM_TROPHY_ID || t.contributesTo100) return false;
       return !state.trophies[t.id]?.unlocked;
     });
   }, [state.trophies]);
 
   const totalRemainingPct = Math.max(0, 100 - analytics.story100WeightedPercent);
-  const totalEstMinutes = roiItems.reduce((sum, r) => sum + r.estMins, 0);
-  const totalEstHours = (totalEstMinutes / 60).toFixed(1);
+  const totalEstHours = (roiItems.reduce((sum, r) => sum + r.estMins, 0) / 60).toFixed(1);
 
-  // Simple session pace from completed history items in the last 7 days
   const recent7Days = useMemo(() => {
     const cutoff = Date.now() - 7 * 24 * 60 * 60 * 1000;
     const recent = state.history.filter((h) => new Date(h.timestamp).getTime() >= cutoff);
@@ -143,101 +117,60 @@ export function PlannerView({
   }, [state.history]);
 
   return (
-    <div className="space-y-4 animate-fade-up">
-      {/* Header Summary */}
-      <div className="hud-panel rounded-[26px] p-5">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
-            <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-amber-600 dark:text-amber-300">
-              <TrendingUp className="h-3.5 w-3.5" />
-              Cleanup Planner · Best ROI
+    <div className="space-y-4">
+      <div className="glass-card p-5 space-y-4">
+        <div className="grid grid-cols-3 gap-2.5">
+          <div className="glass-well rounded-2xl p-3 text-center">
+            <div className="text-lg sm:text-xl font-bold tabular-nums text-[var(--accent-red-ink)]">
+              {totalRemainingPct.toFixed(1)}%
             </div>
-            <h2 className="mt-0.5 text-xl font-bold tracking-tight">Fastest Path to 100% &amp; Platinum</h2>
-            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-              Ranks remaining checklist rows by exact official <strong>% gained per hour</strong> and separates Platinum-only trophies so you waste zero effort.
-            </p>
+            <div className="text-[11px] text-[var(--text-muted)]">100% Left</div>
           </div>
-          <div className="grid grid-cols-3 gap-2 shrink-0">
-            <div className="hud-well rounded-2xl px-3 py-2 text-center">
-              <div className="text-base font-bold tabular-nums text-rose-500">
-                {totalRemainingPct.toFixed(1)}%
-              </div>
-              <div className="text-[10px] text-slate-500 dark:text-slate-400">100% Left</div>
+          <div className="glass-well rounded-2xl p-3 text-center">
+            <div className="text-lg sm:text-xl font-bold tabular-nums text-[var(--accent-secondary-ink)]">
+              {platinumOnlyTrophies.length}
             </div>
-            <div className="hud-well rounded-2xl px-3 py-2 text-center">
-              <div className="text-base font-bold tabular-nums text-sky-500">
-                {platinumOnlyTrophies.length}
-              </div>
-              <div className="text-[10px] text-slate-500 dark:text-slate-400">Plat-Only</div>
-            </div>
-            <div className="hud-well rounded-2xl px-3 py-2 text-center">
-              <div className="text-base font-bold tabular-nums">~{totalEstHours}h</div>
-              <div className="text-[10px] text-slate-500 dark:text-slate-400">Est. Time</div>
-            </div>
+            <div className="text-[11px] text-[var(--text-muted)]">Plat-Only</div>
+          </div>
+          <div className="glass-well rounded-2xl p-3 text-center">
+            <div className="text-lg sm:text-xl font-bold tabular-nums">~{totalEstHours}h</div>
+            <div className="text-[11px] text-[var(--text-muted)]">Est. Time</div>
           </div>
         </div>
 
-        {/* Pace + Mode Toggle */}
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-500/12">
-          <div className="hud-well inline-flex rounded-full p-1 gap-1">
-            <button
-              onClick={() => setViewMode('roi')}
-              className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
-                viewMode === 'roi'
-                  ? 'bg-[var(--accent-primary-btn)] text-[var(--accent-on-primary)]'
-                  : 'text-slate-600 dark:text-slate-300'
-              }`}
-            >
-              Story 100% ROI ({roiItems.length})
-            </button>
-            <button
-              onClick={() => setViewMode('plat_only')}
-              className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
-                viewMode === 'plat_only'
-                  ? 'bg-[var(--accent-primary-btn)] text-[var(--accent-on-primary)]'
-                  : 'text-slate-600 dark:text-slate-300'
-              }`}
-            >
-              Platinum-Only ({platinumOnlyTrophies.length})
-            </button>
-          </div>
-          <div className="flex items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400">
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-[var(--border-hairline)]">
+          <GlassSegmentedControl
+            ariaLabel="Planner view"
+            value={viewMode}
+            onChange={setViewMode}
+            options={[
+              { value: 'roi', label: `Best ROI (${roiItems.length})` },
+              { value: 'plat_only', label: `Platinum-Only (${platinumOnlyTrophies.length})` },
+            ]}
+          />
+          <div className="flex items-center gap-1.5 text-xs text-[var(--text-muted)]">
             <Clock className="h-3.5 w-3.5" />
-            Last 7d: <strong className="text-slate-700 dark:text-slate-200">{recent7Days.checklist}</strong> checklist ·{' '}
-            <strong className="text-slate-700 dark:text-slate-200">{recent7Days.trophies}</strong> trophies
+            7d: <strong className="text-[var(--text-primary)]">{recent7Days.checklist}</strong> tasks ·{' '}
+            <strong className="text-[var(--text-primary)]">{recent7Days.trophies}</strong> trophies
           </div>
         </div>
       </div>
 
       {viewMode === 'roi' ? (
         <>
-          {/* Region Filter Pills */}
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-400 pr-1">
-              <MapPin className="h-3.5 w-3.5" /> Region:
-            </span>
+          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
             {REGIONS.map((r) => (
-              <button
-                key={r}
-                onClick={() => setRegion(r)}
-                className={`rounded-full px-3 py-1 text-[11px] font-medium transition ${
-                  region === r
-                    ? 'bg-sky-600 text-white'
-                    : 'hud-btn text-slate-600 dark:text-slate-300'
-                }`}
-              >
-                {r}
-              </button>
+              <GlassChip key={r} active={region === r} label={r} onClick={() => setRegion(r)} />
             ))}
           </div>
 
           {roiItems.length === 0 ? (
-            <div className="hud-panel rounded-[26px] p-10 text-center">
+            <div className="glass-card p-10 text-center space-y-2">
               <Sparkles className="h-7 w-7 text-emerald-500 mx-auto" />
-              <p className="mt-2 text-sm font-semibold">Nothing left in {region === 'All' ? 'Story 100%' : region}!</p>
+              <p className="text-sm font-semibold">Nothing left in {region === 'All' ? 'Story 100%' : region}</p>
             </div>
           ) : (
-            <div className="space-y-2">
+            <div className="space-y-2.5">
               {roiItems.map((entry, idx) => {
                 const { item, cur, percentLeft, estMins, pctPerHour } = entry;
                 const estLabel = formatDuration(estMins);
@@ -245,39 +178,33 @@ export function PlannerView({
                   <button
                     key={item.id}
                     onClick={() => onJumpToChecklist(item.id)}
-                    className="hud-panel w-full rounded-[22px] p-4 text-left hover:translate-y-[-1px] transition flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                    className="glass-card bento-interactive w-full p-4 text-left flex items-center justify-between gap-3"
                   >
-                    <div className="flex items-start gap-3 min-w-0 flex-1">
-                      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-slate-500/12 text-xs font-bold tabular-nums">
+                    <div className="flex items-center gap-3 min-w-0 flex-1">
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full glass-well text-xs font-bold tabular-nums">
                         {idx + 1}
                       </span>
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="text-sm font-semibold">{item.name}</span>
+                          <span className="text-sm font-semibold truncate">{item.name}</span>
                           <GlassBadge tone={item.weightPercent >= 3 ? 'vice' : item.weightPercent === 2 ? 'amber' : 'neutral'}>
-                            {item.weightPercent}% weight
+                            {item.weightPercent}%
                           </GlassBadge>
-                          {item.regions.slice(0, 2).map((reg) => (
-                            <GlassBadge key={reg} tone="info">{reg}</GlassBadge>
-                          ))}
                         </div>
-                        <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400 tabular-nums">
-                          {formatNumber(cur, item.isCurrency)} / {formatNumber(item.requiredCount, item.isCurrency)} ({formatNumber(item.requiredCount - cur, item.isCurrency)} remaining)
-                          {estLabel && ` · est. ${estLabel}`}
+                        <p className="mt-0.5 text-xs text-[var(--text-muted)] tabular-nums truncate">
+                          {formatNumber(cur, item.isCurrency)} / {formatNumber(item.requiredCount, item.isCurrency)}
+                          {estLabel && ` · ${estLabel}`}
+                          {item.regions[0] ? ` · ${item.regions[0]}` : ''}
                         </p>
                       </div>
                     </div>
-
-                    <div className="flex items-center gap-3 pl-10 sm:pl-0 shrink-0">
-                      <div className="text-left sm:text-right">
-                        <div className="text-sm font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
-                          +{percentLeft.toFixed(2)}%
-                        </div>
-                        <div className="text-[10px] text-slate-400 tabular-nums">
-                          {pctPerHour.toFixed(2)}% / hr
-                        </div>
+                    <div className="text-right shrink-0">
+                      <div className="text-sm font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
+                        +{percentLeft.toFixed(1)}%
                       </div>
-                      <CheckSquare className="h-4 w-4 text-rose-500 shrink-0" />
+                      <div className="text-[11px] text-[var(--text-muted)] tabular-nums">
+                        {pctPerHour.toFixed(1)}%/hr
+                      </div>
                     </div>
                   </button>
                 );
@@ -286,39 +213,37 @@ export function PlannerView({
           )}
         </>
       ) : (
-        <div className="space-y-2.5">
-          <div className="hud-well rounded-2xl p-3.5 text-xs text-slate-600 dark:text-slate-300 flex items-start gap-2">
-            <Compass className="h-4 w-4 text-sky-500 shrink-0 mt-0.5" />
-            <span>
-              These remaining trophies are <strong>NOT</strong> checked off by reaching Story 100% — sweep them separately to unlock the Platinum trophy.
-            </span>
+        <div className="space-y-3">
+          <div className="glass-well rounded-2xl p-3.5 text-xs text-[var(--text-secondary)] flex items-start gap-2.5">
+            <Compass className="h-4 w-4 text-[var(--accent-secondary-ink)] shrink-0 mt-0.5" />
+            <span>These remaining trophies are separate from Story 100% — sweep them to earn Platinum.</span>
           </div>
           {platinumOnlyTrophies.length === 0 ? (
-            <div className="hud-panel rounded-[26px] p-10 text-center">
+            <div className="glass-card p-10 text-center space-y-2">
               <Sparkles className="h-7 w-7 text-emerald-500 mx-auto" />
-              <p className="mt-2 text-sm font-semibold">Every Platinum-only trophy is already unlocked!</p>
+              <p className="text-sm font-semibold">All Platinum-only trophies unlocked!</p>
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+            <div className="grid grid-cols-1 gap-3">
               {platinumOnlyTrophies.map((t) => {
                 const gradeMeta = GRADE_META[t.grade];
                 return (
                   <button
                     key={t.id}
                     onClick={() => onJumpToTrophy(t.id)}
-                    className="hud-panel rounded-[22px] p-4 text-left hover:translate-y-[-1px] transition flex flex-col gap-1.5"
+                    className="glass-card bento-interactive p-4 text-left flex flex-col gap-1.5"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-sm font-bold flex items-center gap-1.5">
-                        <Trophy className={`h-3.5 w-3.5 ${gradeMeta.color}`} />
-                        {t.name}
+                      <span className="text-sm font-bold flex items-center gap-1.5 truncate">
+                        <Trophy className={`h-4 w-4 shrink-0 ${gradeMeta.color}`} />
+                        <span className="truncate">{t.name}</span>
                       </span>
                       <GlassBadge tone="neutral">{gradeMeta.label}</GlassBadge>
                     </div>
-                    <p className="text-xs text-slate-500 dark:text-slate-400 leading-snug line-clamp-2">
+                    <p className="text-xs text-[var(--text-muted)] leading-snug line-clamp-2">
                       {t.unlockExplanation}
                     </p>
-                    <div className="text-[10px] text-sky-600 dark:text-sky-300 font-medium mt-0.5">
+                    <div className="text-[11px] font-medium text-[var(--accent-secondary-ink)] mt-0.5">
                       {t.recommendedStage}
                     </div>
                   </button>
@@ -328,44 +253,47 @@ export function PlannerView({
           )}
         </div>
       )}
-      {/* County-by-County Sweep Sheet */}
-      <section className="hud-panel rounded-[26px] p-5 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
+
+      {/* Region Sweep Sheet */}
+      <section className="glass-card p-5 space-y-3">
+        <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <MapPin className="h-4 w-4 text-rose-500" />
-            <h3 className="text-sm font-bold tracking-tight">County-by-County Sweep Sheet</h3>
+            <MapPin className="h-4 w-4 text-[var(--accent-red-ink)]" />
+            <h3 className="text-sm font-bold tracking-tight">County Sweep Checklist</h3>
           </div>
-          <span className="text-xs font-semibold tabular-nums text-slate-500 dark:text-slate-400">
-            {state.completedRegions.length} / {COUNTY_SWEEP_ORDER.length} swept
+          <span className="text-xs font-semibold tabular-nums text-[var(--text-muted)]">
+            {state.completedRegions.length} / {COUNTY_SWEEP_ORDER.length}
           </span>
         </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+        <div className="grid grid-cols-2 gap-2.5">
           {COUNTY_SWEEP_ORDER.map((c) => {
             const checked = state.completedRegions.includes(c.id);
             return (
-              <button
+              <div
                 key={c.id}
                 onClick={() => onToggleCompletedRegion(c.id)}
-                className={`hud-well rounded-2xl p-3 text-left flex items-start gap-2.5 transition ${
-                  checked ? 'bg-emerald-500/10 border-emerald-500/30' : 'hover:bg-slate-500/8'
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onToggleCompletedRegion(c.id); } }}
+                className={`glass-well rounded-2xl p-3.5 text-left flex items-start gap-2.5 cursor-pointer transition ${
+                  checked ? 'bg-emerald-500/12 border-emerald-500/25' : 'hover:bg-[var(--hover-btn-bg)]'
                 }`}
               >
-                <span
-                  className={`mt-0.5 flex h-4.5 w-4.5 shrink-0 items-center justify-center rounded-full border ${
-                    checked ? 'bg-emerald-500 border-emerald-500 text-white' : 'border-slate-400/50'
-                  }`}
-                >
-                  {checked && <Check className="h-2.5 w-2.5 stroke-[3]" />}
-                </span>
+                <CheckBounce
+                  size="sm"
+                  checked={checked}
+                  onClick={() => onToggleCompletedRegion(c.id)}
+                  ariaLabel={`Toggle ${c.id}`}
+                />
                 <span className="min-w-0">
                   <span className={`block text-xs font-bold ${checked ? 'line-through opacity-75' : ''}`}>
                     {c.id}
                   </span>
-                  <span className="block text-[10px] text-slate-500 dark:text-slate-400 leading-snug mt-0.5">
+                  <span className="block text-[11px] text-[var(--text-muted)] leading-snug mt-0.5">
                     {c.subtitle}
                   </span>
                 </span>
-              </button>
+              </div>
             );
           })}
         </div>

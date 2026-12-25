@@ -1,13 +1,6 @@
 /*
  * ============================================================================
- * FILE: src/components/dashboard/AnalyticsCharts.tsx — Visual Progress Graphs
- * ============================================================================
- * In plain English:
- *   Draws the lightweight built-in charts shown on the Dashboard:
- *     - A line graph tracking your Story 100% and Trophy climb over time.
- *     - A donut chart estimating how much remaining time falls into each
- *       major category (Robberies, Collectibles, Skill/Races, Discovery).
- *   Drawn with simple SVG shapes so no heavy charting library is needed.
+ * FILE: src/components/dashboard/AnalyticsCharts.tsx — Frosted Progress Graphs
  * ============================================================================
  */
 import { useMemo } from 'react';
@@ -25,7 +18,6 @@ export function AnalyticsCharts({
   currentStoryPct: number;
   currentTrophies: number;
 }) {
-  // Build timeline from recorded progressHistory + current state
   const points = useMemo(() => {
     const merged = [
       ...state.progressHistory,
@@ -36,7 +28,6 @@ export function AnalyticsCharts({
       },
     ].sort((a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime());
 
-    // Keep last 12 meaningful points (add baseline 0% if only 1 point exists)
     const trimmed = merged.slice(-12);
     if (trimmed.length === 1) {
       return [
@@ -47,13 +38,12 @@ export function AnalyticsCharts({
     return trimmed;
   }, [state.progressHistory, currentStoryPct, currentTrophies]);
 
-  // Remaining hours donut breakdown across 4 clean buckets
   const buckets = useMemo(() => {
     const acc = [
-      { key: 'Robberies & Ops', color: '#fb7185', mins: 0 },
-      { key: 'Collectibles', color: '#a78bfa', mins: 0 },
+      { key: 'Robberies & Ops', color: '#f43f5e', mins: 0 },
+      { key: 'Collectibles', color: '#8b5cf6', mins: 0 },
       { key: 'Skill & Races', color: '#f59e0b', mins: 0 },
-      { key: 'Discovery & Misc', color: '#38bdf8', mins: 0 },
+      { key: 'Discovery & Misc', color: '#0ea5e9', mins: 0 },
     ];
     for (const item of CHECKLIST_ITEMS) {
       const cur = state.checklist[item.id]?.current ?? 0;
@@ -72,7 +62,6 @@ export function AnalyticsCharts({
 
   const totalMins = buckets.reduce((s, b) => s + b.mins, 0);
 
-  // SVG line chart coords
   const W = 320;
   const H = 110;
   const pad = 10;
@@ -87,32 +76,30 @@ export function AnalyticsCharts({
     .map((p, i) => `${i === 0 ? 'M' : 'L'}${toX(i).toFixed(1)},${toY((p.trophiesUnlocked / Math.max(1, TROPHIES.length)) * 100).toFixed(1)}`)
     .join(' ');
 
-  // Donut segments
   const R = 36;
   const C = 2 * Math.PI * R;
   let offset = 0;
 
   return (
-    <section className="grid grid-cols-1 lg:grid-cols-2 gap-3.5 sm:gap-4">
-      {/* Progress Curve */}
-      <div className="hud-panel rounded-[26px] p-5">
+    <section className="grid grid-cols-1 gap-4">
+      <div className="glass-card p-5 sm:p-6">
         <div className="flex items-center justify-between gap-2">
           <div>
             <h2 className="text-sm font-bold tracking-tight">Progress Trajectory</h2>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400">
-              Recorded automatically as you update your progress.
+            <p className="text-xs text-[var(--text-muted)]">
+              Updated automatically as you log progress.
             </p>
           </div>
-          <div className="flex items-center gap-3 text-[10px] font-medium">
-            <span className="inline-flex items-center gap-1">
-              <span className="h-2 w-2 rounded-full bg-rose-400" /> Story %
+          <div className="flex items-center gap-3 text-[11px] font-medium text-[var(--text-secondary)]">
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-2 w-2 rounded-full bg-rose-500" /> Story
             </span>
-            <span className="inline-flex items-center gap-1">
-              <span className="h-2 w-2 rounded-full bg-sky-400" /> Trophies %
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-2 w-2 rounded-full bg-sky-500" /> Trophies
             </span>
           </div>
         </div>
-        <div className="mt-3 hud-well rounded-2xl p-3">
+        <div className="mt-3 glass-well rounded-2xl p-3">
           <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-28 overflow-visible">
             {[0, 50, 100].map((v) => (
               <line
@@ -121,28 +108,27 @@ export function AnalyticsCharts({
                 x2={W - pad}
                 y1={toY(v)}
                 y2={toY(v)}
-                stroke="rgba(148,163,184,0.18)"
-                strokeDasharray="3 3"
+                stroke="rgba(148,163,184,0.2)"
+                strokeDasharray="3 4"
               />
             ))}
-            <path d={storyPath} fill="none" stroke="#fb7185" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
-            <path d={trophyPath} fill="none" stroke="#38bdf8" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+            <path d={storyPath} fill="none" stroke="#f43f5e" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+            <path d={trophyPath} fill="none" stroke="#0ea5e9" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
             {points.map((p, i) => (
-              <circle key={i} cx={toX(i)} cy={toY(p.storyPercent)} r="2.6" fill="#fb7185" />
+              <circle key={i} cx={toX(i)} cy={toY(p.storyPercent)} r="3" fill="#f43f5e" />
             ))}
           </svg>
         </div>
       </div>
 
-      {/* Remaining Effort Donut */}
-      <div className="hud-panel rounded-[26px] p-5">
+      <div className="glass-card p-5 sm:p-6">
         <div>
-          <h2 className="text-sm font-bold tracking-tight">Remaining Work Breakdown</h2>
-          <p className="text-[11px] text-slate-500 dark:text-slate-400">
-            Estimated effort left across Story 100% categories.
+          <h2 className="text-sm font-bold tracking-tight">Remaining Effort</h2>
+          <p className="text-xs text-[var(--text-muted)]">
+            Estimated time left across Story 100% categories.
           </p>
         </div>
-        <div className="mt-3 flex flex-col sm:flex-row items-center gap-4">
+        <div className="mt-4 flex flex-col sm:flex-row items-center gap-5">
           <div className="relative h-28 w-28 shrink-0 flex items-center justify-center">
             <svg viewBox="0 0 100 100" className="h-28 w-28 -rotate-90">
               <circle cx="50" cy="50" r={R} fill="none" stroke="rgba(148,163,184,0.18)" strokeWidth="11" />
@@ -158,7 +144,8 @@ export function AnalyticsCharts({
                       fill="none"
                       stroke={b.color}
                       strokeWidth="11"
-                      strokeDasharray={`${len} ${C - len}`}
+                      strokeLinecap="round"
+                      strokeDasharray={`${Math.max(0, len - 2)} ${C - Math.max(0, len - 2)}`}
                       strokeDashoffset={-offset}
                     />
                   );
@@ -167,22 +154,22 @@ export function AnalyticsCharts({
                 })}
             </svg>
             <div className="absolute text-center">
-              <div className="text-sm font-bold tabular-nums">~{(totalMins / 60).toFixed(0)}h</div>
-              <div className="text-[9px] text-slate-400 uppercase">Left</div>
+              <div className="text-base font-bold tabular-nums">~{(totalMins / 60).toFixed(0)}h</div>
+              <div className="text-[10px] text-[var(--text-muted)] font-medium">Left</div>
             </div>
           </div>
 
-          <div className="flex-1 w-full space-y-2">
+          <div className="flex-1 w-full space-y-2.5">
             {buckets.map((b) => {
               const pct = totalMins > 0 ? Math.round((b.mins / totalMins) * 100) : 0;
               return (
                 <div key={b.key} className="flex items-center justify-between gap-2 text-xs">
                   <span className="inline-flex items-center gap-2 min-w-0">
                     <span className="h-2.5 w-2.5 rounded-full shrink-0" style={{ backgroundColor: b.color }} />
-                    <span className="truncate text-slate-600 dark:text-slate-300">{b.key}</span>
+                    <span className="truncate text-[var(--text-secondary)]">{b.key}</span>
                   </span>
                   <span className="tabular-nums font-semibold shrink-0">
-                    ~{(b.mins / 60).toFixed(1)}h <span className="text-[10px] text-slate-400">({pct}%)</span>
+                    ~{(b.mins / 60).toFixed(1)}h <span className="text-[11px] font-medium text-[var(--text-muted)]">({pct}%)</span>
                   </span>
                 </div>
               );

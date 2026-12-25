@@ -1,12 +1,6 @@
 /*
  * ============================================================================
- * FILE: src/components/session/SessionDrawer.tsx — Play Session Timer & Focus Queue
- * ============================================================================
- * In plain English:
- *   A slide-over drawer you can keep open while actually playing GTA VI.
- *   Tracks how long your current gaming session has lasted, lets you pin up to
- *   a handful of focus tasks for tonight, adjust counters fast, and auto-logs
- *   your progress summary into your Journal when you end the session.
+ * FILE: src/components/session/SessionDrawer.tsx — Frosted Session Sheet
  * ============================================================================
  */
 import { useEffect, useState } from 'react';
@@ -19,11 +13,11 @@ import {
   Square,
   Timer,
   Trash2,
-  X,
 } from 'lucide-react';
 import { CHECKLIST_MAP } from '../../data/checklist';
 import type { TrackerState } from '../../types';
 import { formatNumber } from '../../utils/format';
+import { GlassBottomSheet, triggerHaptic } from '../ui/LiquidGlass';
 
 interface SessionDrawerProps {
   open: boolean;
@@ -67,8 +61,6 @@ export function SessionDrawer({
     return () => window.clearInterval(id);
   }, [open, activeStart]);
 
-  if (!open) return null;
-
   const elapsedMs = activeStart ? now - new Date(activeStart).getTime() : 0;
   const pctDelta =
     activeStart && typeof state.session.startStoryPercent === 'number'
@@ -84,93 +76,75 @@ export function SessionDrawer({
     .filter(Boolean);
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex justify-end bg-slate-950/50 backdrop-blur-sm"
-      onClick={onClose}
+    <GlassBottomSheet
+      open={open}
+      onClose={onClose}
+      title="Tonight’s Session"
+      subtitle="Focus queue & live timer"
+      initialSnap="full"
     >
-      <div
-        className="hud-panel-strong w-full max-w-md h-full flex flex-col p-5 animate-fade-up"
-        onClick={(e) => e.stopPropagation()}
-        role="dialog"
-        aria-modal="true"
-      >
-        <div className="flex items-center justify-between gap-2 pb-4 border-b border-slate-500/15">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-2xl bg-rose-500/15 text-rose-500">
-              <Timer className="h-4 w-4" />
-            </div>
+      <div className="space-y-4">
+        <div className="glass-well rounded-2xl p-4 space-y-3">
+          <div className="flex items-center justify-between gap-3">
             <div>
-              <h2 className="text-base font-bold tracking-tight">Tonight&apos;s Session</h2>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                Focus queue &amp; live auto-logged timer
-              </p>
-            </div>
-          </div>
-          <button
-            onClick={onClose}
-            className="rounded-full p-2 text-slate-400 hover:bg-slate-500/10"
-            aria-label="Close session drawer"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-
-        {/* Live Timer Card */}
-        <div className="mt-4 hud-well rounded-2xl p-4 space-y-3">
-          <div className="flex items-center justify-between">
-            <div>
-              <div className="text-[10px] uppercase tracking-wider font-semibold text-slate-400">
+              <div className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--text-muted)]">
+                <Timer className="h-3.5 w-3.5 text-rose-500" />
                 {activeStart ? 'Session Active' : 'Ready to Play'}
               </div>
-              <div className="text-2xl font-bold tracking-tight tabular-nums mt-0.5">
+              <div className="text-3xl font-bold tracking-tight tabular-nums mt-0.5">
                 {activeStart ? formatElapsed(elapsedMs) : '00m 00s'}
               </div>
             </div>
             {activeStart ? (
               <button
-                onClick={onEndSession}
-                className="inline-flex items-center gap-1.5 rounded-full bg-rose-600 px-4 py-2 text-xs font-semibold text-white hover:bg-rose-500 transition"
+                onClick={() => {
+                  triggerHaptic('success');
+                  onEndSession();
+                }}
+                className="inline-flex items-center gap-1.5 rounded-full bg-rose-500 px-4 py-2.5 min-h-[42px] text-xs font-semibold text-white hover:bg-rose-600 transition active:scale-95"
               >
                 <Square className="h-3 w-3 fill-current" /> End &amp; Log
               </button>
             ) : (
               <button
-                onClick={onStartSession}
-                className="inline-flex items-center gap-1.5 rounded-full bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-500 transition"
+                onClick={() => {
+                  triggerHaptic('light');
+                  onStartSession();
+                }}
+                className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500 px-4 py-2.5 min-h-[42px] text-xs font-semibold text-white hover:bg-emerald-600 transition active:scale-95"
               >
-                <Play className="h-3 w-3 fill-current" /> Start Session
+                <Play className="h-3 w-3 fill-current" /> Start
               </button>
             )}
           </div>
           {activeStart && (
-            <div className="flex items-center gap-4 text-xs text-slate-600 dark:text-slate-300 pt-1 border-t border-slate-500/10">
+            <div className="flex items-center gap-4 text-xs text-[var(--text-secondary)] pt-2 border-t border-[var(--border-hairline)]">
               <span>
                 Story: <strong className="text-emerald-600 dark:text-emerald-400 tabular-nums">{pctDelta >= 0 ? `+${pctDelta}` : pctDelta}%</strong>
               </span>
               <span>
-                Trophies: <strong className="text-sky-600 dark:text-sky-300 tabular-nums">{trophyDelta >= 0 ? `+${trophyDelta}` : trophyDelta}</strong>
+                Trophies: <strong className="text-sky-600 dark:text-sky-400 tabular-nums">{trophyDelta >= 0 ? `+${trophyDelta}` : trophyDelta}</strong>
               </span>
             </div>
           )}
         </div>
 
-        {/* Focus Queue */}
-        <div className="mt-4 flex items-center justify-between">
-          <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+        <div className="flex items-center justify-between">
+          <span className="text-xs font-semibold text-[var(--text-muted)]">
             Focus Queue ({focusItems.length})
           </span>
           <button
             onClick={onAutoFillBatch}
-            className="hud-btn inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold text-sky-600 dark:text-sky-300"
+            className="glass-pill inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[var(--accent-primary-ink)]"
           >
-            <Sparkles className="h-3 w-3" /> Auto-Fill Best ROI
+            <Sparkles className="h-3.5 w-3.5" /> Auto-Fill
           </button>
         </div>
 
-        <div className="mt-2.5 flex-1 overflow-y-auto space-y-2 pr-0.5">
+        <div className="space-y-2.5">
           {focusItems.length === 0 ? (
-            <div className="hud-well rounded-2xl p-6 text-center text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-              Your focus queue is empty. Tap <strong>Auto-Fill Best ROI</strong> above or pin any item from <strong>Story 100%</strong>.
+            <div className="glass-well rounded-2xl p-6 text-center text-xs text-[var(--text-muted)] leading-relaxed">
+              Your focus queue is empty. Tap <strong>Auto-Fill</strong> above or pin any task from Story 100%.
             </div>
           ) : (
             focusItems.map((item) => {
@@ -180,46 +154,55 @@ export function SessionDrawer({
               return (
                 <div
                   key={item.id}
-                  className={`hud-well rounded-2xl p-3 space-y-2 ${
+                  className={`glass-well rounded-2xl p-3.5 space-y-2.5 ${
                     done ? 'bg-emerald-500/10 border-emerald-500/25' : ''
                   }`}
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <div className={`text-xs font-bold flex items-center gap-1.5 ${done ? 'line-through opacity-75' : ''}`}>
-                        {done && <Check className="h-3.5 w-3.5 text-emerald-500 shrink-0" />}
+                      <div className={`text-sm font-semibold flex items-center gap-1.5 ${done ? 'line-through opacity-70' : ''}`}>
+                        {done && <Check className="h-4 w-4 text-emerald-500 shrink-0" />}
                         <span className="truncate">{item.name}</span>
                       </div>
-                      <div className="text-[10px] text-slate-400 tabular-nums mt-0.5">
-                        {formatNumber(cur, item.isCurrency)} / {formatNumber(item.requiredCount, item.isCurrency)} · {item.weightPercent}% weight
+                      <div className="text-xs text-[var(--text-muted)] tabular-nums mt-0.5">
+                        {formatNumber(cur, item.isCurrency)} / {formatNumber(item.requiredCount, item.isCurrency)} · {item.weightPercent}%
                       </div>
                     </div>
                     <button
                       onClick={() => onToggleFocusItem(item.id)}
-                      className="rounded-full p-1 text-slate-400 hover:text-rose-500"
+                      className="rounded-full p-1.5 text-[var(--text-muted)] hover:text-rose-500 transition"
                       aria-label={`Remove ${item.name} from session`}
                     >
-                      <Trash2 className="h-3.5 w-3.5" />
+                      <Trash2 className="h-4 w-4" />
                     </button>
                   </div>
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex items-center gap-2">
                     <button
-                      onClick={() => onSetChecklistValue(item.id, cur - step)}
-                      className="hud-btn h-8 w-8 rounded-full flex items-center justify-center"
+                      onClick={() => {
+                        triggerHaptic('light');
+                        onSetChecklistValue(item.id, cur - step);
+                      }}
+                      className="glass-pill h-10 w-10 flex items-center justify-center"
                       aria-label={`Decrease ${item.name}`}
                     >
-                      <Minus className="h-3.5 w-3.5" />
+                      <Minus className="h-4 w-4" />
                     </button>
                     <button
-                      onClick={() => onSetChecklistValue(item.id, cur + step)}
-                      className="flex-1 rounded-full bg-[var(--accent-primary-btn)] text-[var(--accent-on-primary)] h-8 text-xs font-semibold inline-flex items-center justify-center gap-1"
+                      onClick={() => {
+                        triggerHaptic('light');
+                        onSetChecklistValue(item.id, cur + step);
+                      }}
+                      className="flex-1 glass-primary h-10 text-xs font-semibold inline-flex items-center justify-center gap-1"
                     >
                       <Plus className="h-3.5 w-3.5" /> +{formatNumber(step, item.isCurrency)}
                     </button>
                     {!done && item.requiredCount >= 20 && !item.isCurrency && (
                       <button
-                        onClick={() => onSetChecklistValue(item.id, cur + 5)}
-                        className="hud-btn h-8 px-2.5 rounded-full text-[11px] font-semibold"
+                        onClick={() => {
+                          triggerHaptic('light');
+                          onSetChecklistValue(item.id, cur + 5);
+                        }}
+                        className="glass-pill h-10 px-3 text-xs font-semibold"
                       >
                         +5
                       </button>
@@ -231,6 +214,6 @@ export function SessionDrawer({
           )}
         </div>
       </div>
-    </div>
+    </GlassBottomSheet>
   );
 }

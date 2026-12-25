@@ -19,16 +19,20 @@ import { Component, lazy, Suspense, useCallback, useEffect, useRef, useState, ty
 import { MergeConflictModal } from './components/common/MergeConflictModal';
 import { CelebrationModal, ToastStack } from './components/common/OverlayFeedback';
 import { AppShell } from './components/layout/AppShell';
-import { SearchModal } from './components/layout/SearchModal';
 import { ReferenceModal } from './components/session/ReferenceModal';
 import { SessionDrawer } from './components/session/SessionDrawer';
 import { useTrackerState } from './hooks/useTrackerState';
 import { useCloudSync } from './hooks/useCloudSync';
+import { useSwipeTabs } from './hooks/useSwipeTabs';
 import { DEFAULT_VISUAL_THEME, VISUAL_THEME_MAP, VISUAL_THEMES } from './constants/themes';
 import type { MapPinCategory, NavSection, ThemeMode } from './types';
 import { playSfx } from './utils/sfx';
 
 import { DashboardView } from './components/dashboard/DashboardView';
+
+const SearchModal = lazy(() =>
+  import('./components/layout/SearchModal').then((m) => ({ default: m.SearchModal }))
+);
 
 // Code-split secondary views so initial mobile JS bundle stays lean (<200 kB gzip)
 const ChecklistView = lazy(() =>
@@ -64,9 +68,13 @@ const LegalView = lazy(() =>
 const MapView = lazy(() =>
   import('./components/map/MapView').then((m) => ({ default: m.MapView }))
 );
+const Fast100View = lazy(() =>
+  import('./components/fast/Fast100View').then((m) => ({ default: m.Fast100View }))
+);
 
 const VALID_SECTIONS: NavSection[] = [
   'dashboard',
+  'fast',
   'checklist',
   'trophies',
   'map',
@@ -116,18 +124,18 @@ class ViewErrorBoundary extends Component<
     if (this.state.hasError) {
       const isChunkError = /dynamically imported module|Loading chunk/i.test(this.state.message);
       return (
-        <div className="hud-panel rounded-2xl p-8 text-center space-y-3">
+        <div className="glass-card p-8 text-center space-y-3">
           <div className="text-sm font-semibold">
             {isChunkError ? 'A new build is available' : 'This view encountered an error'}
           </div>
-          <p className="text-xs text-zinc-500 dark:text-zinc-400 max-w-md mx-auto">
+          <p className="text-xs text-[var(--text-muted)] max-w-md mx-auto">
             {isChunkError
               ? 'Please reload the page to clear cached assets and load the latest version.'
               : this.state.message}
           </p>
           <button
             onClick={() => void hardReloadApp()}
-            className="inline-flex items-center justify-center rounded-lg bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 px-4 py-2 text-xs font-semibold hover:opacity-90 transition"
+            className="glass-primary inline-flex items-center justify-center px-5 py-2.5 text-xs font-semibold"
           >
             Reload App
           </button>
@@ -140,8 +148,9 @@ class ViewErrorBoundary extends Component<
 
 function ViewFallback() {
   return (
-    <div className="hud-panel rounded-2xl p-10 text-center text-xs text-zinc-400">
-      Loading view…
+    <div className="glass-card p-8 text-center text-xs text-[var(--text-muted)] space-y-2">
+      <div className="mx-auto h-5 w-32 hud-skeleton" />
+      <div className="mx-auto h-3 w-48 hud-skeleton" />
     </div>
   );
 }
@@ -314,14 +323,28 @@ export function App() {
     setHighlightedGuideId(id);
   };
 
+  // Enable horizontal swipe navigation between core tabs (map excluded so panning never conflicts)
+  useSwipeTabs(section, (next) => navigateToSection(next), !searchOpen && !cheatSheetOpen && !sessionOpen);
+
   // Notify returning users gracefully when a new Service Worker build finishes installing
   useEffect(() => {
-    const onSwUpdate = () => {
+    const onSwUpdate = (ev: Event) => {
+      const reg = (ev as CustomEvent<{ reg?: ServiceWorkerRegistration }>).detail?.reg;
       tracker.notify(
         'Update ready',
         'A new version of GTA VI Tracker is available.',
         'info',
-        { label: 'Refresh', onClick: () => void hardReloadApp() }
+        {
+          label: 'Refresh',
+          onClick: () => {
+            if (reg?.waiting) {
+              reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+              window.setTimeout(() => window.location.reload(), 600);
+            } else {
+              void hardReloadApp();
+            }
+          },
+        }
       );
     };
     window.addEventListener('gta6-sw-update', onSwUpdate);
@@ -409,6 +432,20 @@ export function App() {
               onToggleChecklistComplete={tracker.toggleChecklistComplete}
               onShowOnMap={showOnMap}
               onNotify={tracker.notify}
+            />
+          )}
+
+          {section === 'fast' && (
+            <Fast100View
+              state={tracker.state}
+              analytics={tracker.analytics}
+              onToggleChecklistComplete={tracker.toggleChecklistComplete}
+              onSetEstimateOverride={tracker.setFastEstimateOverride}
+              onToggleSnoozeTask={tracker.toggleSnoozeTask}
+              onClearSnoozed={tracker.clearSnoozedTasks}
+              onSetCurrentRegion={tracker.setFastCurrentRegion}
+              onShowOnMap={showOnMap}
+              onJumpToChecklist={jumpToChecklist}
             />
           )}
 
@@ -559,16 +596,20 @@ export function App() {
         </ViewErrorBoundary>
       </AppShell>
 
-      <SearchModal
-        open={searchOpen}
-        onClose={() => setSearchOpen(false)}
-        spoilerFree={tracker.state.settings.spoilerFree}
-        onSelectTrophy={jumpToTrophy}
-        onSelectChecklist={jumpToChecklist}
-        onSelectGuide={jumpToGuide}
-        onSelectPin={showOnMap}
-        onNavigate={navigate}
-      />
+      {searchOpen && (
+        <Suspense fallback={null}>
+          <SearchModal
+            open={searchOpen}
+            onClose={() => setSearchOpen(false)}
+            spoilerFree={tracker.state.settings.spoilerFree}
+            onSelectTrophy={jumpToTrophy}
+            onSelectChecklist={jumpToChecklist}
+            onSelectGuide={jumpToGuide}
+            onSelectPin={showOnMap}
+            onNavigate={navigate}
+          />
+        </Suspense>
+      )}
 
       <ReferenceModal open={cheatSheetOpen} onClose={() => setCheatSheetOpen(false)} />
 
@@ -602,26 +643,26 @@ export function App() {
         !onboardingDismissed &&
         tracker.analytics.story100ItemsCompleted === 0 &&
         tracker.analytics.trophiesUnlocked === 0 && (
-          <div className="fixed inset-0 z-[70] flex items-end sm:items-center justify-center bg-black/55 backdrop-blur-sm p-3">
-            <div className="liquid-glass-card w-full max-w-md rounded-3xl p-6 space-y-4 glass-sheet-in">
-              <div className="space-y-1">
-                <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--accent-primary-ink)]">
+          <div className="fixed inset-0 z-[90] flex items-end sm:items-center justify-center bg-slate-950/42 dark:bg-black/58 backdrop-blur-md p-3">
+            <div className="liquid-glass-sheet w-full max-w-md rounded-[30px] p-6 space-y-4 safe-bottom glass-sheet-in">
+              <div className="space-y-1.5">
+                <div className="text-xs font-semibold text-[var(--accent-primary-ink)]">
                   Welcome to GTA VI Tracker
                 </div>
-                <h2 className="text-xl font-bold tracking-tight">Quick 30-Second Setup</h2>
-                <p className="text-xs text-[var(--text-secondary)]">
-                  Your progress saves automatically on this device in Guest Mode. Sign in anytime to sync across devices.
+                <h2 className="text-2xl font-bold tracking-tight">Quick Setup</h2>
+                <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
+                  Progress saves automatically on this device. Sign in anytime to sync across every device.
                 </p>
               </div>
-              <div className="space-y-2">
+              <div className="space-y-2.5">
                 <button
                   onClick={() => {
                     tracker.updateSettings({ spoilerFree: true, onboardingCompleted: true });
                     setOnboardingDismissed(true);
                   }}
-                  className="w-full cp-btn-primary py-2.5 text-xs font-bold"
+                  className="w-full glass-primary py-3 text-sm font-semibold"
                 >
-                  Start Spoiler-Free (Recommended)
+                  Start Spoiler-Free
                 </button>
                 <button
                   onClick={() => {
@@ -629,7 +670,7 @@ export function App() {
                     setOnboardingDismissed(true);
                     void cloud.signIn();
                   }}
-                  className="w-full liquid-glass-pill rounded-xl py-2.5 text-xs font-semibold"
+                  className="w-full glass-pill py-3 text-sm font-semibold"
                 >
                   Sign in with Google
                 </button>
@@ -638,7 +679,7 @@ export function App() {
                     tracker.updateSettings({ onboardingCompleted: true });
                     setOnboardingDismissed(true);
                   }}
-                  className="w-full text-[11px] text-[var(--text-muted)] hover:underline pt-1"
+                  className="w-full text-xs font-medium text-[var(--text-muted)] hover:text-[var(--text-primary)] pt-1 transition"
                 >
                   Skip for now
                 </button>

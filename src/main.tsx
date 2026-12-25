@@ -14,8 +14,12 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import { DEFAULT_VISUAL_THEME, isValidVisualTheme, VISUAL_THEME_MAP } from './constants/themes';
+import { applyPwaRootAttributes, subscribeAppResume } from './utils/pwa';
 import { readSwrCache } from './utils/swrCache';
 import './index.css';
+
+// Stamp standalone & iOS attributes immediately before first paint.
+applyPwaRootAttributes();
 
 // Synchronously apply cached visual theme, dark/light class & browser chrome color before first paint.
 try {
@@ -45,18 +49,35 @@ createRoot(document.getElementById('root')!).render(
 );
 
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
+  let reloading = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (reloading) return;
+    reloading = true;
+    window.location.reload();
+  });
+
   window.addEventListener('load', () => {
     navigator.serviceWorker
       .register(`${import.meta.env.BASE_URL}sw.js`)
       .then((reg) => {
+        const announceUpdate = () => {
+          window.dispatchEvent(new CustomEvent('gta6-sw-update', { detail: { reg } }));
+        };
+        if (reg.waiting && navigator.serviceWorker.controller) {
+          announceUpdate();
+        }
         reg.addEventListener('updatefound', () => {
           const worker = reg.installing;
           if (!worker) return;
           worker.addEventListener('statechange', () => {
             if (worker.state === 'installed' && navigator.serviceWorker.controller) {
-              window.dispatchEvent(new CustomEvent('gta6-sw-update'));
+              announceUpdate();
             }
           });
+        });
+        // Check for updates automatically when resuming the Home Screen app
+        subscribeAppResume(() => {
+          reg.update().catch(() => undefined);
         });
       })
       .catch(() => undefined);

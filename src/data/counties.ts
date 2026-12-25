@@ -2,11 +2,9 @@
  * ============================================================================
  * FILE: src/data/counties.ts — Leonida County Polygons & Spatial Filtering
  * ============================================================================
- * In plain English:
- *   Defines approximate map boundary polygons for each Leonida county/region
- *   in logical map coordinates (768x1024) matching the official map layout.
- *   Used for the interactive County Filter on the map, boundary highlights,
- *   frosted out-of-county dimming, South-to-North Sweep order, and CI checks.
+ * Boundary polygons in logical 768x1024 map coordinates aligned to verified
+ * gtadb.org CC BY 4.0 district extents (Mariana/Keys, Port Gellhorn, Kelly,
+ * Balsero, Vice-Dale/Vice City, Leonard/Ambrosia, Lummox/Moreau).
  * ============================================================================
  */
 
@@ -28,14 +26,12 @@ export const LEONIDA_COUNTIES: CountyDef[] = [
     orderSouthToNorth: 1,
     color: '#0ea5e9',
     polygon: [
-      [220, 600],
-      [350, 580],
-      [410, 595],
-      [460, 605],
-      [505, 650],
-      [475, 760],
-      [250, 760],
-      [215, 665],
+      [200, 560],
+      [345, 550],
+      [425, 585],
+      [515, 605],
+      [515, 780],
+      [200, 780],
     ],
   },
   {
@@ -45,12 +41,11 @@ export const LEONIDA_COUNTIES: CountyDef[] = [
     orderSouthToNorth: 2,
     color: '#f59e0b',
     polygon: [
-      [230, 315],
-      [360, 315],
-      [365, 455],
-      [330, 535],
-      [245, 535],
-      [225, 415],
+      [200, 315],
+      [362, 315],
+      [362, 465],
+      [345, 550],
+      [200, 555],
     ],
   },
   {
@@ -60,10 +55,10 @@ export const LEONIDA_COUNTIES: CountyDef[] = [
     orderSouthToNorth: 3,
     color: '#22c55e',
     polygon: [
-      [345, 360],
-      [418, 360],
-      [422, 515],
-      [345, 520],
+      [340, 345],
+      [422, 345],
+      [422, 555],
+      [340, 555],
     ],
   },
   {
@@ -73,10 +68,10 @@ export const LEONIDA_COUNTIES: CountyDef[] = [
     orderSouthToNorth: 4,
     color: '#f97316',
     polygon: [
-      [418, 445],
-      [462, 445],
-      [462, 515],
-      [418, 515],
+      [415, 445],
+      [475, 445],
+      [475, 515],
+      [415, 515],
     ],
   },
   {
@@ -86,12 +81,12 @@ export const LEONIDA_COUNTIES: CountyDef[] = [
     orderSouthToNorth: 5,
     color: '#ec4899',
     polygon: [
-      [462, 340],
-      [605, 340],
-      [605, 600],
-      [430, 600],
-      [425, 515],
-      [462, 515],
+      [455, 338],
+      [620, 338],
+      [620, 638],
+      [422, 638],
+      [422, 515],
+      [455, 515],
     ],
   },
   {
@@ -101,10 +96,10 @@ export const LEONIDA_COUNTIES: CountyDef[] = [
     orderSouthToNorth: 6,
     color: '#8b5cf6',
     polygon: [
-      [415, 345],
-      [495, 345],
-      [495, 448],
-      [415, 448],
+      [405, 340],
+      [505, 340],
+      [505, 450],
+      [405, 450],
     ],
   },
   {
@@ -114,10 +109,10 @@ export const LEONIDA_COUNTIES: CountyDef[] = [
     orderSouthToNorth: 7,
     color: '#06b6d4',
     polygon: [
-      [320, 210],
-      [530, 210],
-      [530, 345],
-      [320, 345],
+      [250, 205],
+      [555, 205],
+      [555, 345],
+      [250, 345],
     ],
   },
 ];
@@ -166,17 +161,20 @@ export function getCountyBounds(county: CountyDef): {
   return { minX, minY, maxX, maxY };
 }
 
-/** Resolves a pin's county ID using explicit county, region label, or polygon ray-casting. */
+/** Resolves a pin's county ID using polygon ray-casting first, falling back to explicit county/region. */
 export function getCountyForPin(pin: {
   x: number;
   y: number;
   county?: string;
   region?: string;
 }): string | null {
-  if (pin.county && COUNTY_MAP[pin.county]) return pin.county;
-  if (pin.region && COUNTY_BY_REGION[pin.region]) return COUNTY_BY_REGION[pin.region].id;
+  if (pin.county && COUNTY_MAP[pin.county] && isPointInPolygon(pin.x, pin.y, COUNTY_MAP[pin.county].polygon)) {
+    return pin.county;
+  }
   for (const c of LEONIDA_COUNTIES) {
     if (isPointInPolygon(pin.x, pin.y, c.polygon)) return c.id;
   }
+  if (pin.county && COUNTY_MAP[pin.county]) return pin.county;
+  if (pin.region && COUNTY_BY_REGION[pin.region]) return COUNTY_BY_REGION[pin.region].id;
   return null;
 }
