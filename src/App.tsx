@@ -15,7 +15,7 @@
  *   loads on demand when you open the Map tab.
  * ============================================================================
  */
-import { Component, lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
+import { Component, lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { MergeConflictModal } from './components/common/MergeConflictModal';
 import { CelebrationModal, ToastStack } from './components/common/OverlayFeedback';
 import { AppShell } from './components/layout/AppShell';
@@ -28,19 +28,57 @@ import { DEFAULT_VISUAL_THEME, VISUAL_THEME_MAP, VISUAL_THEMES } from './constan
 import type { MapPinCategory, NavSection, ThemeMode } from './types';
 import { playSfx } from './utils/sfx';
 
-import { ChecklistView } from './components/checklist/ChecklistView';
 import { DashboardView } from './components/dashboard/DashboardView';
-import { GuidesView } from './components/guides/GuidesView';
-import { JournalView } from './components/journal/JournalView';
-import { MissablesView } from './components/missables/MissablesView';
-import { PlannerView } from './components/planner/PlannerView';
-import { SettingsView } from './components/settings/SettingsView';
-import { TrophiesView } from './components/trophies/TrophiesView';
 
-// Keep only the heavy Leaflet MapView code-split
+// Code-split secondary views so initial mobile JS bundle stays lean (<200 kB gzip)
+const ChecklistView = lazy(() =>
+  import('./components/checklist/ChecklistView').then((m) => ({ default: m.ChecklistView }))
+);
+const TrophiesView = lazy(() =>
+  import('./components/trophies/TrophiesView').then((m) => ({ default: m.TrophiesView }))
+);
+const GuidesView = lazy(() =>
+  import('./components/guides/GuidesView').then((m) => ({ default: m.GuidesView }))
+);
+const JournalView = lazy(() =>
+  import('./components/journal/JournalView').then((m) => ({ default: m.JournalView }))
+);
+const MissablesView = lazy(() =>
+  import('./components/missables/MissablesView').then((m) => ({ default: m.MissablesView }))
+);
+const PlannerView = lazy(() =>
+  import('./components/planner/PlannerView').then((m) => ({ default: m.PlannerView }))
+);
+const SettingsView = lazy(() =>
+  import('./components/settings/SettingsView').then((m) => ({ default: m.SettingsView }))
+);
+const PlayModeView = lazy(() =>
+  import('./components/play/PlayModeView').then((m) => ({ default: m.PlayModeView }))
+);
+const ComponentGalleryView = lazy(() =>
+  import('./components/gallery/ComponentGalleryView').then((m) => ({ default: m.ComponentGalleryView }))
+);
+const LegalView = lazy(() =>
+  import('./components/legal/LegalView').then((m) => ({ default: m.LegalView }))
+);
 const MapView = lazy(() =>
   import('./components/map/MapView').then((m) => ({ default: m.MapView }))
 );
+
+const VALID_SECTIONS: NavSection[] = [
+  'dashboard',
+  'checklist',
+  'trophies',
+  'map',
+  'planner',
+  'guides',
+  'missables',
+  'journal',
+  'play',
+  'gallery',
+  'legal',
+  'settings',
+];
 
 async function hardReloadApp() {
   try {
@@ -127,6 +165,21 @@ export function App() {
   const [focusedPinId, setFocusedPinId] = useState<string | null>(null);
   const [focusedCategory, setFocusedCategory] = useState<MapPinCategory | null>(null);
   const [guideTrack, setGuideTrack] = useState<'story_100' | 'platinum'>('story_100');
+  const [onboardingDismissed, setOnboardingDismissed] = useState(false);
+  const scrollPositionsRef = useRef<Record<string, number>>({});
+  const sectionRef = useRef<NavSection>('dashboard');
+  sectionRef.current = section;
+
+  // Enable manual scroll restoration so switching tabs remembers exact scroll position (§1.7)
+  useEffect(() => {
+    try {
+      if ('scrollRestoration' in window.history) {
+        window.history.scrollRestoration = 'manual';
+      }
+    } catch {
+      // ignore
+    }
+  }, []);
 
   // Parse shareable deep links like ?tab=map&pin=pin-vlt-lombank-dt&category=vault
   useEffect(() => {
@@ -134,17 +187,35 @@ export function App() {
     const tab = params.get('tab') as NavSection | null;
     const pin = params.get('pin');
     const cat = params.get('category') as MapPinCategory | null;
-    if (tab && ['dashboard', 'checklist', 'trophies', 'map', 'planner', 'guides', 'missables', 'journal', 'settings'].includes(tab)) {
+    if (tab && VALID_SECTIONS.includes(tab)) {
       setSection(tab);
-    } else if (pin || cat) {
+    } else if (pin || cat || params.get('county')) {
       setSection('map');
     }
     if (pin) setFocusedPinId(pin);
     if (cat) setFocusedCategory(cat);
+
+    const onPopState = () => {
+      const sp = new URLSearchParams(window.location.search);
+      const nextTab = (sp.get('tab') as NavSection | null) ?? 'dashboard';
+      if (VALID_SECTIONS.includes(nextTab)) {
+        const savedY = scrollPositionsRef.current[nextTab] ?? 0;
+        setSection(nextTab);
+        window.requestAnimationFrame(() => {
+          window.requestAnimationFrame(() => window.scrollTo({ top: savedY, behavior: 'auto' }));
+        });
+      }
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
   }, []);
 
-  // Keep URL query parameter in sync with the active tab (without overwriting deep-link params on first mount)
-  const navigateToSection = (next: NavSection) => {
+  // Keep URL query parameter + browser history + per-tab scroll memory in sync (§1.4 / §1.7)
+  const navigateToSection = useCallback((next: NavSection, pushHistory = true) => {
+    const prev = sectionRef.current;
+    if (prev !== next) {
+      scrollPositionsRef.current[prev] = window.scrollY;
+    }
     setSection(next);
     try {
       const url = new URL(window.location.href);
@@ -156,12 +227,22 @@ export function App() {
       if (next !== 'map') {
         url.searchParams.delete('pin');
         url.searchParams.delete('category');
+        url.searchParams.delete('county');
       }
-      window.history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`);
+      const nextHref = `${url.pathname}${url.search}${url.hash}`;
+      if (pushHistory && prev !== next) {
+        window.history.pushState({ section: next }, '', nextHref);
+      } else {
+        window.history.replaceState({ section: next }, '', nextHref);
+      }
     } catch {
       // ignore history errors
     }
-  };
+    const targetY = scrollPositionsRef.current[next] ?? 0;
+    window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(() => window.scrollTo({ top: targetY, behavior: 'auto' }));
+    });
+  }, []);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -209,13 +290,12 @@ export function App() {
 
   const navigate = (next: NavSection) => {
     navigateToSection(next);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const showOnMap = (pinId: string) => {
     navigateToSection('map');
     setFocusedPinId(pinId);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo({ top: 0, behavior: 'auto' });
   };
 
   const jumpToTrophy = (id: string) => {
@@ -321,12 +401,34 @@ export function App() {
               state={tracker.state}
               analytics={tracker.analytics}
               isHydrating={isHydrating}
+              handleName={cloud.user?.displayName ?? undefined}
               onNavigate={navigate}
               onChangeChapter={tracker.setCurrentChapter}
               onJumpToChecklist={jumpToChecklist}
               onJumpToTrophy={jumpToTrophy}
+              onToggleChecklistComplete={tracker.toggleChecklistComplete}
+              onShowOnMap={showOnMap}
+              onNotify={tracker.notify}
             />
           )}
+
+          {section === 'play' && (
+            <PlayModeView
+              state={tracker.state}
+              storyPercent={tracker.analytics.story100WeightedPercent}
+              trophiesUnlocked={tracker.analytics.trophiesUnlocked}
+              trophiesTotal={tracker.analytics.trophiesTotal}
+              canUndo={tracker.canUndo}
+              onUndo={tracker.undoLastAction}
+              onSetValue={tracker.setChecklistValue}
+              onToggleComplete={tracker.toggleChecklistComplete}
+              onNavigate={navigate}
+              onShowOnMap={showOnMap}
+            />
+          )}
+
+          {section === 'gallery' && <ComponentGalleryView />}
+          {section === 'legal' && <LegalView />}
 
           {section === 'checklist' && (
             <ChecklistView
@@ -450,6 +552,7 @@ export function App() {
               onCloudSignOut={cloud.signOut}
               onCloudSyncNow={cloud.syncNow}
               onCloudDeleteCopy={cloud.deleteCloudCopy}
+              onNavigate={navigate}
             />
           )}
           </Suspense>
@@ -492,6 +595,57 @@ export function App() {
           onResolve={(choice) => void cloud.resolveMergeConflict(choice)}
         />
       )}
+      {cloud.authReady &&
+        !cloud.user &&
+        !tracker.hasSwrCache &&
+        !tracker.state.settings.onboardingCompleted &&
+        !onboardingDismissed &&
+        tracker.analytics.story100ItemsCompleted === 0 &&
+        tracker.analytics.trophiesUnlocked === 0 && (
+          <div className="fixed inset-0 z-[70] flex items-end sm:items-center justify-center bg-black/55 backdrop-blur-sm p-3">
+            <div className="liquid-glass-card w-full max-w-md rounded-3xl p-6 space-y-4 glass-sheet-in">
+              <div className="space-y-1">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--accent-primary-ink)]">
+                  Welcome to GTA VI Tracker
+                </div>
+                <h2 className="text-xl font-bold tracking-tight">Quick 30-Second Setup</h2>
+                <p className="text-xs text-[var(--text-secondary)]">
+                  Your progress saves automatically on this device in Guest Mode. Sign in anytime to sync across devices.
+                </p>
+              </div>
+              <div className="space-y-2">
+                <button
+                  onClick={() => {
+                    tracker.updateSettings({ spoilerFree: true, onboardingCompleted: true });
+                    setOnboardingDismissed(true);
+                  }}
+                  className="w-full cp-btn-primary py-2.5 text-xs font-bold"
+                >
+                  Start Spoiler-Free (Recommended)
+                </button>
+                <button
+                  onClick={() => {
+                    tracker.updateSettings({ onboardingCompleted: true });
+                    setOnboardingDismissed(true);
+                    void cloud.signIn();
+                  }}
+                  className="w-full liquid-glass-pill rounded-xl py-2.5 text-xs font-semibold"
+                >
+                  Sign in with Google
+                </button>
+                <button
+                  onClick={() => {
+                    tracker.updateSettings({ onboardingCompleted: true });
+                    setOnboardingDismissed(true);
+                  }}
+                  className="w-full text-[11px] text-[var(--text-muted)] hover:underline pt-1"
+                >
+                  Skip for now
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
     </>
   );
 }

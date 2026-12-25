@@ -1,0 +1,6 @@
+Contact: https://www.instagram.com/nikunj.saraf.22/
+Contact: https://github.com/nikunjsaraf-oss/GTA-6-Tracker/security/advisories
+Expires: 2027-12-31T23:59:59.000Z
+Preferred-Languages: en
+Canonical: https://gta-6-tracker.nikk22.workers.dev/.well-known/security.txt
+Policy: https://gta-6-tracker.nikk22.workers.dev/?tab=legal

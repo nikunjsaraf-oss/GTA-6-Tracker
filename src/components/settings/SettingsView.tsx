@@ -24,12 +24,15 @@ import {
   Printer,
   RefreshCw,
   RotateCcw,
+  Scale,
+  Sparkles,
   Sun,
   Trash2,
   Undo2,
   Upload,
   Volume2,
 } from 'lucide-react';
+import type { NavSection } from '../../types';
 import {
   DEFAULT_VISUAL_THEME,
   VISUAL_THEME_MAP,
@@ -70,6 +73,7 @@ interface SettingsViewProps {
   onCloudSignOut: () => void;
   onCloudSyncNow: () => void;
   onCloudDeleteCopy: () => void;
+  onNavigate?: (section: NavSection) => void;
 }
 
 export function SettingsView({
@@ -90,6 +94,7 @@ export function SettingsView({
   onCloudSignOut,
   onCloudSyncNow,
   onCloudDeleteCopy,
+  onNavigate,
 }: SettingsViewProps) {
   const fileRef = useRef<HTMLInputElement>(null);
   const [themeFilter, setThemeFilter] = useState<'All' | VisualThemeMeta['group']>('All');
@@ -486,6 +491,71 @@ ${remainingTrophies
               if (val) playSfx('toggleOn', true);
             }}
           />
+          <ToggleRow
+            label="High Contrast Mode"
+            description="Strengthens borders and text contrast across every theme for easier sunlit or couch readability."
+            checked={Boolean(state.settings.highContrast)}
+            onChange={(val) => onUpdateSettings({ highContrast: val })}
+          />
+          <ToggleRow
+            label="Reduced Transparency"
+            description="Replaces frosted-glass blurs with crisp solid surfaces (also respects your device setting automatically)."
+            checked={Boolean(state.settings.reducedTransparency)}
+            onChange={(val) => onUpdateSettings({ reducedTransparency: val })}
+          />
+          <div className="py-3 flex items-center justify-between gap-4">
+            <div>
+              <div className="text-sm font-medium">Text Size</div>
+              <div className="text-xs text-slate-500 dark:text-slate-400">
+                Scales typography independently of Compact Mode.
+              </div>
+            </div>
+            <div className="inline-flex rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface-subtle)] p-1 gap-1">
+              {(['sm', 'md', 'lg'] as const).map((sz) => (
+                <button
+                  key={sz}
+                  type="button"
+                  onClick={() => onUpdateSettings({ fontSize: sz })}
+                  className={`rounded-lg px-3 py-1 text-xs font-bold uppercase transition ${
+                    (state.settings.fontSize ?? 'md') === sz
+                      ? 'bg-[var(--accent-primary-btn)] text-[var(--accent-on-primary)]'
+                      : 'text-[var(--text-secondary)] hover:bg-[var(--hover-btn-bg)]'
+                  }`}
+                >
+                  {sz}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        <div className="pt-2 flex flex-wrap gap-2">
+          {onNavigate && (
+            <>
+              <button
+                onClick={() => onNavigate('gallery')}
+                className="hud-btn inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold"
+              >
+                <Sparkles className="h-3.5 w-3.5" /> Design Gallery
+              </button>
+              <button
+                onClick={() => onNavigate('legal')}
+                className="hud-btn inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold"
+              >
+                <Scale className="h-3.5 w-3.5" /> Legal &amp; Policies
+              </button>
+            </>
+          )}
+        </div>
+
+        <div className="mt-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface-subtle)] p-3 text-xs text-[var(--text-secondary)] space-y-1">
+          <div className="font-bold text-[var(--text-primary)]">What&apos;s New in v{APP_VERSION}</div>
+          <ul className="list-disc pl-4 space-y-0.5 text-[11px]">
+            <li><strong>Complete Map Overhaul:</strong> 10 Yoga/Meditation spots, 29 WAiNK locations, Stunts, Underwater, regional hubs, County Filter with polygon highlight &amp; camera persistence.</li>
+            <li><strong>Liquid Glass UI &amp; Play Mode:</strong> One-thumb iPhone companion, frosted-glass design gallery, S/M/L font size, high-contrast &amp; reduced-transparency modes.</li>
+            <li><strong>DSA &amp; Speed:</strong> Quadtree/hash-grid clustering, 2-opt TSP routing, fuzzy Trie Cmd+K search, LRU cache, and lazy-loaded route bundles.</li>
+            <li><strong>Co-Pilot &amp; Compliance:</strong> Next Best Thing card, Almost There trophies, Weekly Pace ETA, 1080×1920 Share Card, Legal page &amp; <code>security.txt</code>.</li>
+          </ul>
         </div>
 
         <div className="pt-1 flex flex-wrap gap-2">

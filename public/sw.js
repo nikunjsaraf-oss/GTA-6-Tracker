@@ -10,7 +10,7 @@
  *   Also responds to Settings' "Clear Map Cache" button and tile count checks.
  * ============================================================================
  */
-const CACHE_NAME = 'gta6-tracker-v32';
+const CACHE_NAME = 'gta6-tracker-v33';
 const TILE_CACHE_NAME = 'gta6-tiles-v1';
 const MAX_MAP_TILES = 2500;
 const APP_SHELL = ['./', './index.html', './manifest.webmanifest', './icon.svg'];

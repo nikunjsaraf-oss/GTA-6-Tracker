@@ -11,10 +11,12 @@ A modern, open-source companion web app for tracking **GTA VI 100% Story Complet
 
 - **Story 100% Checklist (`35` Weighted Requirements)** — Weighted to match the actual in-game menu (`Story & Tasks 77%`, `Exploration & Activities 20%`, `Discovery 3%`), official menu sort order, numerical counters, and granular sub-trackers (Drone Race vans, Shooting Range venues, WAiNK categories).
 - **Platinum Trophy Tracker (`55` PS5 Trophies)** — Complete `1P / 2G / 6S / 46B` breakdown, Spoiler-Free blurring for hidden trophies, auto-sync from checklist progress, and automatic Platinum unlock when the other 54 trophies are earned.
-- **Interactive Leonida Map** — Crisp multi-resolution `z=0..5` tiles powered by `gtadb.org` (`CC BY 4.0`), `64` calibrated pins, density-tiered overview clustering, route builder (including `Vault Loop`), custom pins, distance measurement, and XSS-safe rendering.
-- **9 Complete Visual Themes (Light & Dark = 18 Looks)** — Switch seamlessly in Settings between **Cyberpunk**, **GTA VI**, **Super Mario**, **Pixelated (8-Bit)**, **Synthwave**, **Terminal (CRT)**, **Professional**, **Standard**, and **Minimalistic**. Each theme swaps colors, fonts, corners, shadows, backdrops, map controls, and mobile browser `theme-color`.
-- **Instant Firebase Cloud Sync & SWR Reload Cache** — Sign in once with Google to sync progress, notes, pins, and preferences instantly across devices. A read-only account-scoped mirror cache renders your real progress in under `1 ms` on refresh with zero `0.0%` flash (wiped immediately on sign-out).
-- **Mobile-First Navigation** — Animated hamburger button opening a slide-over telemetry drawer with quick controls, quick theme switching, safe-area-aware bottom dock, and `⌘K` global search.
+- **Interactive Leonida Map** — Crisp multi-resolution `z=0..5` tiles powered by `gtadb.org` (`CC BY 4.0`), **`125` calibrated & researched pins across all `16/16` built-in categories** (including **all `10/10` Yoga & Meditation spots**, 29 WAiNK locations, Vaults, Banks, Gang Ops, Drone Vans, Ranges, Garages, Stunts, Underwater, and regional hubs), **7-county filter with boundary highlight**, camera persistence, Canvas fast-path, `O(n)` hash-grid clustering, and 2-opt TSP route builder.
+- **9 Complete Visual Themes + Apple-Grade Liquid Glass System** — Switch seamlessly in Settings between **Cyberpunk**, **GTA VI**, **Super Mario**, **Pixelated (8-Bit)**, **Synthwave**, **Terminal (CRT)**, **Professional**, **Standard**, and **Minimalistic**, plus a frosted-glass **Component Gallery**, **S/M/L text scaling**, **High Contrast**, and **Reduced Transparency** modes.
+- **One-Thumb Play Mode & Co-Pilot Dashboard** — Dedicated `>=56px` touch targets with wake-lock & Undo strip, **Next Best Thing** ROI hero card, **Almost There** trophies, Weekly Pace / Platinum ETA forecast, **1080×1920 PNG Share Card**, and **per-tab scroll position restoration**.
+- **Instant Firebase Cloud Sync + Durable Guest Safety** — Sign in once with Google to sync instantly across devices (with SWR instant reload cache and merge-conflict resolution when transitioning from Guest Mode).
+- **Fuzzy Trie `⌘K` Search & Mobile-First Navigation** — Typo-tolerant Trie + inverted index + bounded Levenshtein search with recent queries, animated mobile drawer, safe-area-aware bottom dock, and lazy-loaded route bundles.
+- **Security, Legal & Testing** — Bounded Service Worker tile cache (`max 2,500` tiles), strict CSP + `COOP` headers, RFC 9116 `/.well-known/security.txt`, versioned in-app **Legal & Policies** center, and **`38/38` automated checks** (see [`docs/dsa-benchmarks.md`](docs/dsa-benchmarks.md)).
 - **Complete Guides & Save Strategy** — Chronological Story 100% and Platinum walkthroughs, plus a 15-slot manual save plan.
 - **Backups, Print & SEO** — Validated JSON backup export/import, printable PDF summary of remaining requirements, Service Worker update notifications, Open Graph preview banner, `robots.txt`, `sitemap.xml`, and JSON-LD structured data.
 
@@ -74,7 +76,7 @@ npm run dev
 # Typecheck
 npm run typecheck
 
-# Run automated regression & security tests (28/28)
+# Run automated regression, DSA & security tests (38/38)
 npm test
 
 # Build for production

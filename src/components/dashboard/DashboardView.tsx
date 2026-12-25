@@ -13,24 +13,33 @@
  *       your most recent activity log.
  * ============================================================================
  */
+import { useMemo, useState } from 'react';
 import {
   ArrowRight,
   Award,
+  Check,
   CheckCircle2,
   Clock,
   Compass,
   Layers,
   Map as MapIcon,
+  RefreshCw,
   Save,
+  Share2,
   Sparkles,
   TrendingUp,
   Trophy,
+  Zap,
 } from 'lucide-react';
 import { CHAPTER_MAP, CHAPTERS } from '../../data/chapters';
+import { CHECKLIST_ITEMS } from '../../data/checklist';
 import { MANUAL_SAVE_PLAN } from '../../data/missables';
+import { findPinForChecklist } from '../../data/mapPins';
+import { TROPHIES } from '../../data/trophies';
 import type { ChapterId, NavSection, TrackerState } from '../../types';
 import { formatRelativeTime, GRADE_META } from '../../utils/format';
-import type { TrackerAnalytics } from '../../utils/progress';
+import { getChecklistItemFraction, PLATINUM_TROPHY_ID, type TrackerAnalytics } from '../../utils/progress';
+import { shareOrDownloadProgressCard } from '../../utils/shareCard';
 import { GlassBadge } from '../common/GlassBadge';
 import { ProgressRing } from '../common/ProgressRing';
 import { ScrollReveal, useScrollMetrics } from '../common/ScrollReveal';
@@ -40,24 +49,104 @@ interface DashboardViewProps {
   state: TrackerState;
   analytics: TrackerAnalytics;
   isHydrating?: boolean;
+  handleName?: string;
   onNavigate: (section: NavSection) => void;
   onChangeChapter: (ch: ChapterId) => void;
   onJumpToChecklist: (id: string) => void;
   onJumpToTrophy: (id: string) => void;
+  onToggleChecklistComplete?: (id: string) => void;
+  onShowOnMap?: (pinId: string) => void;
+  onNotify?: (title: string, detail?: string, tone?: 'info' | 'success' | 'warning') => void;
 }
 
 export function DashboardView({
   state,
   analytics,
   isHydrating = false,
+  handleName,
   onNavigate,
   onChangeChapter,
   onJumpToChecklist,
   onJumpToTrophy,
+  onToggleChecklistComplete,
+  onShowOnMap,
+  onNotify,
 }: DashboardViewProps) {
   const currentChapter = CHAPTER_MAP[state.settings.currentChapter];
   const recentHistory = state.history.slice(0, 6);
   const { scrollY } = useScrollMetrics();
+  const [nbtIndex, setNbtIndex] = useState(0);
+  const [sharingCard, setSharingCard] = useState(false);
+
+  // "Next Best Thing" ranked recommendations (ROI * weight remaining)
+  const nextBestOptions = useMemo(() => {
+    return CHECKLIST_ITEMS.filter((item) => !state.checklist[item.id]?.completed)
+      .map((item) => {
+        const cur = state.checklist[item.id]?.current ?? 0;
+        const fracLeft = Math.max(0, 1 - getChecklistItemFraction(item, cur));
+        const pctLeft = item.weightPercent * fracLeft;
+        const estMin = Math.max(10, Math.round((item.estimatedMinutes ?? 90) * fracLeft));
+        const roi = pctLeft / (estMin / 60);
+        return { item, cur, pctLeft, estMin, roi, pinId: findPinForChecklist(item.id)?.id ?? null };
+      })
+      .sort((a, b) => b.roi - a.roi || b.pctLeft - a.pctLeft)
+      .slice(0, 8);
+  }, [state.checklist]);
+
+  const activeNbt = nextBestOptions.length > 0 ? nextBestOptions[nbtIndex % nextBestOptions.length] : null;
+
+  // "Almost There" trophies (closest incomplete counter trophies)
+  const almostThereTrophies = useMemo(() => {
+    return TROPHIES.filter((t) => t.id !== PLATINUM_TROPHY_ID && !state.trophies[t.id]?.unlocked && (t.targetCount ?? 0) > 1)
+      .map((t) => {
+        const cur = state.trophies[t.id]?.currentCount ?? 0;
+        const target = t.targetCount ?? 1;
+        const left = Math.max(0, target - cur);
+        return { trophy: t, cur, target, left, frac: cur / target };
+      })
+      .filter((x) => x.cur > 0)
+      .sort((a, b) => a.left - b.left || b.frac - a.frac)
+      .slice(0, 3);
+  }, [state.trophies]);
+
+  // Weekly pace & projected Platinum ETA from progressHistory
+  const paceStats = useMemo(() => {
+    const pts = state.progressHistory;
+    if (pts.length < 2) return null;
+    const first = pts[0];
+    const last = pts[pts.length - 1];
+    const days = Math.max(0.25, (Date.parse(last.timestamp) - Date.parse(first.timestamp)) / 86_400_000);
+    const deltaPct = last.storyPercent - first.storyPercent;
+    const deltaTrophies = last.trophiesUnlocked - first.trophiesUnlocked;
+    const pctPerWeek = (deltaPct / days) * 7;
+    const trophiesPerWeek = (deltaTrophies / days) * 7;
+    const leftTrophies = Math.max(0, analytics.nonPlatinumTotal - analytics.nonPlatinumUnlocked);
+    const etaDays = trophiesPerWeek > 0.25 ? Math.ceil((leftTrophies / trophiesPerWeek) * 7) : null;
+    return {
+      pctPerWeek: Math.max(0, pctPerWeek),
+      trophiesPerWeek: Math.max(0, trophiesPerWeek),
+      etaDate: etaDays ? new Date(Date.now() + etaDays * 86_400_000).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : null,
+    };
+  }, [state.progressHistory, analytics.nonPlatinumTotal, analytics.nonPlatinumUnlocked]);
+
+  const handleShareCard = async () => {
+    setSharingCard(true);
+    try {
+      const ok = await shareOrDownloadProgressCard({
+        analytics,
+        regionsSwept: state.completedRegions.length,
+        totalRegions: 7,
+        handle: handleName,
+      });
+      onNotify?.(
+        ok ? 'Progress card ready!' : 'Could not create card',
+        ok ? '1080×1920 PNG saved/shared for Instagram Stories or Shorts.' : 'Please try again.',
+        ok ? 'success' : 'warning'
+      );
+    } finally {
+      setSharingCard(false);
+    }
+  };
 
   // Subtle Apple/GTA-style hero parallax as the user scrolls down
   const parallaxY = Math.min(28, scrollY * 0.12);
@@ -151,6 +240,19 @@ export function DashboardView({
                 <TrendingUp className="h-3.5 w-3.5" />
                 Cleanup Planner
               </button>
+              <button
+                onClick={() => void handleShareCard()}
+                disabled={sharingCard}
+                className="cp-cut-sm rounded-[var(--radius-btn)] inline-flex items-center gap-2 px-3.5 py-2 text-xs font-mono font-semibold uppercase tracking-wider hover:opacity-90 active:scale-[0.98] transition disabled:opacity-60"
+                style={{
+                  border: '1px solid var(--hero-ghost-border)',
+                  background: 'var(--hero-ghost-bg)',
+                  color: 'var(--hero-ghost-text)',
+                }}
+              >
+                <Share2 className="h-3.5 w-3.5" />
+                {sharingCard ? 'Rendering…' : 'Share Card'}
+              </button>
             </div>
           </div>
 
@@ -215,6 +317,118 @@ export function DashboardView({
           </div>
         </div>
       </section>
+
+      {/* Phase 1.1: "Next Best Thing" Co-Pilot Card + Pace / Almost There */}
+      {activeNbt && (
+        <ScrollReveal>
+          <section className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            <div className="lg:col-span-2 liquid-glass-card rounded-2xl p-5 flex flex-col justify-between gap-4">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="inline-flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[var(--accent-primary-ink)]">
+                    <Zap className="h-3.5 w-3.5" /> Next Best Thing · Highest ROI
+                  </div>
+                  <h3 className="mt-1 text-lg sm:text-xl font-bold tracking-tight truncate">
+                    {activeNbt.item.name}
+                  </h3>
+                  <p className="mt-0.5 text-xs text-[var(--text-secondary)] line-clamp-2">
+                    {activeNbt.item.oneLiner}
+                  </p>
+                </div>
+                <button
+                  onClick={() => setNbtIndex((i) => i + 1)}
+                  className="liquid-glass-pill shrink-0 inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-[11px] font-semibold"
+                  title="Show next suggestion"
+                  aria-label="Cycle next best suggestion"
+                >
+                  <RefreshCw className="h-3 w-3" /> Next
+                </button>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono tabular-nums text-[var(--text-muted)]">
+                <span className="rounded-full bg-[var(--accent-soft-primary)] text-[var(--accent-primary-ink)] px-2.5 py-0.5 font-bold">
+                  +{activeNbt.pctLeft.toFixed(1)}% weight
+                </span>
+                <span>~{activeNbt.estMin}m left</span>
+                <span>{activeNbt.item.regions[0] ?? 'Statewide'}</span>
+                <span>
+                  {activeNbt.cur}/{activeNbt.item.requiredCount.toLocaleString()} done
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                {onToggleChecklistComplete && (
+                  <button
+                    onClick={() => onToggleChecklistComplete(activeNbt.item.id)}
+                    className="cp-btn-primary inline-flex items-center gap-1.5 px-4 py-2 text-xs min-h-[40px]"
+                  >
+                    <Check className="h-3.5 w-3.5" /> Mark Done
+                  </button>
+                )}
+                <button
+                  onClick={() => onJumpToChecklist(activeNbt.item.id)}
+                  className="liquid-glass-pill inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold min-h-[40px]"
+                >
+                  Open Task <ArrowRight className="h-3.5 w-3.5" />
+                </button>
+                {activeNbt.pinId && onShowOnMap && (
+                  <button
+                    onClick={() => onShowOnMap(activeNbt.pinId!)}
+                    className="liquid-glass-pill inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold min-h-[40px]"
+                  >
+                    <MapIcon className="h-3.5 w-3.5" /> Show on Map
+                  </button>
+                )}
+                <button
+                  onClick={() => onNavigate('play')}
+                  className="liquid-glass-pill inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold min-h-[40px] ml-auto"
+                >
+                  Play Mode
+                </button>
+              </div>
+            </div>
+
+            <div className="liquid-glass-card rounded-2xl p-5 space-y-3">
+              <div className="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[var(--accent-secondary-ink)]">
+                Pace &amp; Almost There
+              </div>
+              {paceStats ? (
+                <div className="grid grid-cols-2 gap-2 text-xs">
+                  <div className="hud-well rounded-xl p-2.5">
+                    <div className="text-[10px] text-[var(--text-muted)]">Weekly Pace</div>
+                    <div className="font-bold tabular-nums">{paceStats.pctPerWeek.toFixed(1)}% / wk</div>
+                  </div>
+                  <div className="hud-well rounded-xl p-2.5">
+                    <div className="text-[10px] text-[var(--text-muted)]">Platinum ETA</div>
+                    <div className="font-bold truncate">{paceStats.etaDate ?? 'Keep going!'}</div>
+                  </div>
+                </div>
+              ) : (
+                <p className="text-[11px] text-[var(--text-muted)]">
+                  Log a couple sessions to unlock your weekly pace &amp; Platinum ETA forecast.
+                </p>
+              )}
+              {almostThereTrophies.length > 0 && (
+                <div className="space-y-1.5 pt-1">
+                  <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                    Almost There Trophies
+                  </div>
+                  {almostThereTrophies.map(({ trophy, cur, target, left }) => (
+                    <button
+                      key={trophy.id}
+                      onClick={() => onJumpToTrophy(trophy.id)}
+                      className="w-full flex items-center justify-between gap-2 rounded-lg bg-[var(--bg-surface-subtle)] px-2.5 py-1.5 text-left text-[11px] hover:opacity-90 transition"
+                    >
+                      <span className="font-semibold truncate">{trophy.name}</span>
+                      <span className="font-mono tabular-nums text-[var(--accent-primary-ink)] shrink-0">
+                        {cur}/{target} ({left} left)
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          </section>
+        </ScrollReveal>
+      )}
 
       {/* Hero Trio — Strictly Separate Progress Measurements */}
       <ScrollReveal>

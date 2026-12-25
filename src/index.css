@@ -1606,3 +1606,161 @@
   pointer-events: none;
   transition: opacity 0.2s ease;
 }
+
+/* ==========================================================================
+ * PHASE 3–4: APPLE-GRADE LIQUID GLASS SYSTEM, ACCESSIBILITY & iOS PWA FIXES
+ * ========================================================================== */
+:root {
+  --glass-bg: rgba(255, 255, 255, 0.72);
+  --glass-bg-strong: rgba(255, 255, 255, 0.86);
+  --glass-border: rgba(255, 255, 255, 0.58);
+  --glass-specular: inset 0 1px 0 0 rgba(255, 255, 255, 0.72);
+  --glass-blur: blur(22px) saturate(165%);
+  --glass-shadow: 0 10px 32px -12px rgba(15, 23, 42, 0.16), var(--glass-specular);
+  --spring-ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.dark {
+  --glass-bg: rgba(15, 20, 32, 0.66);
+  --glass-bg-strong: rgba(15, 20, 32, 0.84);
+  --glass-border: rgba(255, 255, 255, 0.12);
+  --glass-specular: inset 0 1px 0 0 rgba(255, 255, 255, 0.14);
+  --glass-blur: blur(24px) saturate(175%);
+  --glass-shadow: 0 14px 40px -14px rgba(0, 0, 0, 0.65), var(--glass-specular);
+}
+
+.liquid-glass-card {
+  background: var(--glass-bg);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow);
+  transition: transform 0.24s var(--spring-ease), box-shadow 0.24s var(--spring-ease), border-color 0.2s ease;
+}
+
+.liquid-glass-pill {
+  background: var(--glass-bg-strong);
+  backdrop-filter: blur(18px) saturate(160%);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  border: 1px solid var(--glass-border);
+  box-shadow: 0 4px 16px -6px rgba(15, 23, 42, 0.18), var(--glass-specular);
+  transition: transform 0.18s var(--spring-ease), background-color 0.18s ease, border-color 0.18s ease;
+}
+
+.liquid-glass-sheet {
+  background: var(--glass-bg-strong);
+  backdrop-filter: blur(28px) saturate(185%);
+  -webkit-backdrop-filter: blur(28px) saturate(185%);
+  border-top: 1px solid var(--glass-border);
+  box-shadow: 0 -16px 48px -12px rgba(0, 0, 0, 0.35), var(--glass-specular);
+}
+
+/* Reduced transparency (manual toggle + OS preference) */
+:root[data-reduced-transparency="true"] .liquid-glass-card,
+:root[data-reduced-transparency="true"] .liquid-glass-pill,
+:root[data-reduced-transparency="true"] .liquid-glass-sheet,
+:root[data-reduced-transparency="true"] .hud-panel,
+:root[data-reduced-transparency="true"] .hud-panel-strong {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  background: var(--bg-surface-strong) !important;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .liquid-glass-card,
+  .liquid-glass-pill,
+  .liquid-glass-sheet {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    background: var(--bg-surface-strong) !important;
+  }
+}
+
+/* Independent Font Size Scale (S / M / L) */
+:root[data-font-size="sm"] {
+  font-size: 14.5px;
+}
+:root[data-font-size="md"] {
+  font-size: 16px;
+}
+:root[data-font-size="lg"] {
+  font-size: 17.5px;
+}
+
+/* High-Contrast Accessibility Variant */
+:root[data-high-contrast="true"] {
+  --border-hairline: rgba(15, 23, 42, 0.42);
+  --border-strong: #000000;
+  --text-secondary: #1e293b;
+  --text-muted: #334155;
+}
+:root[data-high-contrast="true"].dark {
+  --border-hairline: rgba(255, 255, 255, 0.36);
+  --border-strong: #ffffff;
+  --text-secondary: #f1f5f9;
+  --text-muted: #cbd5e1;
+}
+
+/* Focus-visible keyboard accessibility ring */
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--cp-cyan);
+  outline-offset: 2px;
+}
+
+/* iOS Home Screen Standalone PWA & Touch Ergonomics */
+html,
+body {
+  min-height: 100vh;
+  min-height: 100dvh;
+  overscroll-behavior-y: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+button,
+a,
+[role="button"] {
+  touch-action: manipulation;
+}
+
+.leaflet-container {
+  touch-action: none !important;
+}
+
+.pwa-scroll-contain {
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Spring Sheet & Micro-interaction Motion */
+@keyframes glassSheetIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 28px, 0) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.glass-sheet-in {
+  animation: glassSheetIn 0.28s var(--spring-ease) both;
+}
+
+/* Play Mode oversized thumb target polish */
+.play-target {
+  min-height: 56px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .glass-sheet-in,
+  .liquid-glass-card,
+  .liquid-glass-pill {
+    animation: none !important;
+    transition: none !important;
+  }
+}
