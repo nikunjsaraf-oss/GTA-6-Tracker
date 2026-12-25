@@ -27,8 +27,8 @@ export const LEONIDA_COUNTIES: CountyDef[] = [
     color: '#0ea5e9',
     polygon: [
       [200, 560],
-      [345, 550],
-      [425, 585],
+      [345, 540],
+      [425, 540],
       [515, 605],
       [515, 780],
       [200, 780],
