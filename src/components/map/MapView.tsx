@@ -303,11 +303,6 @@ export function MapView({
     return counts;
   }, [allPins]);
 
-  const yogaCount = useMemo(
-    () => allPins.filter((p) => p.category === 'yoga').length,
-    [allPins]
-  );
-
   // Dynamic Route Computation
   const { ordered: routeOrderedPins, totalMiles: routeTotalMiles } = useMemo(() => {
     if (routePresetIds) {
@@ -1223,43 +1218,22 @@ export function MapView({
           </button>
         )}
 
-        {/* Phase 5: County Filter & Quick Preset Chip Rail (§8.6 / §8.7) */}
+        {/* County Filter Chip Rail (§8.7) */}
         <div
           className="absolute bottom-[68px] inset-x-2.5 z-[455] flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 pointer-events-auto"
-          aria-label="Map quick filters and county picker"
+          aria-label="Map county filter"
         >
           <button
             onClick={() => {
-              setActiveCategories(ALL_CATEGORIES);
               setActiveCounty('all');
             }}
             className={`shrink-0 rounded-full px-3 py-1.5 text-[11px] font-semibold border backdrop-blur-xl transition ${
-              activeCounty === 'all' && activeCategories.length === ALL_CATEGORIES.length
+              activeCounty === 'all'
                 ? 'bg-[var(--accent-primary-btn)] text-[var(--accent-on-primary)] border-transparent'
                 : 'bg-[#12151f]/88 text-slate-100 border-white/15 hover:bg-white/15'
             }`}
           >
             All ({allPins.length})
-          </button>
-          <button
-            onClick={() => setActiveCategories(['yoga'])}
-            className={`shrink-0 rounded-full px-3 py-1.5 text-[11px] font-semibold border backdrop-blur-xl transition ${
-              activeCategories.length === 1 && activeCategories[0] === 'yoga'
-                ? 'bg-emerald-500 text-white border-transparent'
-                : 'bg-[#12151f]/88 text-emerald-200 border-emerald-400/35 hover:bg-emerald-500/20'
-            }`}
-          >
-            🧘 Yoga ({yogaCount})
-          </button>
-          <button
-            onClick={() => setActiveCategories(['waink', 'flamingo', 'card', 'underwater', 'collectible', 'stunt'])}
-            className={`shrink-0 rounded-full px-3 py-1.5 text-[11px] font-semibold border backdrop-blur-xl transition ${
-              activeCategories.length === 6 && activeCategories.includes('waink')
-                ? 'bg-sky-500 text-white border-transparent'
-                : 'bg-[#12151f]/88 text-sky-200 border-sky-400/35 hover:bg-sky-500/20'
-            }`}
-          >
-            Collectibles
           </button>
           <div className="h-4 w-px bg-white/20 shrink-0 mx-0.5" />
           {LEONIDA_COUNTIES.map((c) => {
