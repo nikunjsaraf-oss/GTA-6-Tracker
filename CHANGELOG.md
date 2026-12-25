@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased — 2026-12-25
+- Map data: 505 → 9,011 pins (collectibles + remaining categories, CC BY 4.0 open data).
+- Fix: land pins rendering in water (overlap spiral/cluster centroid), clearRect E2E flake.
+- Dependabot: setup-node/checkout v7, lucide-react 1.95, vite 8.4.5.
+- Production checklist: .nvmrc Node 22, README counts, SBOM refresh, owner actions doc.
+
 ## 1.2.0 — 2026-12-25
 - Testing: vitest+coverage, Playwright E2E+axe in CI, rules-static gate, benchmarks.
 - Security/legal: Terms of Use added, SBOM script, Dependabot, security audit pack,
