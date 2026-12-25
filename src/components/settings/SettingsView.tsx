@@ -13,7 +13,7 @@
  *     - Creator attribution (Nikunj Saraf · Instagram & GitHub).
  * ============================================================================
  */
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Check,
   Download,
@@ -25,6 +25,7 @@ import {
   RefreshCw,
   RotateCcw,
   Sun,
+  Trash2,
   Undo2,
   Upload,
   Volume2,
@@ -53,7 +54,6 @@ import type { User } from 'firebase/auth';
 
 interface SettingsViewProps {
   state: TrackerState;
-  storageError: string | null;
   canUndo: boolean;
   onUndo: () => void;
   onUpdateSettings: (patch: Partial<TrackerState['settings']>) => void;
@@ -74,7 +74,6 @@ interface SettingsViewProps {
 
 export function SettingsView({
   state,
-  storageError,
   canUndo,
   onUndo,
   onUpdateSettings,
@@ -94,7 +93,41 @@ export function SettingsView({
 }: SettingsViewProps) {
   const fileRef = useRef<HTMLInputElement>(null);
   const [themeFilter, setThemeFilter] = useState<'All' | VisualThemeMeta['group']>('All');
+  const [tileCacheStats, setTileCacheStats] = useState<{ count: number; max: number } | null>(null);
   const [resetTarget, setResetTarget] = useState<'checklist' | 'trophies' | 'journal' | 'all' | null>(null);
+
+  useEffect(() => {
+    const sw = navigator.serviceWorker?.controller;
+    if (!sw) return;
+    const ch = new MessageChannel();
+    ch.port1.onmessage = (e) => {
+      if (e.data?.ok && typeof e.data.count === 'number') {
+        setTileCacheStats({ count: e.data.count, max: e.data.max ?? 2500 });
+      }
+    };
+    sw.postMessage({ type: 'GET_TILE_CACHE_STATS' }, [ch.port2]);
+  }, []);
+
+  const handleClearTileCache = async () => {
+    try {
+      const sw = navigator.serviceWorker?.controller;
+      if (sw) {
+        await new Promise<void>((resolve) => {
+          const ch = new MessageChannel();
+          ch.port1.onmessage = () => resolve();
+          sw.postMessage({ type: 'CLEAR_TILE_CACHE' }, [ch.port2]);
+          window.setTimeout(resolve, 600);
+        });
+      }
+      if ('caches' in window) {
+        await caches.delete('gta6-tiles-v1');
+      }
+      setTileCacheStats({ count: 0, max: tileCacheStats?.max ?? 2500 });
+      onNotify('Map cache cleared', 'Cached map tiles were removed safely. Your progress is untouched.', 'info');
+    } catch {
+      onNotify('Could not clear cache', 'Please try again.', 'warning');
+    }
+  };
   const activeVisualTheme: VisualThemeId = state.settings.visualTheme ?? DEFAULT_VISUAL_THEME;
   const activeThemeMeta = VISUAL_THEME_MAP[activeVisualTheme] ?? VISUAL_THEMES[0];
   const isDarkActive =
@@ -485,8 +518,8 @@ ${remainingTrophies
               </p>
             </div>
           </div>
-          <GlassBadge tone={storageError ? 'danger' : 'success'}>
-            {storageError ? 'Storage Issue' : `Saved · ${formatDateTime(state.lastSavedAt)}`}
+          <GlassBadge tone={cloudError ? 'danger' : 'success'}>
+            {cloudError ? 'Sync Issue' : `Saved · ${formatDateTime(state.lastSavedAt)}`}
           </GlassBadge>
         </div>
 
@@ -542,6 +575,14 @@ ${remainingTrophies
           >
             <Printer className="h-3.5 w-3.5" />
             Print Remaining (PDF)
+          </button>
+
+          <button
+            onClick={() => void handleClearTileCache()}
+            className="hud-btn inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold text-[var(--text-secondary)]"
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+            Clear Map Cache{tileCacheStats ? ` (${tileCacheStats.count}/${tileCacheStats.max})` : ''}
           </button>
         </div>
 

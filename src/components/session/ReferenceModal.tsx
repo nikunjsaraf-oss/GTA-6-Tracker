@@ -80,6 +80,7 @@ export function ReferenceModal({
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
               {[
                 ['⌘K / Ctrl+K', 'Global Search'],
+                ['⌘Z / Ctrl+Z', 'Undo Last Action'],
                 ['D', 'Dashboard'],
                 ['1', 'Story 100%'],
                 ['2', 'Trophies'],

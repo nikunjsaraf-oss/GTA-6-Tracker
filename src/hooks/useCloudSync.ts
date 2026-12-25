@@ -1,18 +1,18 @@
 /*
  * ============================================================================
- * FILE: src/hooks/useCloudSync.ts — Automatic Instant Cloud Sync Manager
+ * FILE: src/hooks/useCloudSync.ts — Cloud Sync Manager + Safe Guest Merge
  * ============================================================================
  * In plain English:
- *   Whenever you are signed in with Google, this background helper keeps your
- *   device and your cloud save matching automatically:
- *     - As soon as you sign in, it loads your cloud save immediately (cloud is
- *       always the single source of truth — no confusing conflict popups).
- *     - Every time you check off a task, unlock a trophy, or write a note, it
- *       sends the update to Firebase right away (and queues rapid clicks in
- *       order so nothing gets dropped or saved out of sequence).
- *     - If you sign out or switch to a different Google account, it clears the
- *       previous person's progress from memory right away so data never leaks
- *       into another account.
+ *   - Signed-out guests keep all progress durably in localStorage (no data loss
+ *     on reload).
+ *   - When signing in with Google:
+ *       1. If cloud is empty and guest has progress -> uploads guest progress.
+ *       2. If both cloud and guest have different progress -> pauses auto-push
+ *          and opens the Merge Conflict prompt (Merge Both / Cloud / Guest).
+ *       3. Otherwise -> hydrates directly from cloud.
+ *   - When signed in, every edit pushes immediately with serialized queuing.
+ *   - On sign-out or account switch, wipes the previous account's SWR mirror
+ *     immediately so data never leaks into another account.
  * ============================================================================
  */
 import type { User } from 'firebase/auth';
@@ -27,7 +27,19 @@ import {
   watchAuthState,
 } from '../lib/firebase';
 import type { TrackerState } from '../types';
+import {
+  clearGuestState,
+  hasMeaningfulProgress,
+  readGuestState,
+} from '../utils/guestStorage';
+import {
+  mergeTrackerStates,
+  statesHaveProgressDiff,
+  summarizeState,
+  type StateSummary,
+} from '../utils/merge';
 import { clearSwrCache, writeSwrCache } from '../utils/swrCache';
+import type { MergeResolution } from '../components/common/MergeConflictModal';
 
 export type CloudSyncStatus =
   | 'signed_out'
@@ -36,6 +48,13 @@ export type CloudSyncStatus =
   | 'synced'
   | 'offline'
   | 'error';
+
+export interface MergeConflict {
+  cloud: TrackerState;
+  guest: TrackerState;
+  cloudSummary: StateSummary;
+  guestSummary: StateSummary;
+}
 
 function friendlyAuthError(err: unknown): string {
   const code = (err as { code?: string })?.code ?? '';
@@ -50,11 +69,13 @@ export function useCloudSync({
   state,
   onApplyCloudState,
   onResetSessionState,
+  onSetGuestMode,
   onNotify,
 }: {
   state: TrackerState;
   onApplyCloudState: (incoming: TrackerState) => void;
   onResetSessionState: () => void;
+  onSetGuestMode: (enabled: boolean) => void;
   onNotify: (title: string, detail?: string, tone?: 'info' | 'success' | 'warning') => void;
 }) {
   const [user, setUser] = useState<User | null>(null);
@@ -63,6 +84,7 @@ export function useCloudSync({
   const [status, setStatus] = useState<CloudSyncStatus>('connecting');
   const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [mergeConflict, setMergeConflict] = useState<MergeConflict | null>(null);
   const [isOnline, setIsOnline] = useState(() =>
     typeof navigator !== 'undefined' ? navigator.onLine : true
   );
@@ -71,6 +93,7 @@ export function useCloudSync({
   stateRef.current = state;
 
   const initialHydratedRef = useRef(false);
+  const pendingMergeRef = useRef(false);
   const lastPushedSavedAtRef = useRef<string | null>(null);
   const lastAppliedCloudSavedAtRef = useRef<string | null>(null);
   const pushInFlightRef = useRef(false);
@@ -86,7 +109,7 @@ export function useCloudSync({
     const onOnline = () => {
       setIsOnline(true);
       const u = userRef.current;
-      if (u && initialHydratedRef.current) {
+      if (u && initialHydratedRef.current && !pendingMergeRef.current) {
         setStatus('syncing');
       }
     };
@@ -102,7 +125,7 @@ export function useCloudSync({
     };
   }, []);
 
-  // Watch Firebase Auth session
+  // Watch Firebase Auth session (NEVER wipe guest progress on signed-out boot!)
   useEffect(() => {
     let unsub: (() => void) | undefined;
     try {
@@ -110,13 +133,17 @@ export function useCloudSync({
         const prevUid = lastUidRef.current;
         const nextUid = u?.uid ?? null;
         if (prevUid !== null && prevUid !== nextUid) {
-          // Wipe previous user's in-memory progress and SWR mirror on sign-out or account switch
+          // Account switch or sign-out: wipe previous user's SWR mirror so data never leaks
           clearSwrCache(prevUid);
-          onResetSessionState();
+          setMergeConflict(null);
+          pendingMergeRef.current = false;
+          if (nextUid === null) {
+            onResetSessionState();
+          }
         } else if (nextUid === null) {
-          // Signed out on boot: clear any stale SWR mirror immediately
+          // Signed-out boot: keep durable local guest save intact; only clear stale SWR mirror
           clearSwrCache();
-          onResetSessionState();
+          onSetGuestMode(true);
         }
         lastUidRef.current = nextUid;
         setUser(u);
@@ -131,6 +158,7 @@ export function useCloudSync({
           setErrorMsg(null);
           setStatus('signed_out');
         } else {
+          onSetGuestMode(false);
           setCloudHydrated(false);
           setStatus(navigator.onLine ? 'connecting' : 'offline');
         }
@@ -140,7 +168,7 @@ export function useCloudSync({
       setStatus('error');
     }
     return () => unsub?.();
-  }, [onResetSessionState]);
+  }, [onResetSessionState, onSetGuestMode]);
 
   // Instant queued cloud push helper (serializes rapid clicks so nothing is dropped or out-of-order)
   const doPush = useCallback(async (u: User, targetState: TrackerState) => {
@@ -176,7 +204,7 @@ export function useCloudSync({
     }
   }, []);
 
-  // Subscribe to real-time cloud updates when signed in (Cloud is always the source of truth)
+  // Subscribe to real-time cloud updates when signed in
   useEffect(() => {
     if (!user) return;
     initialHydratedRef.current = false;
@@ -186,14 +214,39 @@ export function useCloudSync({
       (cloud) => {
         const local = stateRef.current;
 
-        // First snapshot after sign-in: always hydrate from cloud if a cloud save exists
+        // First snapshot after sign-in: check for local guest progress before overwriting
         if (!initialHydratedRef.current) {
           initialHydratedRef.current = true;
-          setCloudHydrated(true);
+          const guest = readGuestState();
+          const guestHasData = guest !== null && hasMeaningfulProgress(guest);
+
           if (!cloud) {
-            void doPush(user, local);
+            setCloudHydrated(true);
+            const seed = guestHasData ? guest! : local;
+            clearGuestState();
+            void doPush(user, seed);
+            if (guestHasData) {
+              onApplyCloudState(seed);
+              onNotify('Guest progress synced', 'Your local progress is now backed up to Google Cloud.', 'success');
+            }
             return;
           }
+
+          if (guestHasData && guest && statesHaveProgressDiff(cloud.state, guest)) {
+            pendingMergeRef.current = true;
+            setCloudHydrated(true);
+            setMergeConflict({
+              cloud: cloud.state,
+              guest,
+              cloudSummary: summarizeState(cloud.state),
+              guestSummary: summarizeState(guest),
+            });
+            setStatus('synced');
+            return;
+          }
+
+          clearGuestState();
+          setCloudHydrated(true);
           lastAppliedCloudSavedAtRef.current = cloud.summary.savedAt;
           writeSwrCache(user.uid, cloud.state);
           if (cloud.summary.savedAt !== local.lastSavedAt) {
@@ -205,8 +258,7 @@ export function useCloudSync({
         }
 
         // Subsequent live snapshots from another device
-        if (!cloud) return;
-        // If this tab has unsynced offline edits, let the pending push win instead of overwriting them.
+        if (!cloud || pendingMergeRef.current) return;
         if (dirtyOfflineRef.current) return;
         if (
           cloud.summary.savedAt === lastPushedSavedAtRef.current ||
@@ -239,9 +291,46 @@ export function useCloudSync({
     return () => unsub();
   }, [user, doPush, onApplyCloudState, onNotify]);
 
+  // Resolve guest vs cloud conflict safely
+  const resolveMergeConflict = useCallback(
+    async (choice: MergeResolution) => {
+      const u = userRef.current;
+      const conflict = mergeConflict;
+      if (!u || !conflict) return;
+
+      const resolved =
+        choice === 'merge'
+          ? mergeTrackerStates(conflict.cloud, conflict.guest)
+          : choice === 'guest'
+            ? { ...conflict.guest, lastSavedAt: new Date().toISOString() }
+            : conflict.cloud;
+
+      pendingMergeRef.current = false;
+      setMergeConflict(null);
+      clearGuestState();
+      onApplyCloudState(resolved);
+
+      if (choice === 'cloud') {
+        lastAppliedCloudSavedAtRef.current = conflict.cloud.lastSavedAt;
+        writeSwrCache(u.uid, conflict.cloud);
+        setLastSyncedAt(new Date().toISOString());
+        setStatus('synced');
+        onNotify('Kept cloud save', 'Loaded your existing Google cloud progress.', 'info');
+      } else {
+        await doPush(u, resolved);
+        onNotify(
+          choice === 'merge' ? 'Progress merged' : 'Kept local progress',
+          'Synced safely to your Google cloud account.',
+          'success'
+        );
+      }
+    },
+    [mergeConflict, doPush, onApplyCloudState, onNotify]
+  );
+
   // Instant cloud sync whenever state changes while signed in & hydrated
   useEffect(() => {
-    if (!user || !initialHydratedRef.current) return;
+    if (!user || !initialHydratedRef.current || pendingMergeRef.current) return;
     if (state.lastSavedAt === lastAppliedCloudSavedAtRef.current) return;
     if (state.lastSavedAt === lastPushedSavedAtRef.current) return;
 
@@ -275,7 +364,7 @@ export function useCloudSync({
     try {
       await signOutGoogle();
       onResetSessionState();
-      onNotify('Signed out', 'Session cleared. Sign back in with Google to resume cloud sync.', 'info');
+      onNotify('Signed out', 'Cloud mirror cleared. Future edits save locally as guest.', 'info');
     } catch (err) {
       onNotify('Sign-out failed', friendlyAuthError(err), 'warning');
     }
@@ -283,7 +372,7 @@ export function useCloudSync({
 
   const syncNow = useCallback(async () => {
     const u = userRef.current;
-    if (!u) return;
+    if (!u || pendingMergeRef.current) return;
     if (!navigator.onLine) {
       setStatus('offline');
       onNotify('Offline', 'Reconnect to sync with your Google account.', 'warning');
@@ -336,10 +425,12 @@ export function useCloudSync({
     status,
     lastSyncedAt,
     errorMsg,
+    mergeConflict,
     isOnline,
     signIn,
     signOut,
     syncNow,
+    resolveMergeConflict,
     deleteCloudCopy,
   };
 }

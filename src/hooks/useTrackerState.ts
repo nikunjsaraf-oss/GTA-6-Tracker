@@ -35,10 +35,16 @@ import type {
 import { computeAnalytics, PLATINUM_TROPHY_ID } from '../utils/progress';
 import {
   createInitialState,
+  sanitizeAndMergeState,
   sanitizeCustomPins,
   sanitizePinOverrides,
   STORAGE_KEY,
 } from '../utils/storage';
+import {
+  clearGuestState,
+  readGuestState,
+  writeGuestState,
+} from '../utils/guestStorage';
 import { clearSwrCache, readSwrCache } from '../utils/swrCache';
 import { applyChecklistToTrophySync } from '../utils/sync';
 import { playSfx, setSfxEnabled } from '../utils/sfx';
@@ -70,15 +76,34 @@ function pushHistory(
 
 export function useTrackerState() {
   const initialSwrRef = useRef<{ uid: string; state: TrackerState } | null>(null);
-  if (initialSwrRef.current === null) {
-    // Load the read-only cloud mirror once on boot so returning users never see a 0% flash.
+  const initialGuestRef = useRef<TrackerState | null>(null);
+  if (initialSwrRef.current === null && initialGuestRef.current === null) {
+    // Load SWR mirror (signed-in returning user) or durable guest save on boot so reloads never flash 0%.
     initialSwrRef.current = readSwrCache();
+    if (!initialSwrRef.current) {
+      initialGuestRef.current = readGuestState();
+      if (!initialGuestRef.current && typeof window !== 'undefined') {
+        // One-time safe migration from legacy STORAGE_KEY so older saves are never discarded.
+        try {
+          const legacyRaw = window.localStorage.getItem(STORAGE_KEY);
+          if (legacyRaw) {
+            const migrated = sanitizeAndMergeState(JSON.parse(legacyRaw));
+            initialGuestRef.current = migrated;
+            writeGuestState(migrated);
+            window.localStorage.removeItem(STORAGE_KEY);
+          }
+        } catch {
+          // Ignore unreadable legacy payload
+        }
+      }
+    }
   }
   const [hasSwrCache, setHasSwrCache] = useState<boolean>(() => initialSwrRef.current !== null);
   const [state, setState] = useState<TrackerState>(
-    () => initialSwrRef.current?.state ?? createInitialState()
+    () => initialSwrRef.current?.state ?? initialGuestRef.current ?? createInitialState()
   );
-  const [storageError] = useState<string | null>(null);
+  const isGuestModeRef = useRef<boolean>(initialSwrRef.current === null);
+  const [guestStorageError, setGuestStorageError] = useState<string | null>(null);
   const [toasts, setToasts] = useState<ToastNotice[]>([]);
   const [celebration, setCelebration] = useState<{ title: string; subtitle: string } | null>(null);
   const [canUndo, setCanUndo] = useState(false);
@@ -146,14 +171,12 @@ export function useTrackerState() {
     setSfxEnabled(state.settings.soundEnabled !== false);
   }, [state.settings.soundEnabled]);
 
-  // Clear any legacy local save key so cloud remains the single source of truth
+  // Persist guest edits locally whenever signed out so reloads never lose progress.
   useEffect(() => {
-    try {
-      window.localStorage.removeItem(STORAGE_KEY);
-    } catch {
-      // ignore storage access errors
-    }
-  }, []);
+    if (!isGuestModeRef.current) return;
+    const err = writeGuestState(state);
+    setGuestStorageError(err);
+  }, [state]);
 
   // Apply light/dark mode class, visual theme data-attribute, and browser theme-color meta tag
   useEffect(() => {
@@ -242,8 +265,12 @@ export function useTrackerState() {
       playSfx(unlocked ? 'complete' : 'toggleOff');
 
       let platPopped = false;
+      let prevSnapshot: TrackerState | null = null;
+      let wasUnlocked = false;
       setState((prev) => {
         const current = prev.trophies[trophyId];
+        wasUnlocked = Boolean(current.unlocked);
+        if (!unlocked && wasUnlocked) prevSnapshot = prev;
         const now = new Date().toISOString();
         const nextTrophies = {
           ...prev.trophies,
@@ -268,16 +295,19 @@ export function useTrackerState() {
           history: nextHistory,
         });
         platPopped = platinumJustUnlocked;
-        return next;
+        return recordProgressPoint(next);
       });
 
       if (platPopped) {
         triggerCelebration('PLATINUM ACHIEVED!', 'Vice Got a Price! — Every single GTA VI PS5 trophy is yours.');
       } else if (unlocked) {
         notify('Trophy Unlocked', meta.name, 'success');
+      } else if (prevSnapshot) {
+        stashUndo(prevSnapshot);
+        notify('Trophy unmarked', meta.name, 'info', { label: 'Undo', onClick: undoLastAction });
       }
     },
-    [notify, triggerCelebration]
+    [notify, triggerCelebration, stashUndo, undoLastAction]
   );
 
   const setTrophyStatus = useCallback(
@@ -287,8 +317,10 @@ export function useTrackerState() {
       if (!meta) return;
 
       let platPopped = false;
+      let prevSnapshot: TrackerState | null = null;
       setState((prev) => {
         const current = prev.trophies[trophyId];
+        if (current.unlocked && status !== 'completed') prevSnapshot = prev;
         const now = new Date().toISOString();
         const unlocked = status === 'completed';
         const nextTrophies = {
@@ -314,13 +346,16 @@ export function useTrackerState() {
           history: nextHistory,
         });
         platPopped = platinumJustUnlocked;
-        return next;
+        return recordProgressPoint(next);
       });
       if (platPopped) {
         triggerCelebration('PLATINUM ACHIEVED!', 'Vice Got a Price! — You are officially a Leonida Legend.');
+      } else if (prevSnapshot) {
+        stashUndo(prevSnapshot);
+        notify('Trophy status changed', meta.name, 'info', { label: 'Undo', onClick: undoLastAction });
       }
     },
-    [triggerCelebration]
+    [triggerCelebration, stashUndo, undoLastAction, notify]
   );
 
   const toggleTrophySubItem = useCallback(
@@ -420,6 +455,8 @@ export function useTrackerState() {
       const nowComplete = clamped >= meta.requiredCount;
 
       let becameComplete = false;
+      let becameIncomplete = false;
+      let prevSnapshot: TrackerState | null = null;
       let hit100 = false;
       let syncedNames: string[] = [];
       let platPopped = false;
@@ -428,6 +465,8 @@ export function useTrackerState() {
         const current = prev.checklist[itemId];
         const wasComplete = current.completed;
         becameComplete = nowComplete && !wasComplete;
+        becameIncomplete = !nowComplete && wasComplete;
+        if (becameIncomplete) prevSnapshot = prev;
         playSfx(becameComplete ? 'complete' : clamped === 0 && wasComplete ? 'toggleOff' : 'increment');
         const now = new Date().toISOString();
 
@@ -442,7 +481,7 @@ export function useTrackerState() {
         };
 
         let nextHistory =
-          becameComplete || (!nowComplete && wasComplete)
+          becameComplete || becameIncomplete
             ? pushHistory(prev.history, {
                 type: 'checklist',
                 targetId: itemId,
@@ -487,7 +526,7 @@ export function useTrackerState() {
             });
           }
         }
-        return nextState;
+        return recordProgressPoint(nextState);
       });
 
       if (platPopped) {
@@ -498,9 +537,12 @@ export function useTrackerState() {
         notify(`Auto-synced ${syncedNames.length} trophy`, syncedNames.join(', '), 'milestone');
       } else if (becameComplete) {
         notify('Requirement Complete', meta.name, 'success');
+      } else if (becameIncomplete && prevSnapshot) {
+        stashUndo(prevSnapshot);
+        notify('Unchecked', meta.name, 'info', { label: 'Undo', onClick: undoLastAction });
       }
     },
-    [notify, triggerCelebration]
+    [notify, triggerCelebration, stashUndo, undoLastAction]
   );
 
   const toggleChecklistComplete = useCallback(
@@ -749,7 +791,12 @@ export function useTrackerState() {
 
   const deleteCustomPin = useCallback(
     (pinId: string) => {
+      let removedTitle: string | undefined;
       setState((prev) => {
+        const target = prev.customPins.find((p) => p.id === pinId);
+        if (!target) return prev;
+        removedTitle = target.title;
+        stashUndo(prev);
         const nextOverrides = { ...prev.pinOverrides };
         delete nextOverrides[pinId];
         return {
@@ -759,9 +806,12 @@ export function useTrackerState() {
           pinOverrides: nextOverrides,
         };
       });
-      notify('Pin removed', undefined, 'info');
+      notify('Pin removed', removedTitle, 'info', {
+        label: 'Undo',
+        onClick: undoLastAction,
+      });
     },
-    [notify]
+    [notify, stashUndo, undoLastAction]
   );
 
   const clearAllCustomPins = useCallback(() => {
@@ -1037,13 +1087,27 @@ export function useTrackerState() {
     [notify]
   );
 
-  const deleteJournalEntry = useCallback((id: string) => {
-    setState((prev) => ({
-      ...prev,
-      lastSavedAt: new Date().toISOString(),
-      journal: prev.journal.filter((j) => j.id !== id),
-    }));
-  }, []);
+  const deleteJournalEntry = useCallback(
+    (id: string) => {
+      let removedTitle: string | undefined;
+      setState((prev) => {
+        const target = prev.journal.find((j) => j.id === id);
+        if (!target) return prev;
+        removedTitle = target.title;
+        stashUndo(prev);
+        return {
+          ...prev,
+          lastSavedAt: new Date().toISOString(),
+          journal: prev.journal.filter((j) => j.id !== id),
+        };
+      });
+      notify('Journal entry deleted', removedTitle, 'info', {
+        label: 'Undo',
+        onClick: undoLastAction,
+      });
+    },
+    [notify, stashUndo, undoLastAction]
+  );
 
   const updateSettings = useCallback(
     (patch: Partial<TrackerState['settings']>) => {
@@ -1091,6 +1155,8 @@ export function useTrackerState() {
 
   // Silent cloud-state apply (preserves incoming.lastSavedAt so it never triggers a push-back loop)
   const applyCloudState = useCallback((incoming: TrackerState) => {
+    isGuestModeRef.current = false;
+    setGuestStorageError(null);
     setHasSwrCache(true);
     setState(() => {
       let draft: TrackerState = {
@@ -1104,12 +1170,19 @@ export function useTrackerState() {
     });
   }, []);
 
+  const setGuestMode = useCallback((enabled: boolean) => {
+    isGuestModeRef.current = enabled;
+  }, []);
+
   const clearSessionState = useCallback(() => {
     clearSwrCache();
     setHasSwrCache(false);
+    isGuestModeRef.current = true;
     undoBufferRef.current = null;
     setCanUndo(false);
-    setState(createInitialState());
+    const fresh = createInitialState();
+    clearGuestState();
+    setState(fresh);
   }, []);
 
   const resetSection = useCallback(
@@ -1167,7 +1240,8 @@ export function useTrackerState() {
     state,
     hasSwrCache,
     analytics,
-    storageError,
+    guestStorageError,
+    setGuestMode,
     toasts,
     dismissToast,
     celebration,

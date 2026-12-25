@@ -70,7 +70,7 @@ interface AppShellProps {
   soundEnabled: boolean;
   onToggleSound: () => void;
   analytics: TrackerAnalytics;
-  storageError: string | null;
+  syncError: string | null;
   cloudUser: User | null;
   authReady: boolean;
   isHydrating: boolean;
@@ -121,7 +121,7 @@ export function AppShell({
   soundEnabled,
   onToggleSound,
   analytics,
-  storageError,
+  syncError,
   cloudUser,
   authReady,
   isHydrating,
@@ -551,7 +551,7 @@ export function AppShell({
             {authReady && !cloudUser && (
               <div className="mx-3.5 sm:mx-6 mb-2 flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-well)] border border-[var(--border-strong)] bg-[var(--accent-soft-primary)] px-3.5 py-2 text-xs text-[var(--accent-primary-ink)]">
                 <span className="font-mono text-[11px]">
-                  NOT SIGNED IN // Progress is session-only until you sign in with Google.
+                  GUEST MODE // Saved locally on this device. Sign in to sync across devices.
                 </span>
                 <button
                   onClick={onCloudSignIn}
@@ -562,9 +562,17 @@ export function AppShell({
               </div>
             )}
 
-            {storageError && (
-              <div className="mx-3.5 sm:mx-6 mb-2 rounded-xl border border-rose-500/30 bg-rose-500/12 px-3.5 py-2 text-xs text-rose-700 dark:text-rose-200">
-                {storageError}
+            {syncError && (
+              <div className="mx-3.5 sm:mx-6 mb-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-500/35 bg-rose-500/12 px-3.5 py-2 text-xs text-rose-700 dark:text-rose-200">
+                <span>{syncError}</span>
+                {cloudUser && (
+                  <button
+                    onClick={onCloudSyncNow}
+                    className="rounded-lg border border-rose-500/40 bg-rose-500/15 px-2.5 py-1 text-[11px] font-semibold hover:bg-rose-500/25 transition"
+                  >
+                    Retry Sync
+                  </button>
+                )}
               </div>
             )}
           </header>
