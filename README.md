@@ -1,106 +1,156 @@
 # GTA VI Tracker — Platinum & 100% Completion Companion
 
-A modern, open-source companion web app for tracking **GTA VI 100% Story Completion** and **all 55 PlayStation 5 trophies**, featuring an interactive Leonida map, **9 customizable visual themes**, instant Google/Firebase cloud sync with Stale-While-Revalidate instant reload, synthesized Web Audio HUD sound effects, and automated regression testing.
+A phone-first, unofficial fan web app for tracking **GTA VI 100% Story Completion** and **all 55 PlayStation 5 trophies**, with a clean interactive Leonida map, Fast 100% planner, and optional Google/Firebase cloud sync. Guest progress is saved locally; signing in syncs it across devices.
 
-**Live App:** https://gta-6-tracker.nikk22.workers.dev/ *(hosted on Cloudflare Workers)*  
+**Live app:** https://gta-6-tracker.nikk22.workers.dev/ *(Cloudflare Workers)*  
+**Version:** 1.2.0  
 **Creator:** Nikunj Saraf — [Instagram (@nikunj.saraf.22)](https://www.instagram.com/nikunj.saraf.22/) · [GitHub](https://github.com/nikunjsaraf-oss)
 
----
-
-## Key Features
-
-- **Story 100% Checklist (`35` Weighted Requirements)** — Weighted to match the actual in-game menu (`Story & Tasks 77%`, `Exploration & Activities 20%`, `Discovery 3%`), official menu sort order, numerical counters, and granular sub-trackers (Drone Race vans, Shooting Range venues, WAiNK categories).
-- **Platinum Trophy Tracker (`55` PS5 Trophies)** — Complete `1P / 2G / 6S / 46B` breakdown, Spoiler-Free blurring for hidden trophies, auto-sync from checklist progress, and automatic Platinum unlock when the other 54 trophies are earned.
-- **Interactive Leonida Map** — Crisp multi-resolution `z=0..5` tiles powered by `gtadb.org` (`CC BY 4.0`), **`15,032` pins** (GTA6Help `places.json` import — flamingos, cards, WAiNK, meteorites, ATMs, bus stops, food, fuel, transit, landmarks and more — merged with the previous dataset so found-ticks and checklist links survive; CC BY 4.0 open data, see `docs/pin-coordinate-diagnosis.md`), **7-county filter**, camera + filter persistence, single-canvas viewport-culled rendering, plain count clustering when 150+ pins are on screen, and Vault/Drone route loops.
-- **9 Complete Visual Themes + Apple-Grade Liquid Glass System** — Switch seamlessly in Settings between **Cyberpunk**, **GTA VI**, **Super Mario**, **Pixelated (8-Bit)**, **Synthwave**, **Terminal (CRT)**, **Professional**, **Standard**, and **Minimalistic**, plus a frosted-glass **Component Gallery**, **S/M/L text scaling**, **High Contrast**, and **Reduced Transparency** modes.
-- **One-Thumb Play Mode & Co-Pilot Dashboard** — Dedicated `>=56px` touch targets with wake-lock & Undo strip, **Next Best Thing** ROI hero card, **Almost There** trophies, Weekly Pace / Platinum ETA forecast, **1080×1920 PNG Share Card**, and **per-tab scroll position restoration**.
-- **Instant Firebase Cloud Sync + Durable Guest Safety** — Sign in once with Google to sync instantly across devices (with SWR instant reload cache and merge-conflict resolution when transitioning from Guest Mode).
-- **Fuzzy Trie `⌘K` Search & Mobile-First Navigation** — Typo-tolerant Trie + inverted index + bounded Levenshtein search with recent queries, animated mobile drawer, safe-area-aware bottom dock, and lazy-loaded route bundles.
-- **Security, Legal & Testing** — Bounded Service Worker tile cache (`max 2,500` tiles), strict CSP + `COOP` headers, RFC 9116 `/.well-known/security.txt`, versioned in-app **Legal & Policies** center, and **53 regression + 24 unit/fuzz/component + Playwright E2E/axe checks** (see `docs/security-audit.md`, `docs/release-runbook.md`, `CHANGELOG.md`) (see [`docs/dsa-benchmarks.md`](docs/dsa-benchmarks.md)).
-- **Complete Guides & Save Strategy** — Chronological Story 100% and Platinum walkthroughs, plus a 15-slot manual save plan.
-- **Backups, Print & SEO** — Validated JSON backup export/import, printable PDF summary of remaining requirements, Service Worker update notifications, Open Graph preview banner, `robots.txt`, `sitemap.xml`, and JSON-LD structured data.
+> Unofficial fan-made companion. Not affiliated with Rockstar Games or Take-Two Interactive.
 
 ---
 
-## Architecture Overview
+## Bottom tabs
+
+**Home · Fast · Play · 100% · Trophies · Map**
+
+More sections (Planner, Guides, Save Strategy, Journal, Design System, Legal, Settings) are in the menu.
+
+## Key features
+
+- **Story 100% checklist — 35 weighted requirements** matching the in-game menu weights (`Story & Tasks 77%`, `Exploration & Activities 20%`, `Discovery 3%`), with counters and sub-trackers (drone vans, shooting ranges, WAiNK, and more).
+- **Platinum trophy tracker — 55 PS5 trophies** (`1P / 2G / 6S / 46B`), spoiler-free blurring for hidden trophies, auto-sync from checklist progress, and automatic Platinum when the other 54 are earned.
+- **Fast 100%** — ranks remaining tasks by completion % per minute, with session plans (30m / 1h / 2h / 4h), county/category filters, and projected %/ETA.
+- **Play Mode** — one-thumb companion with large touch targets, wake-lock, and undo.
+- **Guides, Planner, Save Strategy, Journal** — walkthroughs, region cleanup planning, a 15-slot manual save plan, and session history/notes.
+- **Themes & accessibility** — 9 visual themes, text scaling, high contrast, and reduced-transparency options in Settings.
+- **Search** — global `⌘K` search across checklist, trophies, guides, and places.
+- **Backups** — validated JSON export/import, printable summary, and progress backup from the map View sheet.
+- **PWA** — installable on iPhone Home Screen with a solid status bar/header (no translucent blur band), safe-area padding, `dvh` layout, offline service worker, and update notifications. If an old Home Screen icon still shows the previous status-bar style, delete and re-add it once.
+
+---
+
+## Interactive Leonida map
+
+The map fills the space between the slim header (VI badge + title + menu) and the bottom tab bar, edge to edge. The only controls on the map surface are:
+
+- **Filters** (top left)
+- **View** (top right)
+- **Zoom + fullscreen** (right edge)
+- Small data credit (bottom left)
+
+### Pins and data
+
+- **15,005 pins** across **53 categories**, each with an original SVG glyph icon (no emoji markers, no third-party game artwork).
+- Pin data merges the **GTA6Help `places.json`** dataset (10,777 places; 5,147 marked `game_files` exact) with legacy pins so existing found ticks and checklist/trophy links survive. Records that are not game-files exact are labelled **Approximate** in the pin card.
+- Every pin was cross-checked on 2026-12-26 (conversion, county, duplicates, land/water plausibility): 4,432 correct, 7,796 approximate, 2,249 uncertain, 555 corrected (27 duplicates merged, 529 county fixes). See [`docs/pin-audit-summary.md`](docs/pin-audit-summary.md) and [`docs/pin-check-10.md`](docs/pin-check-10.md).
+- Map tiles are gtadb.org `z=0..5` tiles. Credit shown in-app: *gtadb.org · GTA6Help · CC BY 4.0* (full attribution in the View sheet).
+
+### Filters panel
+
+Slides in from the left (sidebar on desktop):
+
+- Search places/categories — tapping a result closes the panel, flies to the pin, and opens its card
+- County picker, **Hide found**, **Show all**, **Hide all**
+- Collapsible category groups; each row shows icon, name, found/total, on/off switch, and **Only** (solo that category)
+
+### View sheet
+
+- Found pins: **Dim / Tick / Hide**
+- Group nearby pins: **Auto** (plain count clusters only when 150+ pins are on screen) / **Off**
+- County and city names on/off, marker size/opacity, favourites, custom markers, measure/route tools, pin import/export
+- Reset map progress with a confirm step (found ticks are kept)
+- Full data attribution
+
+### Behaviour
+
+- **First visit:** safehouses only (5 pins) for a clean map. After that, your last filters and map position are restored.
+- Tap a pin for a compact card (name, category, county, Approximate badge where relevant, **Mark found**, favourite, prev/next in category). Tap the map to close.
+- Single-canvas, viewport-culled rendering keeps pan/pinch smooth even with all pins enabled. 44px+ tap targets, iPhone safe areas.
+
+---
+
+## Architecture
 
 ```text
 src/
 ├── components/
-│   ├── checklist/      # Story 100% checklist + granular sub-trackers
-│   ├── common/         # Shared HUD badges, modals, progress rings, scroll reveal
-│   ├── dashboard/      # Hero command center + SVG progress charts
-│   ├── guides/         # Story 100% & Platinum walkthrough guides
-│   ├── journal/        # Session journal, activity history, dual-credit items
-│   ├── layout/         # Navigation rail, command header, mobile drawer, Global Search (⌘K)
-│   ├── map/            # Leaflet map, filters panel, view sheet
-│   ├── missables/      # 15-slot manual save strategy & safeguard notes
-│   ├── planner/        # Post-story cleanup optimizer by region
-│   ├── session/        # Live session timer & Quick-Reference modal
-│   ├── settings/       # Cloud Sync card, 9-theme gallery, SFX test, backup/reset
-│   └── trophies/       # All 55 PS5 trophies with spoiler controls
-├── constants/          # Visual theme catalog (9 themes) & version/cache identifiers
-├── data/               # Structured static game data & gtadb-calibrated pins
-├── hooks/              # Tracker state engine & instant cloud sync hook
-├── lib/                # Firebase Auth & Cloud Firestore client wrapper
-├── types/              # TypeScript blueprints for all data structures
-└── utils/              # Progress math, auto-sync, sanitizer, SWR cache, formatters, SFX
+│   ├── checklist/   # Story 100% checklist + sub-trackers
+│   ├── dashboard/   # Home overview + charts
+│   ├── fast/        # Fast 100% ROI planner
+│   ├── gallery/     # Design system / component gallery
+│   ├── guides/      # Walkthrough guides
+│   ├── journal/     # Session journal & history
+│   ├── layout/      # App shell, slim header, bottom tab bar, global search
+│   ├── legal/       # Legal & policies
+│   ├── map/         # MapView (Filters/View) + original SVG category icons
+│   ├── missables/   # Save strategy
+│   ├── planner/     # Region cleanup planner
+│   ├── play/        # Play Mode
+│   ├── session/     # Session timer & quick reference
+│   ├── settings/    # Themes, sync, backups
+│   └── trophies/    # 55 PS5 trophies
+├── constants/       # Themes, version/cache identifiers
+├── data/            # Checklist, trophies, counties, generated pin datasets
+├── hooks/           # Tracker state + cloud sync
+├── lib/             # Firebase Auth / Firestore client
+├── types/           # TypeScript types
+└── utils/           # Progress math, storage, map pipeline, formatters
 public/
-├── _headers            # Cloudflare Workers security headers & edge cache rules
-├── apple-touch-icon.png # 180x180 iOS Home Screen icon
-├── icon-192.png        # 192x192 PWA icon
-├── icon-512.png        # 512x512 PWA splash icon
-├── og-image.jpg        # 1200x630 Open Graph / social preview banner
-├── robots.txt          # Search engine crawl directive
-├── sitemap.xml         # XML sitemap for Google Search Console & Bing
-└── sw.js               # Service Worker (map tile caching + update alerts)
+├── _headers               # Cloudflare security headers & cache rules
+├── manifest.webmanifest   # PWA manifest
+├── sw.js                  # Service worker (offline + tile cache + updates)
+├── map/gtadb/             # Map tiles + CC BY 4.0 licence
+├── og-image.jpg           # Social preview
+├── robots.txt / sitemap.xml
+└── icons (apple-touch, 192, 512, svg)
 tests/
-├── regression.ts       # 28 automated data, math, theme, security & stress tests
-└── run.mjs             # Zero-dependency Vite + Node test runner
-docs/
-├── qa-security-report.md
-└── infosec-audit-report.md
+├── regression.ts    # Data/math/security regression suite
+├── unit/            # Vitest unit/fuzz/component tests
+├── e2e/             # Playwright E2E + axe accessibility
+└── rules-static.mjs # Firestore rules invariants
+docs/                # Security audit, release runbook, pin audit, owner actions…
 ```
+
+Stack: React 19, TypeScript, Vite, Tailwind CSS 4, Leaflet, Firebase Auth/Firestore, Cloudflare Workers (static assets).
 
 ---
 
-## Local Development
+## Local development
 
 ```bash
-# Install dependencies
 npm install
-
-# Start local dev server
-npm run dev
-
-# Typecheck
-npm run typecheck
-
-# Run automated regression, DSA & security tests (38/38)
-npm test
-
-# Build for production
-npm run build
-
-# Preview production build locally
-npm run preview
+npm run dev          # local dev server
+npm run typecheck    # TypeScript
+npm test             # regression suite (56 tests)
+npm run test:unit    # Vitest unit/fuzz/component (28 tests)
+npm run test:e2e     # Playwright E2E + axe (6 tests, mobile + desktop browsers)
+npm run test:rules   # Firestore rules static checks
+npm run bench        # performance / bundle budgets
+npm run build        # production build
+npm run preview      # preview production build
 ```
 
-Production deployment runs automatically on **Cloudflare Workers (Static Assets)** via `wrangler.jsonc` (build command: `npm run build`, deploy command: `npx wrangler deploy`). GitHub Actions (`.github/workflows/ci.yml`) runs `npm run typecheck`, `npm test`, and `npm run build` as a quality gate on every push and pull request.
+GitHub Actions (`.github/workflows/ci.yml`) runs typecheck, regression, unit coverage, rules checks, `npm audit --audit-level=high`, SBOM generation, build, benchmarks, and Playwright E2E/axe on every push and pull request to `main`.
+
+Production deploys automatically to **Cloudflare Workers** from `main` (`wrangler.jsonc`; build `npm run build`, deploy `npx wrangler deploy`, Node 22 via `.nvmrc`). Note: the Cloudflare *Workers Builds* check on pull requests intermittently fails with no annotations while production deploys from `main` succeed — see [`docs/owner-actions.md`](docs/owner-actions.md).
 
 ---
 
-## Security & Privacy Notes
+## Security, privacy & owner actions
 
-- **Cloud Access:** Protected by strict owner-only Firestore rules (`firestore.rules`) — only the signed-in owner can read, create, update, or delete `/users/{uid}`. Collection listing is disabled.
-- **Browser Hardening:** Active HTTP security headers (`public/_headers` on Cloudflare Workers: `CSP`, `HSTS`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Permissions-Policy`, `Referrer-Policy`), defense-in-depth `<meta>` CSP, XSS escaping on Leaflet tooltips/icons and print HTML, strict import validation (`2 MB` backup cap, `1 MB` pin-pack cap), and Service Worker MIME/`response.type === 'basic'` guards.
-- **Audit Reports:** See [`docs/qa-security-report.md`](docs/qa-security-report.md) and [`docs/infosec-audit-report.md`](docs/infosec-audit-report.md). `npm audit` reports `0 vulnerabilities`.
+- Owner-only Firestore rules (`firestore.rules`): only the signed-in owner can access `/users/{uid}`; collection listing is disabled.
+- Security headers via `public/_headers` (CSP, HSTS, `X-Frame-Options: DENY`, `nosniff`, Permissions-Policy, Referrer-Policy), validated backup/pin imports, and a bounded service-worker tile cache.
+- Legal & Policies centre in-app; SBOM in `sbom.cdx.json`; audits in [`docs/security-audit.md`](docs/security-audit.md).
+- **Still to do by the owner** (Firebase/Cloudflare console access): restrict the Firebase API key by website referrer and enable App Check — exact steps in [`docs/owner-actions.md`](docs/owner-actions.md) and [`docs/firebase-api-key-security.md`](docs/firebase-api-key-security.md).
 
 ---
 
-## Credits & Attribution
+## Credits & attribution
 
-- **Creator & Maintainer:** Nikunj Saraf — [Instagram (@nikunj.saraf.22)](https://www.instagram.com/nikunj.saraf.22/) · [GitHub](https://github.com/nikunjsaraf-oss)
-- **Interactive Map Tiles & Landmark Coordinates:** [`gtadb.org`](https://map.gtadb.org/) & contributors (`CC BY 4.0` — see `public/map/gtadb/LICENSE-CC-BY-4.0.txt`).
-- **Trophy & Completion Guides:** PowerPyx, PlayStationTrophies, TrueTrophies, GTA Base, Eurogamer, Rock Paper Shotgun, Red Bull Gaming, Mobalytics, PSNProfiles, and the `r/GTA6` community (all linked directly inside the app).
-- **Disclaimer:** Unofficial fan-made completion companion. Not affiliated with Rockstar Games or Take-Two Interactive.
+- **Creator & maintainer:** Nikunj Saraf — [Instagram (@nikunj.saraf.22)](https://www.instagram.com/nikunj.saraf.22/) · [GitHub](https://github.com/nikunjsaraf-oss)
+- **Map tiles:** [gtadb.org](https://map.gtadb.org/) & contributors, CC BY 4.0 (licence in `public/map/gtadb/LICENSE-CC-BY-4.0.txt`).
+- **Map pin data:** GTA6Help `places.json` (CC BY 4.0, attribution shown in-app), merged with legacy data derived from the Open GTA 6 Map / GTAVIMap / gtadb datasets (CC BY 4.0). See [`docs/pin-coordinate-diagnosis.md`](docs/pin-coordinate-diagnosis.md).
+- **Guides:** PowerPyx, PlayStationTrophies, TrueTrophies, GTA Base, Eurogamer, Rock Paper Shotgun, Red Bull Gaming, Mobalytics, PSNProfiles, and the r/GTA6 community — linked inside the app.
+- Category icons are original artwork for this project.
+- **Disclaimer:** Unofficial fan-made completion companion. Not affiliated with Rockstar Games or Take-Two Interactive. Free, no ads.
