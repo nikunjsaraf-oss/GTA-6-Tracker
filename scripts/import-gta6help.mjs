@@ -558,7 +558,7 @@ const auditMerged = [];
   const COMPLETE_EXACT = new Set([
     'card', 'safe', 'flamingo', 'scoop', 'meteorite', 'waink', 'bridge',
     'stunt', 'watch', 'underwater', 'fishing', 'gang', 'dropoff',
-    'street_art', 'arcade',
+    'street_art', 'arcade', 'yoga', // 10 spots +1 alternate = 11 exact
   ]);
   const isExact = (p) => !p.approx && !p.legacy;
   const exactByCat = new Map();
@@ -572,24 +572,32 @@ const auditMerged = [];
     if (isExact(p)) continue;
     const anchors = exactByCat.get(p.category);
     if (!anchors?.length) continue;
-    let best = null; let bestD = Infinity;
+    // Distinctive-name match beats raw distance in complete categories
+    // (legacy Ascent sits closer to Jutting Cliff exact than Ascent).
+    const GENERIC = new Set(['yoga','meditation','spot','safe','card','flamingo','meteorite','fragment','scoop','container','watch','luxury','street','art','ahol','bridge','under','the','stunt','jump','fishing','gang','dropoff','arcade','machine','underwater','waink','scan']);
+    const toks = (t) => new Set(String(t).toLowerCase().replace(/[^a-z0-9]+/g,' ').split(' ').filter((x)=>x.length>2 && !GENERIC.has(x)));
+    let best = null; let bestD = Infinity; let bestOverlap = 0;
     for (const a of anchors) {
       const d = Math.hypot(a.x - p.x, a.y - p.y);
-      if (d < bestD) { bestD = d; best = a; }
+      const tb = toks(a.title);
+      const overlap = COMPLETE_EXACT.has(p.category) ? [...toks(p.title)].filter((x)=>tb.has(x)).length : 0;
+      if (overlap > bestOverlap || (overlap === bestOverlap && d < bestD)) {
+        bestOverlap = overlap; bestD = d; best = a;
+      }
     }
     if (COMPLETE_EXACT.has(p.category) || bestD <= 2) {
-      candidates.push({ loser: p, survivor: best, d: bestD, complete: COMPLETE_EXACT.has(p.category) });
+      candidates.push({ loser: p, survivor: best, d: bestD, complete: COMPLETE_EXACT.has(p.category), nameMatched: bestOverlap > 0 });
     }
   }
   candidates.sort((a, b) => a.d - b.d);
   const removed = new Set();
   const usedSurvivors = new Set();
   let merged = 0;
-  for (const { loser, survivor: nearest, complete } of candidates) {
+  for (const { loser, survivor: nearest, complete, nameMatched } of candidates) {
     let survivor = nearest;
     if (removed.has(loser.id)) continue;
     if (usedSurvivors.has(survivor.id) && !complete) continue;
-    if (usedSurvivors.has(survivor.id) && complete) {
+    if (usedSurvivors.has(survivor.id) && complete && !nameMatched) {
       const free = exactByCat.get(loser.category)
         .filter((a) => !usedSurvivors.has(a.id))
         .sort((a, b) => Math.hypot(a.x - loser.x, a.y - loser.y) - Math.hypot(b.x - loser.x, b.y - loser.y))[0];

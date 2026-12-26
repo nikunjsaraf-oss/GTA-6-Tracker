@@ -3,7 +3,7 @@
 Owner-approved. Exact game-files pins are anchors; legacy/approximate
 duplicates merge into the nearest exact pin in the same category.
 
-- Complete-exact categories (card, safe, flamingo, scoop, meteorite, waink, bridge, stunt, watch, underwater, fishing, gang, dropoff, street_art, arcade):
+- Complete-exact categories (card, safe, flamingo, scoop, meteorite, waink, bridge, stunt, watch, underwater, fishing, gang, dropoff, street_art, arcade, yoga):
   every legacy/approximate pin merges (the exact set is the full
   finite set, e.g. cards 481, safes 342, flamingos 125, WAiNK 108).
 - Other categories: merge only within 64 game metres of an exact pin,
@@ -66,7 +66,7 @@ duplicates merge into the nearest exact pin in the same category.
 | fishing | 39 | 34 | 5 |
 | kittylab | 32 | 32 | 0 |
 | dropoff | 28 | 21 | 7 |
-| yoga | 20 | 19 | 1 |
+| yoga | 20 | 11 | 9 |
 | smash | 20 | 20 | 0 |
 | parking | 16 | 16 | 0 |
 | shooting | 16 | 16 | 0 |
@@ -77,3 +77,17 @@ duplicates merge into the nearest exact pin in the same category.
 | playlist | 7 | 7 | 0 |
 | payday | 7 | 7 | 0 |
 | safehouse | 5 | 5 | 0 |
+
+## Yoga follow-up (2026-12-26)
+
+Buckskin Swamp screenshot maths: the frame held 5 yoga pins for the
+2 real spots (Worn Stone, Swamp) — exact Worn Stone + Swamp, plus
+legacy Worn Stone ×2 (98 m / 322 m off) and legacy Swamp (554 m off).
+Game truth is 10 meditation spots + 1 alternate (Learn to Meditate
+Together) = the 11 game-files pins, so yoga joined COMPLETE_EXACT.
+Survivor choice is now distinctive-name-first (legacy Ascent sits
+557 m from Jutting Cliff exact but belongs to Ascent exact; legacy
+Jutting Cliff is 1,270 m from its own exact spot). 8 merges, total
+14,351 → 14,343, aliases 772 → 780, ticks preserved.
+Vault (legacy ShoreFront is the distinct 8th vault) and shooting
+(legacy Rodgers Ranch is a distinct venue) were audited and kept.

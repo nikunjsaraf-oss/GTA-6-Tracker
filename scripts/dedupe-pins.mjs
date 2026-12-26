@@ -52,8 +52,26 @@ const COMPLETE_EXACT = new Set([
   'card', 'safe', 'flamingo', 'scoop', 'meteorite', 'waink', 'bridge',
   'stunt', 'watch', 'underwater', 'fishing', 'gang', 'dropoff',
   'street_art', 'arcade',
+  // Yoga/meditation: game has 10 spots (+1 alternate 'Learn to Meditate
+  // Together') = the 11 game-files pins; every legacy yoga pin is a
+  // named duplicate 98-1,242 m from its exact spot (Buckskin Swamp
+  // showed 5 pins for 2 spots). Verified 2026-12-26.
+  'yoga',
 ]);
 const NEAR_UNITS = 2; // 64 game metres
+// --complete-only: merge only complete-exact categories (used for the
+// yoga follow-up; a full rerun also merges a further 64 m near ring).
+const COMPLETE_ONLY = process.argv.includes('--complete-only');
+
+
+/* Distinctive-name matching: legacy duplicates of named spots can sit
+ * closer to a different exact spot than their own (legacy Ascent is
+ * 557 m from Jutting Cliff exact, farther from Ascent exact), so a
+ * shared distinctive title token beats raw distance. Generic words
+ * (meditation, safe, flamingo…) carry no identity. */
+const GENERIC_TOKENS = new Set(['yoga','meditation','spot','safe','card','flamingo','meteorite','fragment','scoop','container','watch','luxury','street','art','ahol','bridge','under','the','stunt','jump','fishing','gang','dropoff','arcade','machine','underwater','waink','scan']);
+const titleTokens = (title) => new Set(String(title).toLowerCase().replace(/[^a-z0-9]+/g,' ').split(' ').filter((t)=>t.length>2 && !GENERIC_TOKENS.has(t)));
+const nameOverlap = (a,b) => { const tb=titleTokens(b); return [...titleTokens(a)].filter((t)=>tb.has(t)).length; };
 
 const isExact = (t) => t[7] === 0 && t[12] === 0;
 const exactByCat = new Map();
@@ -70,12 +88,16 @@ for (const t of tuples) {
   if (!anchors?.length) continue;
   let best = null;
   let bestD = Infinity;
+  let bestOverlap = 0;
   for (const a of anchors) {
     const d = Math.hypot(a[3] - t[3], a[4] - t[4]);
-    if (d < bestD) { bestD = d; best = a; }
+    const overlap = COMPLETE_EXACT.has(t[2]) ? nameOverlap(t[1], a[1]) : 0;
+    if (overlap > bestOverlap || (overlap === bestOverlap && d < bestD)) {
+      bestOverlap = overlap; bestD = d; best = a;
+    }
   }
-  if (COMPLETE_EXACT.has(t[2]) || bestD <= NEAR_UNITS) {
-    candidates.push({ loser: t, survivor: best, d: bestD, complete: COMPLETE_EXACT.has(t[2]) });
+  if (COMPLETE_EXACT.has(t[2]) || (!COMPLETE_ONLY && bestD <= NEAR_UNITS)) {
+    candidates.push({ loser: t, survivor: best, d: bestD, complete: COMPLETE_EXACT.has(t[2]), nameMatched: bestOverlap > 0 });
   }
 }
 candidates.sort((a, b) => a.d - b.d);
@@ -83,14 +105,14 @@ candidates.sort((a, b) => a.d - b.d);
 const removed = new Set();
 const usedSurvivors = new Set();
 const merges = [];
-for (const { loser, survivor: nearest, d, complete } of candidates) {
+for (const { loser, survivor: nearest, d, complete, nameMatched } of candidates) {
   let survivor = nearest;
   if (removed.has(loser[0])) continue;
   // One-to-one for near merges; complete-category merges also prefer a
   // distinct survivor, but allow reuse if every exact pin is taken
   // (cannot happen while legacy count < exact count).
   if (usedSurvivors.has(survivor[0]) && !complete) continue;
-  if (usedSurvivors.has(survivor[0]) && complete) {
+  if (usedSurvivors.has(survivor[0]) && complete && !nameMatched) {
     const free = exactByCat.get(loser[2])
       .filter((a) => !usedSurvivors.has(a[0]))
       .sort((a, b) => Math.hypot(a[3] - loser[3], a[4] - loser[4]) - Math.hypot(b[3] - loser[3], b[4] - loser[4]))[0];

@@ -79,7 +79,10 @@ Owner-approved hard dedupe (`scripts/dedupe-pins.mjs`, see
 into the nearest game-files exact pin in the same category
 (complete-exact categories merge fully — cards 600→481, safes
 376→342, flamingos 127→125, scoop 428→309, WAiNK 131→108; other
-categories merge within 64 m one-to-one). Final total **14,351**
-(5,147 exact, 9,204 approximate incl. 3,591 legacy), 772 aliases.
+categories merge within 64 m one-to-one). Final total **14,343**
+(5,147 exact, 9,196 approximate incl. 3,583 legacy), 780 aliases.
+Yoga follow-up: 10 meditation spots + 1 alternate = 11 exact pins;
+8 legacy duplicates (98–1,242 m off, Buckskin Swamp showed 5 pins
+for 2 spots) merged by distinctive name into their exact spot.
 Found ticks/favourites/overrides rewrite through aliases; no tick
 deleted.
