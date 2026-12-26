@@ -81,3 +81,12 @@ export function subscribeAppResume(callback: () => void): () => void {
     window.removeEventListener('pageshow', onPageShow);
   };
 }
+
+/** Solid (non-translucent) iOS status bar matching light/dark theme.
+ *  black-translucent overlays the page under the status bar, so the
+ *  blurred ambient backdrop showed through as a blur band at the top. */
+export function applyAppleStatusBarStyle(isDark: boolean): void {
+  if (typeof document === 'undefined') return;
+  const el = document.getElementById('apple-status-bar-meta') as HTMLMetaElement | null;
+  if (el) el.content = isDark ? 'black' : 'default';
+}
