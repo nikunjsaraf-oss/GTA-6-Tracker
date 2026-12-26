@@ -2078,17 +2078,30 @@ export function MapView({
           }}
         />
 
-        {/* Clean chrome: FILTERS top-left, style/settings top-right, right-edge stack */}
+        {/* Clean chrome: back + FILTERS top-left, style/settings top-right, right-edge stack */}
         {!sidebarOpen && (
-          <button
-            onClick={() => { triggerHaptic('light'); setSidebarOpen(true); }}
-            aria-label="Open filters"
-            className="absolute top-[max(0.75rem,env(safe-area-inset-top))] left-3 z-[460] flex min-h-[48px] items-center gap-2.5 bg-[#141a24]/95 px-5 text-[15px] font-extrabold tracking-[0.14em] text-white shadow-[0_6px_20px_rgba(0,0,0,0.35)] active:scale-95 transition"
-          >
-            <Filter className="h-5 w-5" />
-            FILTERS
-            {activeCountyDef && <span className="h-2 w-2 rounded-full bg-teal-300" aria-hidden="true" />}
-          </button>
+          <div className="absolute top-[max(0.75rem,env(safe-area-inset-top))] left-3 z-[460] flex items-stretch gap-2">
+            {onExitMap && (
+              <button
+                onClick={() => { triggerHaptic('light'); onExitMap(); }}
+                aria-label="Back to tracker home"
+                className="flex min-h-[48px] min-w-[48px] items-center justify-center gap-1.5 bg-[#141a24]/95 px-3 text-[13px] font-extrabold tracking-[0.08em] text-white shadow-[0_6px_20px_rgba(0,0,0,0.35)] active:scale-95 transition"
+              >
+                <ChevronLeft className="h-5 w-5" aria-hidden="true" />
+                <Home className="h-4 w-4" aria-hidden="true" />
+                <span>HOME</span>
+              </button>
+            )}
+            <button
+              onClick={() => { triggerHaptic('light'); setSidebarOpen(true); }}
+              aria-label="Open filters"
+              className="flex min-h-[48px] items-center gap-2.5 bg-[#141a24]/95 px-5 text-[15px] font-extrabold tracking-[0.14em] text-white shadow-[0_6px_20px_rgba(0,0,0,0.35)] active:scale-95 transition"
+            >
+              <Filter className="h-5 w-5" />
+              FILTERS
+              {activeCountyDef && <span className="h-2 w-2 rounded-full bg-teal-300" aria-hidden="true" />}
+            </button>
+          </div>
         )}
 
         <div className="absolute top-[max(0.75rem,env(safe-area-inset-top))] right-3 z-[460] flex items-stretch bg-[#141a24]/92 text-white shadow-[0_6px_20px_rgba(0,0,0,0.35)]">

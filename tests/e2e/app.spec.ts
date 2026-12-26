@@ -40,11 +40,22 @@ test.describe('Critical Mobile Journeys (E2E)', () => {
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
       expect(overflow, `horizontal overflow on ${label}`).toBe(false);
     }
-    // Full-bleed map hides app chrome; exit via filter drawer back to Home
-    await page.getByRole('button', { name: 'Open filters' }).click();
-    await page.getByRole('button', { name: /BACK TO TRACKER HOME/i }).click();
+    // Full-bleed map hides app chrome; persistent back button returns to tabs
+    await expect(page.getByRole('button', { name: 'Back to tracker home' })).toBeVisible();
+    await page.getByRole('button', { name: 'Back to tracker home' }).click();
     await page.waitForTimeout(250);
     await expect(page.locator('nav[aria-label="Primary Navigation"]')).toBeVisible();
+    // Round-trip via other tabs and back to Map
+    for (const label of ['Fast', '100%']) {
+      await page.locator('nav[aria-label="Primary Navigation"]').getByRole('button', { name: label }).click();
+      await page.waitForTimeout(200);
+      await page.locator('nav[aria-label="Primary Navigation"]').getByRole('button', { name: 'Map' }).click();
+      await page.waitForTimeout(250);
+      await expect(page.getByRole('button', { name: 'Back to tracker home' })).toBeVisible();
+      await page.getByRole('button', { name: 'Back to tracker home' }).click();
+      await page.waitForTimeout(200);
+      await expect(page.locator('nav[aria-label="Primary Navigation"]')).toBeVisible();
+    }
     expect(errors).toEqual([]);
   });
 
