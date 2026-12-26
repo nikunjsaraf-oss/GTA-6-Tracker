@@ -57,7 +57,7 @@ Every other level (`external_dataset`, `screenshot_derived`,
 - Confident legacy matches (legacy id + checklist/trophy links retained): 4665
 - Unmatched legacy kept as approximate pins: 4230
 - Unmatched legacy near-duplicates aliased (ticks migrate): 118
-- **Total pins in generated data: 15005**
+- **Total pins in generated data: 15005** (then hard-deduped to 14,351 — see docs/pin-dedupe-hard.md)
 
 Matched-pair distance (logical units, 1 unit = 32 m): median
 0.19, p90 1.11, max

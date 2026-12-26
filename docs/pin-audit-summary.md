@@ -71,3 +71,15 @@ This is a data cross-check, not an in-game verification: approximate
 source positions can still be off by a city block or more, and
 Uncertain rows need checking in game. `docs/pin-check-10.md` lists
 10 game-files pins across counties for spot-checking.
+
+## Hard dedupe follow-up (2026-12-26)
+
+Owner-approved hard dedupe (`scripts/dedupe-pins.mjs`, see
+`docs/pin-dedupe-hard.md`): 654 legacy/approximate duplicates merged
+into the nearest game-files exact pin in the same category
+(complete-exact categories merge fully — cards 600→481, safes
+376→342, flamingos 127→125, scoop 428→309, WAiNK 131→108; other
+categories merge within 64 m one-to-one). Final total **14,351**
+(5,147 exact, 9,204 approximate incl. 3,591 legacy), 772 aliases.
+Found ticks/favourites/overrides rewrite through aliases; no tick
+deleted.

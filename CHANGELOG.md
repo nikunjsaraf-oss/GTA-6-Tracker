@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased — 2026-12-25
+- Map pins hard-deduped 15,005 → 14,351: legacy/approximate duplicates merged into nearest game-files exact pin (cards 481, safes 342, flamingos 125), ticks preserved via aliases. See docs/pin-dedupe-hard.md.
 - Map UX overhaul: filter drawer as legend (icon-rail scrollspy, All/100%/Trophies
   tabs, ONLY/ALL solo, group eye+collapse, marker list expander, saved filter sets,
   hide-found footer, half-height sheet), persistent top search with fly-to + isolate,
