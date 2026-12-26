@@ -1,6 +1,12 @@
 # Changelog
 
 ## Unreleased — 2026-12-25
+- Map UX overhaul: filter drawer as legend (icon-rail scrollspy, All/100%/Trophies
+  tabs, ONLY/ALL solo, group eye+collapse, marker list expander, saved filter sets,
+  hide-found footer, half-height sheet), persistent top search with fly-to + isolate,
+  pin detail prev/next + favourite + big found toggle, curated default layers,
+  persisted filters/favourites, marker opacity + clustering toggle, deep-link
+  category/camera URL state.
 - Map data: 505 → 9,011 pins (collectibles + remaining categories, CC BY 4.0 open data).
 - Fix: land pins rendering in water (overlap spiral/cluster centroid), clearRect E2E flake.
 - Dependabot: setup-node/checkout v7, lucide-react 1.95, vite 8.4.5.
