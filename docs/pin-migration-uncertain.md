@@ -2890,7 +2890,7 @@ None were silently deleted:
 | pin-sec-ufo | UFO Abduction Site (2:00 AM+) | secret | 321, 376.2 | kept as approximate legacy pin | Easy Inn Motel (0.06) |
 | pin-open-easter-egg-288 | UFO Watchers' Observation Room | secret | 426.2, 644.7 | kept as approximate legacy pin | — |
 | pin-open-easter-egg-280 | Undaunted Yacht Massacre | secret | 277, 587.9 | kept as approximate legacy pin | Meteorite Fragment (2.49) |
-| pin-open-easter-egg-104 | Underwater Base | secret | 237.6, 723.5 | kept as approximate legacy pin | Safe (0.46) |
+| pin-open-easter-egg-104 | Underwater Base | secret | 237.6, 723.5 | kept as approximate legacy pin | Safe (underwater facility) (0.46) |
 | pin-open-easter-egg-321 | Underwater Ruins | secret | 345, 670.2 | kept as approximate legacy pin | Atlantis ruins (0.80) |
 | pin-sec-vcia | VCIA Boarding Bridge Jet | secret | 437.5, 536.1 | kept as approximate legacy pin | VCIA Control Tower (0.12) |
 | pin-open-easter-egg-085 | Vice City Portal: Final Step | secret | 462.9, 625.5 | aliased to pin-open-vice-city-portal-014 (near-duplicate) | Power Station North (1.32) |
