@@ -21,6 +21,25 @@ import './index.css';
 // Stamp standalone & iOS attributes immediately before first paint.
 applyPwaRootAttributes();
 
+/*
+ * Ban page zoom on every tab (owner request: Home Screen PWA became weird
+ * when pinch/double-tap scaled the UI). Viewport meta locks scale; iOS
+ * Safari can ignore that, so also preventDefault its proprietary gesture
+ * events and multi-touch moves. Leaflet still receives touch events first
+ * and performs internal map pinch zoom. Accessibility tradeoff: non-map
+ * UI cannot be pinch-zoomed; single-finger scroll/taps/inputs are unaffected.
+ */
+for (const type of ['gesturestart', 'gesturechange', 'gestureend'] as const) {
+  document.addEventListener(type, (e) => e.preventDefault(), { passive: false });
+}
+document.addEventListener(
+  'touchmove',
+  (e) => {
+    if (e.touches.length > 1) e.preventDefault();
+  },
+  { passive: false },
+);
+
 // Synchronously apply cached visual theme, dark/light class & browser chrome color before first paint.
 try {
   const cached = readSwrCache();

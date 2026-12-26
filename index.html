@@ -4,7 +4,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="google-site-verification" content="1tpYt0hWttFs5mlInjWE1NFYDCABvtz-A-GcFYfJr2U" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
+  <!-- Page zoom is intentionally banned app-wide (owner request for Home Screen PWA stability);
+       accessibility tradeoff: users cannot pinch-zoom non-map UI. Map pinch still zooms Leaflet internally. -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content" />
   <meta name="referrer" content="strict-origin-when-cross-origin" />
   <meta http-equiv="Content-Security-Policy"
     content="default-src 'self'; script-src 'self' https://apis.google.com https://www.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https://lh3.googleusercontent.com https://*.googleusercontent.com; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com https://*.firebaseapp.com wss://*.firebaseio.com https://fonts.googleapis.com https://fonts.gstatic.com; frame-src 'self' https://gta6-tracker-ns26.firebaseapp.com https://accounts.google.com; object-src 'none'; base-uri 'self'; form-action 'self';" />

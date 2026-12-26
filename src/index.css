@@ -703,6 +703,14 @@
   [role="button"] {
     touch-action: manipulation;
   }
+
+  /* Prevent iOS focus-zoom on form fields while page zoom is banned. */
+  input,
+  select,
+  textarea {
+    font-size: max(16px, 1em);
+    touch-action: manipulation;
+  }
 }
 
 /* ==========================================================================
