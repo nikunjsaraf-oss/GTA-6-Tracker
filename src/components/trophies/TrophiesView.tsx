@@ -40,6 +40,7 @@ import {
   MISSABLE_META,
 } from '../../utils/format';
 import { PLATINUM_TROPHY_ID, type TrackerAnalytics } from '../../utils/progress';
+import { isPlatinumFocus, platinumStats, roadmapStage, ROADMAP_STAGE_LABEL, sortRoadmap } from '../../utils/focus';
 import { GlassBadge } from '../common/GlassBadge';
 import { ScrollReveal } from '../common/ScrollReveal';
 import { SourceChips } from '../common/SourceChips';
@@ -50,7 +51,7 @@ import {
   triggerHaptic,
 } from '../ui/LiquidGlass';
 
-type SortMode = 'order' | 'grade' | 'alpha' | 'missable' | 'incomplete_first' | 'completed_first';
+type SortMode = 'order' | 'grade' | 'alpha' | 'missable' | 'incomplete_first' | 'completed_first' | 'roadmap';
 
 interface TrophiesViewProps {
   state: TrackerState;
@@ -98,7 +99,9 @@ export function TrophiesView({
   const [missableOnly, setMissableOnly] = useState(false);
   const [storyOnly, setStoryOnly] = useState(false);
   const [postGameOnly, setPostGameOnly] = useState(false);
-  const [sortMode, setSortMode] = useState<SortMode>('order');
+  const platinum = isPlatinumFocus(state);
+  const [sortMode, setSortMode] = useState<SortMode>(platinum ? 'roadmap' : 'order');
+  useEffect(() => { setSortMode(platinum ? 'roadmap' : 'order'); }, [platinum]);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
@@ -157,6 +160,7 @@ export function TrophiesView({
       return true;
     });
 
+    if (sortMode === 'roadmap') return sortRoadmap(items, state);
     items.sort((a, b) => {
       const aDone = a.id === PLATINUM_TROPHY_ID ? analytics.platinumUnlocked : Boolean(state.trophies[a.id]?.unlocked);
       const bDone = b.id === PLATINUM_TROPHY_ID ? analytics.platinumUnlocked : Boolean(state.trophies[b.id]?.unlocked);
@@ -180,7 +184,7 @@ export function TrophiesView({
     storyOnly,
     postGameOnly,
     sortMode,
-    state.trophies,
+    state,
     analytics.platinumUnlocked,
   ]);
 
@@ -241,6 +245,19 @@ export function TrophiesView({
           })}
         </div>
       </div>
+
+      {platinum && (() => {
+        const ps = platinumStats(state);
+        return (
+          <div className="glass-card p-4 space-y-1" aria-label="Platinum roadmap">
+            <div className="text-sm font-bold">🏆 Platinum roadmap · {ps.percent.toFixed(1)}% · {ps.remaining} left</div>
+            <p className="text-xs text-[var(--text-muted)] leading-relaxed">
+              Order: Story → Missables → Collectibles → Grind.
+              {ps.missableRemaining > 0 && <> ⚠ <strong>{ps.missableRemaining} missable-risk trophies</strong> still locked — grab those before advancing the story.</>}
+            </p>
+          </div>
+        );
+      })()}
 
       {/* Compact Search + Filter Sheet Trigger */}
       <div className="flex items-center gap-2">
@@ -378,6 +395,7 @@ export function TrophiesView({
                 <option value="incomplete_first" className="bg-white dark:bg-slate-900">Remaining First</option>
                 <option value="completed_first" className="bg-white dark:bg-slate-900">Unlocked First</option>
                 <option value="missable" className="bg-white dark:bg-slate-900">Missable Risk</option>
+                <option value="roadmap" className="bg-white dark:bg-slate-900">Platinum Roadmap</option>
                 <option value="alpha" className="bg-white dark:bg-slate-900">Alphabetical</option>
               </select>
             </label>
@@ -490,6 +508,7 @@ function TrophyCardRow({
                 <GlassBadge tone={riskMeta.tone}>{riskMeta.shortLabel}</GlassBadge>
               )}
               {trophy.hidden && !unlocked && <GlassBadge tone="platinum">Hidden</GlassBadge>}
+              {!isPlat && <GlassBadge tone="neutral">{ROADMAP_STAGE_LABEL[roadmapStage(trophy)]}</GlassBadge>}
             </div>
             {!compact && (
               <p className="mt-0.5 text-xs text-[var(--text-muted)] line-clamp-1">

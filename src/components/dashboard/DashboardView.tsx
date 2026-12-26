@@ -30,6 +30,8 @@ import type { ChapterId, NavSection, TrackerState } from '../../types';
 import { formatRelativeTime, GRADE_META } from '../../utils/format';
 import { getChecklistItemFraction, PLATINUM_TROPHY_ID, type TrackerAnalytics } from '../../utils/progress';
 import { shareOrDownloadProgressCard } from '../../utils/shareCard';
+import { isPlatinumFocus, platinumStats } from '../../utils/focus';
+import { formatMinutesCompact } from '../../utils/fastQueue';
 import { GlassBadge } from '../common/GlassBadge';
 import { ScrollReveal, useScrollMetrics } from '../common/ScrollReveal';
 import { LiquidProgressRing, triggerHaptic } from '../ui/LiquidGlass';
@@ -276,6 +278,32 @@ export function DashboardView({
           </div>
         </div>
       </section>
+
+      {isPlatinumFocus(state) && (() => {
+        const ps = platinumStats(state);
+        return (
+          <section className="glass-card p-5 space-y-3" aria-label="Platinum focus">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--accent-secondary-ink)]">Platinum focus</div>
+                <div className="text-2xl font-bold tabular-nums">{ps.percent.toFixed(1)}% <span className="text-sm font-medium text-[var(--text-muted)]">· {ps.remaining} trophies left</span></div>
+                <div className="text-xs text-[var(--text-muted)] tabular-nums">
+                  ~{formatMinutesCompact(ps.etaMinutes)} estimated to Platinum
+                  {ps.missableRemaining > 0 ? ` · ⚠ ${ps.missableRemaining} missable-risk trophies remaining` : ''}
+                </div>
+              </div>
+              <Trophy className="h-8 w-8 shrink-0 text-[var(--accent-secondary-ink)]" />
+            </div>
+            <div className="h-2 overflow-hidden rounded-full bg-slate-900/10 dark:bg-white/10">
+              <div className="h-full rounded-full bg-[var(--accent-secondary)] transition-all" style={{ width: `${ps.percent}%` }} />
+            </div>
+            <div className="flex gap-2">
+              <button onClick={() => onNavigate('trophies')} className="glass-primary min-h-11 flex-1 px-4 text-sm font-bold">Trophy roadmap</button>
+              <button onClick={() => onNavigate('fast')} className="glass-pill min-h-11 flex-1 px-4 text-sm font-bold">Next trophy chunk</button>
+            </div>
+          </section>
+        );
+      })()}
 
       {/* Next Best Thing + Pace */}
       {activeNbt && (

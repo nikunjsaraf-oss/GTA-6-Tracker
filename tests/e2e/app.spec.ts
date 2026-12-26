@@ -133,6 +133,34 @@ test.describe('Critical Mobile Journeys (E2E)', () => {
     }
   });
 
+  test('Focus toggle: Platinum mode reprioritises app, progress shared', async ({ page }) => {
+    await prepareGuest(page, 'dark', '/?tab=settings');
+    const toggle = page.getByRole('switch', { name: 'Platinum Trophy focus' });
+    await expect(toggle).toHaveAttribute('aria-checked', 'false');
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-checked', 'true');
+
+    await page.goto('/');
+    await expect(page.getByLabel('Platinum focus')).toContainText(/trophies left/);
+    await page.goto('/?tab=fast');
+    await expect(page.getByText(/Platinum focus ·/i)).toBeVisible();
+    await expect(page.getByText(/Feeds a locked trophy/i)).toBeVisible();
+    await page.goto('/?tab=trophies');
+    await expect(page.getByLabel('Platinum roadmap')).toContainText(/Story → Missables/);
+    await page.goto('/?tab=sweep');
+    await expect(page.getByRole('button', { name: 'Platinum only' })).toHaveAttribute('aria-pressed', 'true');
+    await page.goto('/?tab=map');
+    await page.getByRole('button', { name: 'Open filters' }).click();
+    await expect(page.getByRole('dialog', { name: 'Map filters' })).toContainText(/Platinum preset/);
+
+    // Persisted across reload, and switching back restores 100% focus.
+    await page.goto('/?tab=settings');
+    await expect(page.getByRole('switch', { name: 'Platinum Trophy focus' })).toHaveAttribute('aria-checked', 'true');
+    await page.getByRole('switch', { name: 'Platinum Trophy focus' }).click();
+    await page.goto('/');
+    await expect(page.getByLabel('Platinum focus')).toHaveCount(0);
+  });
+
   test('PWA manifest & service worker endpoints serve valid assets', async ({ page, request }) => {
     const manifestRes = await request.get('/manifest.webmanifest');
     expect(manifestRes.status()).toBe(200);
