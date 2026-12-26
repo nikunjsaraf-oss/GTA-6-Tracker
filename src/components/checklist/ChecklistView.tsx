@@ -645,7 +645,7 @@ function ChecklistCardRow({
               />
             </div>
             <span className="text-[11px] font-semibold tabular-nums text-[var(--text-secondary)] shrink-0">
-              {formatNumber(current, item.isCurrency)}/{formatNumber(item.requiredCount, item.isCurrency)}
+              {pct}%
             </span>
           </div>
         </button>
@@ -778,7 +778,7 @@ function ChecklistDetailSheet({
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-[var(--text-muted)]">Progress</span>
             <span className="text-sm font-bold tabular-nums">
-              {formatNumber(current, item.isCurrency)}/{formatNumber(item.requiredCount, item.isCurrency)}
+              {pct}%
             </span>
           </div>
           <div className="h-2 rounded-full bg-slate-900/10 dark:bg-white/10 overflow-hidden">
