@@ -665,12 +665,16 @@ function ChecklistCardRow({
                 onSetValue(current - step);
               }}
               className="flex h-7 w-7 items-center justify-center rounded-full hover:bg-[var(--hover-btn-bg)] transition active:scale-90"
-              aria-label={`Decrease ${item.name}`}
+              aria-label={`Decrease ${item.name} by ${formatNumber(step, item.isCurrency)}, currently ${formatNumber(current, item.isCurrency)} of ${formatNumber(item.requiredCount, item.isCurrency)}`}
             >
               <Minus className="h-3.5 w-3.5" />
             </button>
-            <span className="min-w-[30px] text-center text-xs font-bold tabular-nums px-1">
-              {pct}%
+            <span
+              className="min-w-[52px] text-center text-xs font-bold tabular-nums px-1"
+              role="status"
+              aria-label={`${item.name} progress: ${formatNumber(current, item.isCurrency)} of ${formatNumber(item.requiredCount, item.isCurrency)}`}
+            >
+              {formatNumber(current, item.isCurrency)}/{formatNumber(item.requiredCount, item.isCurrency)}
             </span>
             <button
               type="button"
@@ -679,7 +683,7 @@ function ChecklistCardRow({
                 onSetValue(current + step);
               }}
               className="flex h-7 w-7 items-center justify-center rounded-full hover:bg-[var(--hover-btn-bg)] transition active:scale-90"
-              aria-label={`Increase ${item.name}`}
+              aria-label={`Increase ${item.name} by ${formatNumber(step, item.isCurrency)}, currently ${formatNumber(current, item.isCurrency)} of ${formatNumber(item.requiredCount, item.isCurrency)}`}
             >
               <Plus className="h-3.5 w-3.5" />
             </button>
@@ -692,6 +696,7 @@ function ChecklistCardRow({
                 onSetValue(item.requiredCount);
               }}
               className="glass-pill px-2.5 h-8 text-[11px] font-semibold"
+              aria-label={`Set ${item.name} to maximum ${formatNumber(item.requiredCount, item.isCurrency)} of ${formatNumber(item.requiredCount, item.isCurrency)}`}
             >
               Max
             </button>
@@ -773,7 +778,7 @@ function ChecklistDetailSheet({
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-[var(--text-muted)]">Progress</span>
             <span className="text-sm font-bold tabular-nums">
-              {formatNumber(current, item.isCurrency)} / {formatNumber(item.requiredCount, item.isCurrency)} ({pct}%)
+              {formatNumber(current, item.isCurrency)}/{formatNumber(item.requiredCount, item.isCurrency)}
             </span>
           </div>
           <div className="h-2 rounded-full bg-slate-900/10 dark:bg-white/10 overflow-hidden">
@@ -790,7 +795,7 @@ function ChecklistDetailSheet({
                 onSetValue(current - step);
               }}
               className="glass-pill h-11 w-11 flex items-center justify-center"
-              aria-label="Decrease"
+              aria-label={`Decrease ${item.name} by ${formatNumber(step, item.isCurrency)}, currently ${formatNumber(current, item.isCurrency)} of ${formatNumber(item.requiredCount, item.isCurrency)}`}
             >
               <Minus className="h-4 w-4" />
             </button>
@@ -799,6 +804,7 @@ function ChecklistDetailSheet({
               min={0}
               max={item.requiredCount}
               value={current}
+              aria-label={`${item.name} count, out of ${formatNumber(item.requiredCount, item.isCurrency)}`}
               onChange={(e) => {
                 const parsed = Number(e.target.value);
                 onSetValue(Number.isNaN(parsed) ? 0 : parsed);
