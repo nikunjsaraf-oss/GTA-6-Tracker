@@ -34,12 +34,17 @@ test.describe('Critical Mobile Journeys (E2E)', () => {
     page.on('pageerror', (err) => errors.push(err.message));
 
     await prepareGuest(page, 'dark');
-    for (const label of ['Fast', 'Play', '100%', 'Trophies', 'Map', 'Home']) {
+    for (const label of ['Fast', 'Play', '100%', 'Trophies', 'Map']) {
       await page.locator('nav[aria-label="Primary Navigation"]').getByRole('button', { name: label }).click();
       await page.waitForTimeout(250);
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
       expect(overflow, `horizontal overflow on ${label}`).toBe(false);
     }
+    // Full-bleed map hides app chrome; exit via filter drawer back to Home
+    await page.getByRole('button', { name: 'Open filters' }).click();
+    await page.getByRole('button', { name: /BACK TO TRACKER HOME/i }).click();
+    await page.waitForTimeout(250);
+    await expect(page.locator('nav[aria-label="Primary Navigation"]')).toBeVisible();
     expect(errors).toEqual([]);
   });
 
@@ -65,16 +70,16 @@ test.describe('Critical Mobile Journeys (E2E)', () => {
     await expect(page.getByText('1.0%', { exact: true })).toBeVisible();
   });
 
-  test('Map county filter rescopes counts and opens Map Layers sheet', async ({ page }) => {
+  test('Map county filter rescopes counts and opens filter drawer', async ({ page }) => {
     await prepareGuest(page, 'dark', '/?tab=map&county=keys');
-    await expect(page.getByRole('button', { name: 'Select county filter' })).toContainText('Leonida Keys');
-    await expect(page.getByRole('button', { name: /All\s*\d+/i })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Open filters' })).toBeVisible();
 
-    await page.getByRole('button', { name: 'Layers', exact: true }).click();
-    const dialog = page.getByRole('dialog', { name: 'Map Layers' });
+    await page.getByRole('button', { name: 'Open filters' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Map filters' });
     await expect(dialog).toBeVisible();
-    await expect(dialog).toContainText(/\d+ locations in Leonida Keys/);
-    await dialog.getByRole('textbox', { name: 'Filter layer categories' }).fill('vault');
+    await expect(dialog).toContainText(/locations in Leonida Keys/);
+    await expect(dialog.getByRole('button', { name: 'Select county filter' })).toContainText('Leonida Keys');
+    await dialog.getByRole('textbox', { name: 'Search places and categories' }).fill('vault');
     await expect(dialog).toContainText('Vaults');
   });
 

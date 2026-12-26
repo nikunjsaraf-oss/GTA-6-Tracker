@@ -91,6 +91,7 @@ export interface PipelineFilterQuery {
   activeCategories: MapPinCategory[];
   activeCounty: string;
   hideCompleted: boolean;
+  onlyCompleted?: boolean;
   searchQuery: string;
   viewportBounds: BoundingBox | null;
   zoomLevel: number;
@@ -143,6 +144,7 @@ export function runFilterAndClusterPipeline(
     if (!catSet.has(p.category)) continue;
     if (checkCounty && p.county !== query.activeCounty) continue;
     if (query.hideCompleted && p.completed) continue;
+    if (query.onlyCompleted && !p.completed) continue;
     if (q && !p.searchText.includes(q)) continue;
     filtered.push(p);
   }

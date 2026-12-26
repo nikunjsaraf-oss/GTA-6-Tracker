@@ -465,7 +465,8 @@ export function AppShell({
 
       {/* Phone-Only Centred Column Frame (desktop renders centred phone column over ambient mesh) */}
       <div className="app-shell-frame phone-column mx-auto w-full max-w-[430px] flex flex-col min-h-[100dvh] md:border-x md:border-[var(--border-hairline)] md:shadow-[0_0_90px_-24px_rgba(15,23,42,0.38)]">
-        {/* Collapsing Large-Title Sticky Glass Bar */}
+        {/* Collapsing Large-Title Sticky Glass Bar (hidden on full-bleed Map) */}
+        {!isMapView && (
         <header
           className={`sticky top-0 z-30 pt-[env(safe-area-inset-top)] transition-colors duration-250 ${
             collapseT > 0.12
@@ -521,9 +522,10 @@ export function AppShell({
             </div>
           </div>
         </header>
+        )}
 
         {/* Page Content */}
-        <main className="flex-1 px-4 pt-1 pb-[calc(6.5rem+env(safe-area-inset-bottom))] w-full">
+        <main className={isMapView ? 'flex-1 w-full h-[100dvh] min-h-0' : 'flex-1 px-4 pt-1 pb-[calc(6.5rem+env(safe-area-inset-bottom))] w-full'}>
           {/* Collapsing Large Title Block (skipped on full-bleed Map) */}
           {!isMapView && (
             <div
@@ -543,7 +545,7 @@ export function AppShell({
           )}
 
           {/* Keyed Tab Content Transition */}
-          <div key={activeSection} className="tab-view-enter">
+          <div key={activeSection} className={isMapView ? 'h-full' : 'tab-view-enter'}>
             {children}
           </div>
 
@@ -603,7 +605,8 @@ export function AppShell({
       {/* Portaled Menu Drawer */}
       {menuDrawerNode && (typeof document !== 'undefined' ? createPortal(menuDrawerNode, document.body) : menuDrawerNode)}
 
-      {/* Floating Bottom Liquid Glass Tab Bar with Sliding Indicator & Spring Deformation */}
+      {/* Floating Bottom Liquid Glass Tab Bar (hidden on full-bleed Map; exit via filter drawer) */}
+      {!isMapView && (
       <GlassTabBar
         items={MOBILE_TABS}
         activeId={activeSection}
@@ -612,6 +615,7 @@ export function AppShell({
           onNavigate(id);
         }}
       />
+      )}
     </div>
   );
 }

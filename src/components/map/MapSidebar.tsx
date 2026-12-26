@@ -15,20 +15,19 @@
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Bookmark,
+  ChevronLeft,
+  Home,
   Check,
   ChevronDown,
   Copy,
   Eye,
   EyeOff,
-  Filter,
   Layers,
   List,
-  Move,
   Plus,
   RotateCcw,
   Route,
-  Ruler,
+  Search as SearchIcon,
   Save,
   SlidersHorizontal,
   Trash2,
@@ -44,7 +43,8 @@ import {
 import type { MapPin, MapPinCategory, TrackerState } from '../../types';
 import { MAP_LAYER_PRESETS, type MapLayerPreset } from '../../utils/mapPipeline';
 import { computeAnalytics } from '../../utils/progress';
-import { GlassBottomSheet, triggerHaptic } from '../ui/LiquidGlass';
+import { triggerHaptic } from '../ui/LiquidGlass';
+import type { MarkerOrder } from '../../data/mapPins';
 import { CategoryIcon } from './categoryIcons';
 
 interface MapSidebarProps {
@@ -86,6 +86,9 @@ interface MapSidebarProps {
   spoilerFree: boolean;
   isPinCompleted: (pin: MapPin, state: TrackerState) => boolean;
   onApplyFilterSet: (categories: MapPinCategory[], hideCompleted: boolean) => void;
+  onOpenCounty?: () => void;
+  onExitMap?: () => void;
+  markerOrder?: MarkerOrder;
   onTogglePinDone: (pin: MapPin) => void;
 }
 
@@ -112,9 +115,9 @@ const GROUP_RAIL_CATEGORY: Record<string, MapPinCategory> = {
 };
 
 const DRAWER_TABS: { id: DrawerTab; label: string }[] = [
-  { id: 'all', label: 'All' },
+  { id: 'all', label: 'FULL LIST' },
   { id: 'hundred', label: '100%' },
-  { id: 'trophies', label: 'Trophies' },
+  { id: 'trophies', label: 'TROPHIES' },
 ];
 
 function loadDrawerTab(): DrawerTab {
@@ -250,6 +253,9 @@ export function MapSidebar({
   isPinCompleted,
   onApplyFilterSet,
   onTogglePinDone,
+  onOpenCounty,
+  onExitMap,
+  markerOrder = 'game',
 }: MapSidebarProps) {
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [layerQuery, setLayerQuery] = useState('');
@@ -395,8 +401,23 @@ export function MapSidebar({
 
   const expandedPins = useMemo(() => {
     if (!expandedCategory) return [];
-    return scopedPins.filter((pin) => pin.category === expandedCategory);
-  }, [expandedCategory, scopedPins]);
+    const pins = scopedPins.filter((pin) => pin.category === expandedCategory);
+    if (markerOrder === 'name') pins.sort((a, b) => a.title.localeCompare(b.title));
+    else if (markerOrder === 'route') pins.sort((a, b) => b.y - a.y || a.x - b.x);
+    return pins;
+  }, [expandedCategory, scopedPins, markerOrder]);
+
+  const pinSearchResults = useMemo(() => {
+    const q = layerQuery.trim().toLowerCase();
+    if (q.length < 2) return [];
+    const out: MapPin[] = [];
+    for (const pin of scopedPins) {
+      const hay = `${pin.title} ${pin.region ?? ''} ${PIN_CATEGORY_META[pin.category].label}`.toLowerCase();
+      if (hay.includes(q)) out.push(pin);
+      if (out.length >= 8) break;
+    }
+    return out;
+  }, [layerQuery, scopedPins]);
 
   const isPresetActive = (preset: MapLayerPreset) => {
     if (Boolean(preset.hideCompleted) !== hideCompleted) return false;
@@ -510,237 +531,141 @@ export function MapSidebar({
 
   const bodyContent = (
     <div className="flex flex-col h-full min-h-0">
-      <div className="space-y-2 pb-2.5 border-b border-[var(--border-hairline)] shrink-0">
-        {/* Explore / Routes / Tools Row */}
-        <div className="flex items-center justify-between gap-1.5">
-          <div className="glass-well inline-flex items-center gap-1 rounded-full p-0.5">
-            <button
-              type="button"
-              onClick={() => onModeChange('explore')}
-              aria-pressed={mode === 'explore'}
-              className={`min-h-[44px] rounded-full px-4 text-xs font-semibold transition ${
-                mode === 'explore'
-                  ? 'bg-[var(--glass-tab-indicator)] text-[var(--text-primary)] shadow-sm'
-                  : 'text-[var(--text-muted)]'
-              }`}
-            >
-              Explore
-            </button>
-            <button
-              type="button"
-              onClick={() => onModeChange('routes')}
-              aria-pressed={mode === 'routes'}
-              className={`inline-flex min-h-[44px] items-center gap-1 rounded-full px-4 text-xs font-semibold transition ${
-                mode === 'routes'
-                  ? 'bg-[var(--glass-tab-indicator)] text-[var(--text-primary)] shadow-sm'
-                  : 'text-[var(--text-muted)]'
-              }`}
-            >
-              <Bookmark className="h-3.5 w-3.5" />
-              Routes
-              {routeRemainingCount > 0 && (
-                <span className="rounded-full bg-[var(--accent-primary)] px-1.5 text-[10px] font-bold text-white tabular-nums">
-                  {routeRemainingCount}
-                </span>
-              )}
-            </button>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => setFiltersOpen((v) => !v)}
-            aria-expanded={filtersOpen}
-            className={`inline-flex min-h-[44px] items-center gap-1 rounded-full px-3 text-xs font-semibold transition ${
-              filtersOpen || addMode || moveMode || measureMode
-                ? 'bg-[var(--accent-soft-primary)] text-[var(--accent-primary-ink)]'
-                : 'text-[var(--text-muted)] hover:bg-[var(--hover-btn-bg)]'
-            }`}
-          >
-            <SlidersHorizontal className="h-4 w-4" />
-            Tools
-          </button>
-        </div>
-
-        {/* Layer Presets + Saved Filter Sets (in Tools, keeps half-sheet list visible) */}
-        {filtersOpen && (
-        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
-          {MAP_LAYER_PRESETS.map((preset) => {
-            const active = isPresetActive(preset);
-            return (
-              <button
-                key={preset.id}
-                type="button"
-                onClick={() => {
-                  triggerHaptic('light');
-                  onApplyPreset(preset);
-                }}
-                aria-pressed={active}
-                className={`min-h-[44px] shrink-0 rounded-full px-3.5 text-[11px] font-semibold transition active:scale-95 ${
-                  active
-                    ? 'glass-primary'
-                    : 'glass-well text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                }`}
-              >
-                {preset.label}
-              </button>
-            );
-          })}
-          {filterSets.map((set) => (
-            <span
-              key={set.name}
-              className="glass-pill inline-flex shrink-0 items-center rounded-full"
-            >
-              <button
-                type="button"
-                onClick={() => {
-                  triggerHaptic('light');
-                  onApplyFilterSet([...set.categories], set.hideCompleted);
-                }}
-                className="min-h-[44px] pl-3.5 pr-1 text-[11px] font-semibold text-[var(--text-secondary)]"
-                aria-label={`Apply saved filter set ${set.name}`}
-              >
-                {set.name}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  triggerHaptic('light');
-                  setFilterSets((prev) => prev.filter((s) => s.name !== set.name));
-                }}
-                className="-ml-1 flex h-11 w-11 items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)]"
-                aria-label={`Delete saved filter set ${set.name}`}
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
-            </span>
-          ))}
-        </div>
-        )}
-
-        {filtersOpen && (
-          <div className="glass-well rounded-2xl p-2.5 space-y-2 text-xs">
-            <div className="grid grid-cols-3 gap-1.5">
-              <button
-                type="button"
-                onClick={onToggleAddMode}
-                aria-pressed={addMode}
-                className={`inline-flex min-h-[44px] items-center justify-center gap-1 rounded-full text-[11px] font-semibold transition ${
-                  addMode ? 'bg-teal-500 text-white' : 'bg-[var(--bg-surface)] text-[var(--text-secondary)]'
-                }`}
-              >
-                <Plus className="h-3.5 w-3.5" /> Add
-              </button>
-              <button
-                type="button"
-                onClick={onToggleMoveMode}
-                aria-pressed={moveMode}
-                className={`inline-flex min-h-[44px] items-center justify-center gap-1 rounded-full text-[11px] font-semibold transition ${
-                  moveMode ? 'bg-amber-500 text-white' : 'bg-[var(--bg-surface)] text-[var(--text-secondary)]'
-                }`}
-              >
-                <Move className="h-3.5 w-3.5" /> Move
-              </button>
-              <button
-                type="button"
-                onClick={onToggleMeasureMode}
-                aria-pressed={measureMode}
-                className={`inline-flex min-h-[44px] items-center justify-center gap-1 rounded-full text-[11px] font-semibold transition ${
-                  measureMode ? 'bg-rose-500 text-white' : 'bg-[var(--bg-surface)] text-[var(--text-secondary)]'
-                }`}
-              >
-                <Ruler className="h-3.5 w-3.5" /> Ruler
-              </button>
-            </div>
-            {canResetMap && (
-              <button
-                type="button"
-                onClick={onResetMap}
-                className="inline-flex min-h-[44px] w-full items-center justify-center gap-1 rounded-full bg-[var(--bg-surface)] text-[11px] font-semibold text-[var(--accent-secondary-ink)]"
-              >
-                <RotateCcw className="h-3.5 w-3.5" /> Reset filters &amp; route
-              </button>
-            )}
-          </div>
-        )}
-
-      </div>
-
-      {/* Segmented Drawer Tabs: All / 100% / Trophies */}
-      <div className="pt-2.5 shrink-0">
-        <div
-          role="tablist"
-          aria-label="Map layer filter"
-          className="glass-well grid grid-cols-3 gap-1 rounded-full p-0.5"
-        >
+      {/* Tabs: FULL LIST / 100% / TROPHIES */}
+      <div className="shrink-0 px-3 pt-3">
+        <div role="tablist" aria-label="Map layer filter" className="grid grid-cols-3 border border-white/25">
           {DRAWER_TABS.map((tab) => {
             const selected = drawerTab === tab.id;
             return (
-              <button
-                key={tab.id}
-                type="button"
-                role="tab"
-                aria-selected={selected}
-                onClick={() => {
-                  triggerHaptic('light');
-                  setDrawerTab(tab.id);
-                }}
-                className={`min-h-[44px] rounded-full text-xs font-bold transition ${
-                  selected
-                    ? 'bg-[var(--glass-tab-indicator)] text-[var(--text-primary)] shadow-sm'
-                    : 'text-[var(--text-muted)]'
-                }`}
-              >
+              <button key={tab.id} type="button" role="tab" aria-selected={selected}
+                onClick={() => { triggerHaptic('light'); setDrawerTab(tab.id); }}
+                className={`min-h-[48px] text-[12px] font-extrabold tracking-[0.08em] transition ${
+                  selected ? 'bg-white text-[#141a24]' : 'text-white/85 active:bg-white/10'
+                }`}>
                 {tab.label}
               </button>
             );
           })}
         </div>
-      </div>
+        <div className="mt-2 grid grid-cols-3 gap-2">
+          <button type="button" onClick={() => setFiltersOpen((v) => !v)} aria-expanded={filtersOpen}
+            className={`flex min-h-[48px] items-center justify-center gap-1.5 border text-[11px] font-extrabold tracking-wide transition ${
+              filtersOpen ? 'border-teal-300/60 bg-teal-400/15 text-teal-200' : 'border-white/25 text-white/90 active:bg-white/10'
+            }`}>
+            <SlidersHorizontal className="h-4 w-4" /> MY FILTERS
+          </button>
+          <label className="flex min-h-[48px] cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap border border-white/25 px-1 text-[10px] font-extrabold tracking-wide text-white/90">
+            <input type="checkbox" checked={hideCompleted} onChange={onToggleHideCompleted}
+              className="h-4.5 w-4.5 accent-teal-400" />
+            HIDE FOUND
+          </label>
+          <button type="button"
+            onClick={() => { triggerHaptic('light'); if (activeCategories.length === 0) onShowAll(); else onHideAll(); }}
+            className="flex min-h-[48px] items-center justify-center gap-1.5 border border-white/25 text-[11px] font-extrabold tracking-wide text-white/90 active:bg-white/10 transition">
+            {activeCategories.length === 0 ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
+            {activeCategories.length === 0 ? 'SHOW ALL' : 'HIDE ALL'}
+          </button>
+        </div>
 
-      {heroCard && <div className="pt-2 shrink-0">{heroCard}</div>}
+        {filtersOpen && (
+          <div className="mt-2 space-y-2 border border-white/15 bg-white/[0.04] p-2.5">
+            <div className="flex flex-wrap gap-1.5">
+              {MAP_LAYER_PRESETS.map((preset) => (
+                <button key={preset.id} type="button" aria-pressed={isPresetActive(preset)}
+                  onClick={() => { triggerHaptic('light'); onApplyPreset(preset); }}
+                  className={`min-h-[40px] px-3 text-[11px] font-bold transition ${
+                    isPresetActive(preset) ? 'bg-white text-[#141a24]' : 'border border-white/25 text-white/85 active:bg-white/10'
+                  }`}>
+                  {preset.label}
+                </button>
+              ))}
+              {filterSets.map((set) => (
+                <span key={set.name} className="inline-flex items-center border border-white/25">
+                  <button type="button" onClick={() => onApplyFilterSet([...set.categories], set.hideCompleted)}
+                    className="min-h-[40px] pl-3 pr-1 text-[11px] font-bold text-white/85">{set.name}</button>
+                  <button type="button" aria-label={`Delete saved filter set ${set.name}`}
+                    onClick={() => setFilterSets((prev) => prev.filter((s) => s.name !== set.name))}
+                    className="flex h-10 w-9 items-center justify-center text-white/50">
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </span>
+              ))}
+              <button type="button" onClick={saveFilterSet} disabled={activeCategories.length === 0}
+                className="inline-flex min-h-[40px] items-center gap-1 bg-teal-500 px-3 text-[11px] font-extrabold text-white disabled:opacity-40">
+                {savedFlash ? <Check className="h-3.5 w-3.5" /> : <Save className="h-3.5 w-3.5" />}
+                {savedFlash ? 'SAVED' : 'SAVE SET'}
+              </button>
+            </div>
+            <div className="grid grid-cols-4 gap-1.5">
+              <button type="button" onClick={() => onModeChange(mode === 'routes' ? 'explore' : 'routes')}
+                aria-pressed={mode === 'routes'}
+                className={`min-h-[40px] text-[11px] font-extrabold ${mode === 'routes' ? 'bg-white text-[#141a24]' : 'border border-white/25 text-white/85'}`}>
+                ROUTES{routeRemainingCount > 0 ? ` ${routeRemainingCount}` : ''}
+              </button>
+              <button type="button" onClick={onToggleAddMode} aria-pressed={addMode}
+                className={`min-h-[40px] text-[11px] font-extrabold ${addMode ? 'bg-teal-500 text-white' : 'border border-white/25 text-white/85'}`}>+ PIN</button>
+              <button type="button" onClick={onToggleMoveMode} aria-pressed={moveMode}
+                className={`min-h-[40px] text-[11px] font-extrabold ${moveMode ? 'bg-amber-500 text-white' : 'border border-white/25 text-white/85'}`}>MOVE</button>
+              <button type="button" onClick={onToggleMeasureMode} aria-pressed={measureMode}
+                className={`min-h-[40px] text-[11px] font-extrabold ${measureMode ? 'bg-rose-500 text-white' : 'border border-white/25 text-white/85'}`}>RULER</button>
+            </div>
+            {canResetMap && (
+              <button type="button" onClick={onResetMap}
+                className="flex min-h-[40px] w-full items-center justify-center gap-1.5 border border-white/20 text-[11px] font-extrabold text-white/80">
+                <RotateCcw className="h-3.5 w-3.5" /> RESET FILTERS &amp; ROUTE
+              </button>
+            )}
+          </div>
+        )}
 
-      {/* Layers Header + Filter Within Layers */}
-      <div className="flex items-center gap-1.5 pt-2 pb-2 shrink-0">
-        <label className="relative flex flex-1 items-center min-w-0">
-          <Filter className="pointer-events-none absolute left-3 h-3.5 w-3.5 text-[var(--text-muted)]" />
-          <input
-            value={layerQuery}
-            onChange={(e) => setLayerQuery(e.target.value)}
-            aria-label="Filter layer categories"
-            placeholder={
-              activeCountyLabel ? `Filter layers · ${activeCountyLabel}…` : 'Filter layers…'
-            }
-            className="w-full glass-well rounded-full pl-8 pr-11 min-h-[44px] text-[11px] outline-none placeholder:text-[var(--text-muted)]"
-          />
-          {layerQuery && (
-            <button
-              type="button"
-              onClick={() => setLayerQuery('')}
-              className="absolute right-0.5 flex h-11 w-11 items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)]"
-              aria-label="Clear layer filter"
-            >
-              <X className="h-3.5 w-3.5" />
-            </button>
-          )}
-        </label>
-        <button
-          type="button"
-          onClick={onShowAll}
-          className="min-h-[44px] shrink-0 rounded-full px-2.5 text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-        >
-          All
-        </button>
-        <button
-          type="button"
-          onClick={onHideAll}
-          className="min-h-[44px] shrink-0 rounded-full px-2.5 text-xs font-semibold text-[var(--accent-primary-ink)]"
-        >
-          None
-        </button>
+        {/* Search places + categories, county filter */}
+        <div className="mt-2.5 flex gap-2">
+          <label className="relative flex flex-1 items-center min-w-0">
+            <SearchIcon className="pointer-events-none absolute left-3 h-4 w-4 text-white/45" />
+            <input value={layerQuery} onChange={(e) => setLayerQuery(e.target.value)}
+              aria-label="Search places and categories" placeholder="Search"
+              className="min-h-[48px] w-full border border-white/15 bg-white/[0.07] pl-9 pr-10 text-sm text-white outline-none placeholder:text-white/40" />
+            {layerQuery && (
+              <button type="button" onClick={() => setLayerQuery('')} aria-label="Clear search"
+                className="absolute right-0 flex h-11 w-11 items-center justify-center text-white/50">
+                <X className="h-4 w-4" />
+              </button>
+            )}
+          </label>
+          <button type="button" onClick={onOpenCounty} aria-label="Select county filter"
+            className={`flex min-h-[48px] shrink-0 items-center gap-1 border px-2.5 text-[11px] font-extrabold tracking-wide transition ${
+              activeCountyLabel ? 'border-teal-300/60 bg-teal-400/15 text-teal-200' : 'border-white/25 text-white/90 active:bg-white/10'
+            }`}>
+            {activeCountyLabel ?? 'COUNTY'} <ChevronDown className="h-3.5 w-3.5" />
+          </button>
+        </div>
+
+        {pinSearchResults.length > 0 && (
+          <div className="mt-2 divide-y divide-white/8 border border-white/15 bg-white/[0.04]">
+            {pinSearchResults.map((pin) => {
+              const done = isPinCompleted(pin, state);
+              return (
+                <button key={pin.id} type="button" onClick={() => onSelectSearchResult(pin)}
+                  className="flex min-h-[48px] w-full items-center gap-2.5 px-3 py-1.5 text-left active:bg-white/10">
+                  <CategoryIcon category={pin.category} size={26} done={done} />
+                  <span className="min-w-0 flex-1">
+                    <span className={`block truncate text-[13px] font-semibold text-white ${done ? 'line-through opacity-60' : ''}`}>
+                      {isMasked(pin) ? 'Hidden marker' : pin.title}
+                    </span>
+                    <span className="block truncate text-[11px] text-white/50">
+                      {PIN_CATEGORY_META[pin.category].short}{pin.region ? ` · ${pin.region}` : ''}
+                    </span>
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
+      {heroCard && <div className="px-3 pt-2 shrink-0">{heroCard}</div>}
 
       {/* Icon-Rail Jump Nav + Grouped Layer Toggles */}
-      <div className="flex flex-1 min-h-0 gap-1">
+      <div className="flex flex-1 min-h-0 gap-1 px-2 pt-1">
         <nav
           aria-label="Jump to layer group"
           className="flex w-11 shrink-0 flex-col items-center gap-1 overflow-y-auto no-scrollbar py-0.5"
@@ -766,7 +691,7 @@ export function MapSidebar({
                     : undefined
                 }
               >
-                <CategoryIcon category={GROUP_RAIL_CATEGORY[group.id] ?? 'custom'} size={28} />
+                <span style={{ filter: 'grayscale(0.85)', opacity: 0.9 }}><CategoryIcon category={GROUP_RAIL_CATEGORY[group.id] ?? 'custom'} size={24} /></span>
               </button>
             );
           })}
@@ -848,7 +773,7 @@ export function MapSidebar({
                       aria-expanded={!collapsed}
                       className="flex min-h-[44px] flex-1 items-center justify-between gap-2 px-1 text-left min-w-0"
                     >
-                      <span className="truncate text-xs font-bold">{group.label}</span>
+                      <span className="truncate text-[13px] font-extrabold uppercase tracking-[0.08em] text-white">{group.label}</span>
                       <span className="flex shrink-0 items-center gap-1">
                         <span className="text-[11px] font-semibold text-[var(--text-muted)] tabular-nums">
                           {groupDone}/{groupTotal}
@@ -960,10 +885,10 @@ export function MapSidebar({
                                     ? `Show all layers`
                                     : `Show only ${meta.short}`
                                 }
-                                className={`h-11 shrink-0 rounded-full px-2.5 text-[10px] font-extrabold tracking-wide transition active:scale-95 ${
+                                className={`h-9 shrink-0 border px-2 text-[10px] font-extrabold tracking-wider transition active:scale-95 ${
                                   soloed
-                                    ? 'glass-primary'
-                                    : 'glass-pill text-[var(--text-secondary)]'
+                                    ? 'border-white bg-white text-[#141a24]'
+                                    : 'border-white/45 text-white/90 active:bg-white/10'
                                 }`}
                               >
                                 {soloed ? 'ALL' : 'ONLY'}
@@ -1121,58 +1046,60 @@ export function MapSidebar({
         </div>
       </div>
 
-      {/* Sticky Footer: Hide found + Save filter set */}
-      <div
-        className="sticky bottom-0 z-10 flex shrink-0 items-center gap-2 border-t border-[var(--border-hairline)] pt-2 backdrop-blur-xl"
-        style={{ backgroundColor: 'var(--bg-surface)' }}
-      >
-        <label className="flex min-h-[44px] flex-1 cursor-pointer items-center gap-2.5 px-1">
-          <input
-            type="checkbox"
-            checked={hideCompleted}
-            onChange={onToggleHideCompleted}
-            className="h-5 w-5 shrink-0 accent-[var(--accent-primary)]"
-          />
-          <span className="text-xs font-semibold text-[var(--text-secondary)]">
-            Hide found
-          </span>
-        </label>
-        <button
-          type="button"
-          onClick={saveFilterSet}
-          disabled={activeCategories.length === 0}
-          className="glass-primary inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-full px-4 text-xs font-bold transition active:scale-95 disabled:opacity-40"
-        >
-          {savedFlash ? (
-            <>
-              <Check className="h-4 w-4" /> Saved
-            </>
-          ) : (
-            <>
-              <Save className="h-4 w-4" /> Save set
-            </>
-          )}
-        </button>
+      {/* Footer: personal marker / suggest + home */}
+      <div className="shrink-0 border-t border-white/10 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2.5">
+        <div className="grid grid-cols-2 gap-2">
+          <button type="button"
+            onClick={() => { triggerHaptic('light'); if (!addMode) onToggleAddMode(); onToggleOpen(); }}
+            className="min-h-[48px] border border-teal-300/50 text-[11px] font-extrabold tracking-wide text-teal-200 active:bg-teal-400/15 transition">
+            + PERSONAL MARKER
+          </button>
+          <button type="button"
+            onClick={() => { triggerHaptic('light'); if (!addMode) onToggleAddMode(); onToggleOpen(); }}
+            className="min-h-[48px] border border-white/25 text-[11px] font-extrabold tracking-wide text-white/90 active:bg-white/10 transition">
+            + SUGGEST LOCATION
+          </button>
+        </div>
+        {onExitMap && (
+          <button type="button" onClick={onExitMap}
+            className="mt-1 flex min-h-[40px] w-full items-center justify-center gap-1.5 text-[11px] font-bold tracking-wide text-white/55 active:text-white">
+            <Home className="h-3.5 w-3.5" /> BACK TO TRACKER HOME
+          </button>
+        )}
       </div>
     </div>
   );
 
   return (
     <>
-      {/* Phone-Only Map Layers Bottom Sheet — half snap keeps the map visible */}
-      <GlassBottomSheet
-        open={open}
-        onClose={onToggleOpen}
-        title="Map Layers"
-        subtitle={
-          activeCountyLabel
-            ? `${scopedPins.length} locations in ${activeCountyLabel}`
-            : `${allPins.length} total locations`
-        }
-        initialSnap="half"
-      >
-        <div className="-my-4 flex h-[calc(100%+2rem)] min-h-0 flex-col">{bodyContent}</div>
-      </GlassBottomSheet>
+
+      {/* Dark filter drawer (~85% width, map sliver stays visible) */}
+      {open && (
+        <div className="fixed inset-0 z-[680]" role="dialog" aria-modal="true" aria-label="Map filters">
+          <div className="absolute inset-0 bg-black/35" onClick={onToggleOpen} />
+          <aside className="map-dark-panel map-drawer-in absolute inset-y-0 left-0 flex w-[85%] max-w-[360px] flex-col shadow-2xl">
+            <div className="shrink-0 px-4 pb-1 pt-[max(1rem,env(safe-area-inset-top))]">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center bg-gradient-to-br from-pink-500 via-orange-400 to-teal-400 text-[13px] font-black italic text-white">VI</span>
+                  <h2 className="truncate text-[15px] font-extrabold tracking-[0.06em] text-white">GTA 6 INTERACTIVE MAP</h2>
+                </div>
+                <button type="button" onClick={onToggleOpen} aria-label="Close filters"
+                  className="flex h-11 w-11 shrink-0 items-center justify-center bg-white/[0.07] text-white active:bg-white/15">
+                  <ChevronLeft className="h-5 w-5" />
+                </button>
+              </div>
+              <p className="mt-1.5 text-[12px] text-white/55">
+                {activeCountyLabel
+                  ? `${scopedPins.length.toLocaleString()} locations in ${activeCountyLabel}`
+                  : `${allPins.length.toLocaleString()} total locations`}
+                {' · '}progress saved on this device
+              </p>
+            </div>
+            <div className="flex min-h-0 flex-1 flex-col">{bodyContent}</div>
+          </aside>
+        </div>
+      )}
 
       {ctxMenu && (
         <div

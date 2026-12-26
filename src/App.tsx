@@ -524,6 +524,8 @@ export function App() {
               onJumpToChecklist={jumpToChecklist}
               onJumpToTrophy={jumpToTrophy}
               onNotify={tracker.notify}
+              onExitMap={() => navigateToSection('dashboard')}
+              onOpenFast={() => navigateToSection('fast')}
             />
           )}
 

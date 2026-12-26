@@ -1380,3 +1380,31 @@ textarea:focus-visible {
   pointer-events: none;
   transition: opacity 0.2s ease;
 }
+
+/* ===== Clean map rebuild: dark drawer / settings (original styling) ===== */
+.map-dark-panel {
+  --text-primary: #f4f6fa;
+  --text-secondary: #c3cad6;
+  --text-muted: #8b94a5;
+  --border-hairline: rgba(255,255,255,0.10);
+  --border-strong: rgba(255,255,255,0.22);
+  --glass-well-bg: rgba(255,255,255,0.055);
+  --glass-bg: rgba(255,255,255,0.05);
+  --glass-bg-sheet: #141922;
+  --glass-tab-indicator: #ffffff;
+  --hover-btn-bg: rgba(255,255,255,0.07);
+  --accent-soft-primary: rgba(45,212,191,0.16);
+  --accent-primary-ink: #5eead4;
+  --accent-secondary-ink: #7dd3fc;
+  --bg-surface: #141922;
+  color: var(--text-primary);
+  background: rgba(17,21,29,0.985);
+}
+.map-dark-panel .glass-well { background: rgba(255,255,255,0.055); border: 1px solid rgba(255,255,255,0.09); box-shadow: none; backdrop-filter: none; }
+.map-dark-panel .glass-pill { background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.14); color: var(--text-secondary); box-shadow: none; backdrop-filter: none; }
+.map-dark-panel input::placeholder { color: #7c8595; }
+@keyframes mapDrawerIn { from { transform: translate3d(-100%,0,0); } to { transform: translate3d(0,0,0); } }
+.map-drawer-in { animation: mapDrawerIn 0.28s cubic-bezier(0.32,0.72,0,1); }
+@keyframes mapSheetIn { from { transform: translate3d(0,24px,0); opacity: 0; } to { transform: translate3d(0,0,0); opacity: 1; } }
+.map-sheet-in { animation: mapSheetIn 0.24s cubic-bezier(0.32,0.72,0,1); }
+@media (prefers-reduced-motion: reduce) { .map-drawer-in, .map-sheet-in { animation: none; } }
