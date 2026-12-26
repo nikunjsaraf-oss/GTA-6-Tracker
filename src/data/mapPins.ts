@@ -106,6 +106,8 @@ export interface MapPreferences {
   showGrid: boolean;
   separateOverlaps: boolean;
   markerScale: number; // 0.7..2.0
+  markerOpacity: number; // 0.35..1
+  clustering: boolean; // cluster badges at low zoom (default ON)
 }
 
 const MAP_PREFS_KEY = 'gta6-map-prefs-v2'; // v2: reset separateOverlaps default (was displacing land pins into water)
@@ -115,6 +117,8 @@ export const DEFAULT_MAP_PREFS: MapPreferences = {
   showGrid: true,
   separateOverlaps: false,
   markerScale: 1.0,
+  markerOpacity: 1.0,
+  clustering: true,
 };
 
 export function loadMapPrefs(): MapPreferences {
@@ -136,6 +140,12 @@ export function loadMapPrefs(): MapPreferences {
         typeof parsed.markerScale === 'number' && Number.isFinite(parsed.markerScale)
           ? Math.max(0.7, Math.min(2.0, parsed.markerScale))
           : DEFAULT_MAP_PREFS.markerScale,
+      markerOpacity:
+        typeof parsed.markerOpacity === 'number' && Number.isFinite(parsed.markerOpacity)
+          ? Math.max(0.35, Math.min(1, parsed.markerOpacity))
+          : DEFAULT_MAP_PREFS.markerOpacity,
+      clustering:
+        typeof parsed.clustering === 'boolean' ? parsed.clustering : DEFAULT_MAP_PREFS.clustering,
     };
   } catch {
     return DEFAULT_MAP_PREFS;

@@ -21,6 +21,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Check,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   Copy,
   Download,
   Layers,
@@ -35,6 +37,8 @@ import {
   Route,
   Ruler,
   Scan,
+  Search,
+  Star,
   Trash2,
   Upload,
   X,
@@ -105,6 +109,44 @@ interface MapViewProps {
 const ALL_CATEGORIES = Object.keys(PIN_CATEGORY_META) as MapPinCategory[];
 const PX_PER_MILE = 48;
 const COUNTY_STORAGE_KEY = 'gta6-map-county-v1';
+const FILTERS_STORAGE_KEY = 'gta6-map-filters-v1';
+const FAVOURITES_STORAGE_KEY = 'gta6-map-favourites-v1';
+
+// Curated first-run default (never an all-on pin carpet); persisted after that.
+const CURATED_DEFAULT_CATEGORIES: MapPinCategory[] = [
+  'vault', 'small_bank', 'payday', 'gang', 'drone', 'shooting', 'yoga',
+  'stunt', 'race', 'garage', 'safehouse', 'secret', 'flamingo', 'underwater',
+];
+
+function loadPersistedFilters(): { categories: MapPinCategory[]; hideCompleted: boolean } | null {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const catParam = params.get('category');
+    if (catParam && PIN_CATEGORY_META[catParam as MapPinCategory]) {
+      return { categories: [catParam as MapPinCategory], hideCompleted: false };
+    }
+    const raw = window.localStorage.getItem(FILTERS_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { categories?: string[]; hideCompleted?: boolean };
+    if (!Array.isArray(parsed.categories)) return null;
+    const categories = parsed.categories.filter(
+      (c): c is MapPinCategory => Boolean(PIN_CATEGORY_META[c as MapPinCategory])
+    );
+    return { categories, hideCompleted: Boolean(parsed.hideCompleted) };
+  } catch {
+    return null;
+  }
+}
+
+function loadFavourites(): string[] {
+  try {
+    const raw = window.localStorage.getItem(FAVOURITES_STORAGE_KEY);
+    const parsed = raw ? (JSON.parse(raw) as unknown) : [];
+    return Array.isArray(parsed) ? parsed.filter((v): v is string => typeof v === 'string') : [];
+  } catch {
+    return [];
+  }
+}
 
 // Quick thumb-zone category chips (long-press any chip to solo it)
 const CHIP_RAIL_CATEGORIES: MapPinCategory[] = [
@@ -266,9 +308,15 @@ export function MapView({
   const [layersPopoverOpen, setLayersPopoverOpen] = useState(false);
   const [morePopoverOpen, setMorePopoverOpen] = useState(false);
 
-  const [activeCategories, setActiveCategories] = useState<MapPinCategory[]>(ALL_CATEGORIES);
-  const [hideCompleted, setHideCompleted] = useState(false);
+  const [activeCategories, setActiveCategories] = useState<MapPinCategory[]>(
+    () => loadPersistedFilters()?.categories ?? CURATED_DEFAULT_CATEGORIES
+  );
+  const [hideCompleted, setHideCompleted] = useState<boolean>(
+    () => loadPersistedFilters()?.hideCompleted ?? false
+  );
   const [search, setSearch] = useState('');
+  const [topSearchFocused, setTopSearchFocused] = useState(false);
+  const [favouriteIds, setFavouriteIds] = useState<string[]>(() => loadFavourites());
   const [addMode, setAddMode] = useState(false);
   const [moveMode, setMoveMode] = useState(false);
   const [measureMode, setMeasureMode] = useState(false);
@@ -334,6 +382,32 @@ export function MapView({
       saveMapPrefs(next);
       return next;
     });
+  };
+
+  // Persist guest filters + favourites across visits
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(
+        FILTERS_STORAGE_KEY,
+        JSON.stringify({ categories: activeCategories, hideCompleted })
+      );
+    } catch {
+      // ignore quota
+    }
+  }, [activeCategories, hideCompleted]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(FAVOURITES_STORAGE_KEY, JSON.stringify(favouriteIds));
+    } catch {
+      // ignore quota
+    }
+  }, [favouriteIds]);
+
+  const toggleFavourite = (pinId: string) => {
+    setFavouriteIds((prev) =>
+      prev.includes(pinId) ? prev.filter((id) => id !== pinId) : [...prev, pinId]
+    );
   };
 
   const [collectiblePins, setCollectiblePins] = useState<MapPinType[]>([]);
@@ -659,7 +733,29 @@ export function MapView({
 
     let restoredCamera = false;
     try {
-      const savedCam = window.localStorage.getItem('gta6-map-camera-v1');
+      const urlParams = new URLSearchParams(window.location.search);
+      const urlZ = Number(urlParams.get('z'));
+      const urlX = Number(urlParams.get('x'));
+      const urlY = Number(urlParams.get('y'));
+      if (
+        urlParams.get('z') !== null &&
+        Number.isFinite(urlZ) && Number.isFinite(urlX) && Number.isFinite(urlY)
+      ) {
+        map.setView(
+          [
+            Math.max(0, Math.min(MAP_HEIGHT, MAP_HEIGHT - urlY)),
+            Math.max(0, Math.min(MAP_WIDTH, urlX)),
+          ],
+          Math.max(0, Math.min(5, urlZ)),
+          { animate: false }
+        );
+        restoredCamera = true;
+      }
+    } catch {
+      // ignore bad deep-link camera
+    }
+    try {
+      const savedCam = restoredCamera ? null : window.localStorage.getItem('gta6-map-camera-v1');
       if (savedCam && !new URLSearchParams(window.location.search).get('pin')) {
         const parsed = JSON.parse(savedCam) as { lat?: number; lng?: number; zoom?: number };
         if (
@@ -718,6 +814,11 @@ export function MapView({
             'gta6-map-camera-v1',
             JSON.stringify({ lat: c.lat, lng: c.lng, zoom: z })
           );
+          const url = new URL(window.location.href);
+          url.searchParams.set('z', z.toFixed(1));
+          url.searchParams.set('x', String(Math.round(c.lng)));
+          url.searchParams.set('y', String(Math.round(MAP_HEIGHT - c.lat)));
+          window.history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`);
         } catch {
           // ignore quota errors
         }
@@ -886,7 +987,8 @@ export function MapView({
   }, [fullscreen, sidebarOpen]);
 
   // Run off-thread worker query (with instant sync fallback) on filter/viewport/zoom changes
-  const shouldCluster = !moveMode && routeOrderedPins.length === 0 && zoomLevel < 3;
+  const shouldCluster =
+    prefs.clustering && !moveMode && routeOrderedPins.length === 0 && zoomLevel < 3;
   useEffect(() => {
     const query = {
       activeCategories,
@@ -1045,6 +1147,21 @@ export function MapView({
     }
   }, [zoomLevel, prefs.baseStyle, prefs.showGrid]);
 
+  // Deep-link category isolation (?category=flamingo) mirrors solo state
+  useEffect(() => {
+    try {
+      const url = new URL(window.location.href);
+      if (activeCategories.length === 1) {
+        url.searchParams.set('category', activeCategories[0]);
+      } else {
+        url.searchParams.delete('category');
+      }
+      window.history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`);
+    } catch {
+      // ignore
+    }
+  }, [activeCategories]);
+
   // Sync activeCounty inverse-dim boundary mask, persistence, prefetch & URL ?county=
   useEffect(() => {
     const layer = countyLayerRef.current;
@@ -1133,17 +1250,19 @@ export function MapView({
     // 1) Density-tiered cluster badges with completion arc ring
     for (const cl of clusters) {
       const count = cl.count;
-      const size = count >= 20 ? 36 : count >= 10 ? 32 : count >= 5 ? 28 : 25;
+      const size = count >= 20 ? 34 : count >= 10 ? 30 : count >= 5 ? 27 : 24;
       const ringHtml = getClusterSvgRing(count, cl.completedCount, size, '#34d399');
-      const bg = getVibrantClusterColor(count, cl.dominantColor);
-      const textCol = bg === '#eab308' ? '#0f172a' : '#ffffff';
+      // Dark count badge with white ring; dominant category colour as accent edge
+      const accent = getVibrantClusterColor(count, cl.dominantColor);
+      const bg = 'rgba(13,15,23,0.88)';
+      const textCol = '#ffffff';
       const icon = L.divIcon({
         className: 'gta6-map-pin-wrapper',
         html: `<div style="
           position:relative;width:${size}px;height:${size}px;border-radius:9999px;
           background:${bg};color:${textCol};
-          border:2px solid #0d0f17;
-          box-shadow:0 4px 12px rgba(0,0,0,0.45);
+          border:2px solid rgba(255,255,255,0.9);
+          box-shadow:0 4px 12px rgba(0,0,0,0.45), 0 0 0 2px ${accent};
           display:flex;align-items:center;justify-content:center;
           font-size:${count >= 20 ? 12 : 11}px;font-weight:800;
           cursor:pointer;
@@ -1195,7 +1314,7 @@ export function MapView({
           renderer: canvasRendererRef.current,
           radius: Math.max(5, Math.round(size * 0.38)),
           fillColor: color,
-          fillOpacity: done ? 0.55 : 0.94,
+          fillOpacity: (done ? 0.55 : 0.94) * prefs.markerOpacity,
           color: '#0d0f17',
           weight: 1.6,
         });
@@ -1248,7 +1367,7 @@ export function MapView({
           color:#fff;
           font-size:${routeNum ? Math.max(9, Math.round(size * 0.44)) : Math.max(8, Math.round(size * 0.46))}px;
           font-weight:800;
-          opacity:${done && !routeNum ? 0.65 : routeDone ? 0.6 : 1};
+          opacity:${(done && !routeNum ? 0.65 : routeDone ? 0.6 : 1) * prefs.markerOpacity};
           cursor:${moveMode ? 'grab' : 'pointer'};
         "><span style="transform:${innerTransform};line-height:1;">${escapeHtml(glyph)}</span></div>`,
         iconSize: [size, size],
@@ -1303,6 +1422,7 @@ export function MapView({
     prefs.baseStyle,
     prefs.separateOverlaps,
     prefs.markerScale,
+    prefs.markerOpacity,
     revealedSpoilerPinIds,
     routeOrderIndex,
     routeCompletedIds,
@@ -1506,7 +1626,8 @@ export function MapView({
   };
 
   const canResetMap =
-    activeCategories.length !== ALL_CATEGORIES.length ||
+    activeCategories.length !== CURATED_DEFAULT_CATEGORIES.length ||
+    !CURATED_DEFAULT_CATEGORIES.every((c) => activeCategories.includes(c)) ||
     hideCompleted ||
     search.trim().length > 0 ||
     routeOrderedPins.length > 0 ||
@@ -1515,6 +1636,42 @@ export function MapView({
   const remainingRouteCount = routeOrderedPins.filter((p) => !routeCompletedIds.includes(p.id)).length;
   const selectedMasked = selectedPin ? isPinSpoilerMasked(selectedPin) : false;
   const selectedWorld = selectedPin ? toGtadbWorldCoords(selectedPin.x, selectedPin.y) : null;
+  const selectedIsFavourite = selectedPin ? favouriteIds.includes(selectedPin.id) : false;
+
+  // Prev/next within category (county-scoped, south-to-north sweep order)
+  const categorySiblings = selectedPin
+    ? countyScopedPins
+        .filter((p) => p.category === selectedPin.category)
+        .sort((a, b) => b.y - a.y || a.x - b.x)
+    : [];
+  const siblingIndex = selectedPin
+    ? categorySiblings.findIndex((p) => p.id === selectedPin.id)
+    : -1;
+  const goToSibling = (dir: 1 | -1) => {
+    if (categorySiblings.length === 0 || siblingIndex < 0) return;
+    const next =
+      categorySiblings[
+        (siblingIndex + dir + categorySiblings.length) % categorySiblings.length
+      ];
+    triggerHaptic('light');
+    setSelectedPinId(next.id);
+    focusPinAboveSheet(next, Math.max(zoomLevel, 3.5), 0.45);
+  };
+
+  // Persistent top search suggestions (category + county subtitle)
+  const topSearchMatches = (() => {
+    const q = search.trim().toLowerCase();
+    if (!q || !topSearchFocused) return [];
+    const out: MapPinType[] = [];
+    for (let i = 0; i < countyScopedPins.length && out.length < 8; i++) {
+      const pin = countyScopedPins[i];
+      if (isPinSpoilerMasked(pin)) continue;
+      const haystack =
+        `${pin.title} ${pin.region ?? ''} ${PIN_CATEGORY_META[pin.category].label}`.toLowerCase();
+      if (haystack.includes(q)) out.push(pin);
+    }
+    return out;
+  })();
 
   return (
     <div
@@ -1589,13 +1746,20 @@ export function MapView({
           copyShareLink({ category: cat }, `Isolated ${PIN_CATEGORY_META[cat].label}`)
         }
         onSelectSearchResult={(pin) => {
-          setActiveCategories((prev) =>
-            prev.includes(pin.category) ? prev : [...prev, pin.category]
-          );
+          // Find-it loop: isolate category, fly to pin, open detail sheet
+          setActiveCategories([pin.category]);
+          setSearch('');
+          setTopSearchFocused(false);
           setSelectedPinId(pin.id);
           focusPinAboveSheet(pin, 4, 0.5);
           setSidebarOpen(false);
         }}
+        onApplyFilterSet={(categories: MapPinCategory[], hide: boolean) => {
+          setActiveCategories(categories);
+          setHideCompleted(hide);
+          onNotify('Filter set applied', `${categories.length} layers`, 'info');
+        }}
+        onTogglePinDone={handleTogglePinDone}
         onStartPlaceCustomInCategory={(cat) => {
           setNewCategory(cat);
           setAddMode(true);
@@ -1678,6 +1842,67 @@ export function MapView({
               <ChevronDown className="h-3.5 w-3.5 opacity-70 shrink-0" />
             )}
           </button>
+        </div>
+
+        {/* Persistent top search: live suggestions, tap = isolate + fly + detail */}
+        <div className="absolute top-[64px] inset-x-3 z-[458]">
+          <label className="relative flex items-center liquid-glass-dock rounded-full">
+            <Search className="pointer-events-none absolute left-3.5 h-4 w-4 text-[var(--text-muted)]" />
+            <input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              onFocus={() => setTopSearchFocused(true)}
+              onBlur={() => window.setTimeout(() => setTopSearchFocused(false), 180)}
+              aria-label="Search places and categories"
+              placeholder={`Search ${countyScopedPins.length} places…`}
+              className="w-full rounded-full bg-transparent pl-10 pr-11 py-2.5 min-h-[44px] text-xs outline-none placeholder:text-[var(--text-muted)] text-[var(--text-primary)]"
+            />
+            {search && (
+              <button
+                onClick={() => setSearch('')}
+                className="absolute right-1 flex h-11 w-11 items-center justify-center text-[var(--text-muted)]"
+                aria-label="Clear search"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            )}
+          </label>
+          {topSearchMatches.length > 0 && (
+            <div className="mt-1.5 overflow-hidden rounded-3xl liquid-glass-sheet divide-y divide-[var(--border-hairline)] shadow-2xl">
+              {topSearchMatches.map((pin) => {
+                const meta = PIN_CATEGORY_META[pin.category];
+                const done = isPinCompleted(pin, state);
+                return (
+                  <button
+                    key={pin.id}
+                    onClick={() => {
+                      setActiveCategories([pin.category]);
+                      setSearch('');
+                      setTopSearchFocused(false);
+                      setSelectedPinId(pin.id);
+                      focusPinAboveSheet(pin, 4, 0.5);
+                    }}
+                    className="flex w-full min-h-[44px] items-center gap-2.5 px-3.5 py-2 text-left hover:bg-[var(--hover-btn-bg)] transition"
+                  >
+                    <span className="text-sm leading-none shrink-0">{meta.glyph}</span>
+                    <span className="min-w-0 flex-1">
+                      <span className={`block truncate text-xs font-semibold ${done ? 'line-through text-[var(--text-muted)]' : ''}`}>
+                        {pin.title}
+                      </span>
+                      <span className="block truncate text-[11px] text-[var(--text-muted)]">
+                        {meta.short}
+                        {pin.region ? ` · ${pin.region}` : ''}
+                        {activeCountyDef ? ` · ${activeCountyDef.name.replace(' / Lummox', '')}` : ''}
+                      </span>
+                    </span>
+                    {favouriteIds.includes(pin.id) && (
+                      <Star className="h-3.5 w-3.5 shrink-0 fill-amber-400 text-amber-400" />
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
 
         {/* Category Chip Rail (Thumb-Zone — Tap to toggle, Long-Press to Solo) */}
@@ -1928,6 +2153,34 @@ export function MapView({
               />
             </label>
 
+            <label className="flex min-h-[44px] items-center justify-between py-1 cursor-pointer">
+              <span className="font-medium">Cluster pins when zoomed out</span>
+              <input
+                type="checkbox"
+                checked={prefs.clustering}
+                onChange={(e) => updatePrefs({ clustering: e.target.checked })}
+                className="h-5 w-5 accent-[var(--accent-primary)]"
+              />
+            </label>
+
+            <label className="block space-y-2">
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-semibold text-[var(--text-muted)]">Marker opacity</span>
+                <span className="tabular-nums font-bold text-[var(--accent-primary-ink)]">
+                  {Math.round(prefs.markerOpacity * 100)}%
+                </span>
+              </div>
+              <input
+                type="range"
+                min={0.35}
+                max={1}
+                step={0.05}
+                value={prefs.markerOpacity}
+                onChange={(e) => updatePrefs({ markerOpacity: Number(e.target.value) })}
+                className="w-full accent-[var(--accent-primary)]"
+              />
+            </label>
+
             <label className="block space-y-2">
               <div className="flex items-center justify-between text-xs">
                 <span className="font-semibold text-[var(--text-muted)]">Marker size</span>
@@ -2131,20 +2384,38 @@ export function MapView({
                 )
               )}
 
+              {/* Big thumb-friendly found toggle */}
+              <button
+                onClick={() => {
+                  triggerHaptic('success');
+                  handleTogglePinDone(selectedPin);
+                }}
+                aria-pressed={isPinCompleted(selectedPin, state)}
+                className={`flex w-full min-h-[52px] items-center justify-center gap-2 rounded-full px-4 py-3 text-sm font-bold transition active:scale-[0.98] ${
+                  isPinCompleted(selectedPin, state)
+                    ? 'bg-emerald-500 text-white'
+                    : 'glass-primary'
+                }`}
+              >
+                <Check className="h-5 w-5" />
+                {isPinCompleted(selectedPin, state) ? 'Found ✓' : 'Mark as Found'}
+              </button>
+
               <div className="flex flex-wrap gap-2 pt-1">
                 <button
                   onClick={() => {
-                    triggerHaptic('success');
-                    handleTogglePinDone(selectedPin);
+                    triggerHaptic('light');
+                    toggleFavourite(selectedPin.id);
                   }}
-                  className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2.5 text-xs font-semibold transition active:scale-95 ${
-                    isPinCompleted(selectedPin, state)
-                      ? 'bg-emerald-500 text-white'
-                      : 'glass-primary'
+                  aria-pressed={selectedIsFavourite}
+                  className={`glass-pill inline-flex min-h-[44px] items-center gap-1.5 px-3.5 py-2.5 text-xs font-semibold ${
+                    selectedIsFavourite ? 'text-amber-500' : ''
                   }`}
                 >
-                  <Check className="h-4 w-4" />
-                  {isPinCompleted(selectedPin, state) ? 'Completed' : 'Mark Complete'}
+                  <Star
+                    className={`h-4 w-4 ${selectedIsFavourite ? 'fill-amber-400 text-amber-400' : ''}`}
+                  />
+                  {selectedIsFavourite ? 'Favourited' : 'Favourite'}
                 </button>
                 <button
                   onClick={() => {
@@ -2196,6 +2467,30 @@ export function MapView({
                 )}
               </div>
 
+              {/* Prev/next within category: guided checklist navigation */}
+              {categorySiblings.length > 1 && siblingIndex >= 0 && (
+                <div className="flex items-center justify-between gap-2 pt-2 border-t border-[var(--border-hairline)]">
+                  <button
+                    onClick={() => goToSibling(-1)}
+                    aria-label="Previous in category"
+                    className="glass-pill inline-flex min-h-[44px] items-center gap-1 px-3.5 py-2.5 text-xs font-semibold active:scale-95 transition"
+                  >
+                    <ChevronLeft className="h-4 w-4" /> Prev
+                  </button>
+                  <span className="text-[11px] font-semibold tabular-nums text-[var(--text-muted)]">
+                    {siblingIndex + 1} of {categorySiblings.length}{' '}
+                    {PIN_CATEGORY_META[selectedPin.category].short}
+                  </span>
+                  <button
+                    onClick={() => goToSibling(1)}
+                    aria-label="Next in category"
+                    className="glass-pill inline-flex min-h-[44px] items-center gap-1 px-3.5 py-2.5 text-xs font-semibold active:scale-95 transition"
+                  >
+                    Next <ChevronRight className="h-4 w-4" />
+                  </button>
+                </div>
+              )}
+
               {selectedPin.sourceUrls && selectedPin.sourceUrls.length > 0 && (
                 <div className="pt-2 border-t border-[var(--border-hairline)] flex flex-wrap items-center gap-1.5">
                   <span className="text-[11px] font-medium text-[var(--text-muted)] mr-1">Sources:</span>
@@ -2221,7 +2516,7 @@ export function MapView({
         )}
 
         {/* Subtle CC BY 4.0 Attribution Pill (clear of dock, chip rail & compass on every viewport) */}
-        <div className="absolute top-[64px] left-3 z-[440] flex items-center gap-1 rounded-full liquid-glass-pill px-2.5 py-0.5 text-[9px] text-[var(--text-secondary)]">
+        <div className="absolute top-[118px] right-3 z-[440] flex items-center gap-1 rounded-full liquid-glass-pill px-2.5 py-0.5 text-[9px] text-[var(--text-secondary)]">
           <a href="https://map.gtadb.org" target="_blank" rel="noopener noreferrer" className="font-semibold text-[var(--accent-secondary-ink)] hover:underline">
             gtadb.org
           </a>
