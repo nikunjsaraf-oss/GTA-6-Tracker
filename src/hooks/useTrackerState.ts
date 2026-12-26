@@ -48,6 +48,7 @@ import {
 } from '../utils/guestStorage';
 import { clearSwrCache, readSwrCache } from '../utils/swrCache';
 import { applyChecklistToTrophySync } from '../utils/sync';
+import { applyAppleStatusBarStyle } from '../utils/pwa';
 import { playSfx, setSfxEnabled } from '../utils/sfx';
 
 export interface ToastNotice {
@@ -198,6 +199,7 @@ export function useTrackerState() {
       if (themeColorEl) {
         themeColorEl.content = isDark ? metaMeta.themeColorDark : metaMeta.themeColorLight;
       }
+      applyAppleStatusBarStyle(isDark);
     };
     apply(state.settings.theme);
 

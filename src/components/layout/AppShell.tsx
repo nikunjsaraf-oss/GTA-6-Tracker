@@ -468,10 +468,10 @@ export function AppShell({
         {/* Slim header on Map (VI badge + title + menu, no search);
             collapsing large-title bar elsewhere. */}
         <header
-          className={`sticky top-0 z-30 shrink-0 pt-[env(safe-area-inset-top)] transition-colors duration-250 ${
+          className={`sticky top-0 z-30 shrink-0 pt-[env(safe-area-inset-top)] bg-[var(--bg-canvas)] transition-colors duration-250 ${
             isMapView || collapseT > 0.12
-              ? 'bg-[var(--glass-bg-strong)] backdrop-blur-2xl border-b border-[var(--border-hairline)] shadow-[0_8px_28px_-16px_rgba(15,23,42,0.22)]'
-              : 'bg-transparent border-b border-transparent'
+              ? 'border-b border-[var(--border-hairline)] shadow-[0_8px_28px_-16px_rgba(15,23,42,0.22)]'
+              : 'border-b border-transparent'
           }`}
         >
           <div className={`px-4 flex items-center justify-between gap-2 w-full ${isMapView ? 'h-12' : 'h-14'}`}>

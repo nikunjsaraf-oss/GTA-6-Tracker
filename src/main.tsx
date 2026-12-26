@@ -14,7 +14,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import { DEFAULT_VISUAL_THEME, isValidVisualTheme, VISUAL_THEME_MAP } from './constants/themes';
-import { applyPwaRootAttributes, subscribeAppResume } from './utils/pwa';
+import { applyAppleStatusBarStyle, applyPwaRootAttributes, subscribeAppResume } from './utils/pwa';
 import { readSwrCache } from './utils/swrCache';
 import './index.css';
 
@@ -38,6 +38,7 @@ try {
   if (colorEl && metaTheme) {
     colorEl.content = isDark ? metaTheme.themeColorDark : metaTheme.themeColorLight;
   }
+  applyAppleStatusBarStyle(isDark);
 } catch {
   document.documentElement.setAttribute('data-theme', DEFAULT_VISUAL_THEME);
 }
