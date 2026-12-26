@@ -198,7 +198,9 @@ export function WainkCategoryCounters({
                     onSetCategory(cat.id, Math.max(0, Math.min(cat.total, Number.isNaN(n) ? 0 : n)));
                   }}
                   className="w-10 bg-transparent text-center text-xs font-bold tabular-nums outline-none"
+                  aria-label={`${cat.label} count, out of ${cat.total}`}
                 />
+                <span className="text-xs font-bold tabular-nums text-[var(--text-muted)]" aria-hidden="true">/{cat.total}</span>
                 <button
                   onClick={() => {
                     triggerHaptic('light');
