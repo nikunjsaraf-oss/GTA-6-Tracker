@@ -1062,8 +1062,8 @@ export function MapSidebar({
         </div>
         {onExitMap && (
           <button type="button" onClick={onExitMap}
-            className="mt-1 flex min-h-[40px] w-full items-center justify-center gap-1.5 text-[11px] font-bold tracking-wide text-white/55 active:text-white">
-            <Home className="h-3.5 w-3.5" /> BACK TO TRACKER HOME
+            className="mt-2 flex min-h-[48px] w-full items-center justify-center gap-2 bg-white text-[12px] font-extrabold tracking-[0.1em] text-[#141a24] active:scale-[0.98] transition">
+            <Home className="h-4 w-4" /> BACK TO TRACKER HOME
           </button>
         )}
       </div>
