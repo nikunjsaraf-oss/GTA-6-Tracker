@@ -37,7 +37,7 @@ export const PIN_CATEGORY_META: Record<MapPinCategory, PinCategoryMeta> = {
   yoga: { label: 'Yoga & Meditation', color: '#10b981', short: 'Yoga', linkedChecklistId: 'meditation-spots', linkedTrophyId: 'positive-mental-attitude' },
   stunt: { label: 'Stunt Jumps', color: '#06b6d4', short: 'Stunts', linkedChecklistId: 'stunts' },
   race: { label: 'Races & Tracks', color: '#f43f5e', short: 'Races', linkedChecklistId: 'unique-races' },
-  garage: { label: 'Garages', color: '#a78bfa', short: 'Garages', linkedTrophyId: 'little-boxes' },
+  garage: { label: 'Garages & Mod Shops', color: '#a78bfa', short: 'Garages', linkedTrophyId: 'little-boxes' },
   safehouse: { label: 'Safehouses', color: '#6366f1', short: 'Safehouses' },
   shop: { label: 'Shops & Services', color: '#64748b', short: 'Shops', linkedChecklistId: 'styles-discovered' },
   weapon: { label: 'Gun Stores & Weapons', color: '#ef4444', short: 'Weapons', linkedChecklistId: 'weapons-found' },
@@ -51,7 +51,7 @@ export const PIN_CATEGORY_META: Record<MapPinCategory, PinCategoryMeta> = {
   street_art: { label: 'Street Art & Murals', color: '#ec4899', short: 'Street Art' },
   legendary_animal: { label: 'Legendary Animals', color: '#16a34a', short: 'Wildlife', linkedChecklistId: 'animals-studied' },
   collectible: { label: 'Books & Magazines', color: '#818cf8', short: 'Books', linkedChecklistId: 'magazines-books-comics' },
-  encounter: { label: 'Encounters & Contacts', color: '#94a3b8', short: 'Encounters', linkedChecklistId: 'optional-tasks' },
+  encounter: { label: 'Encounters', color: '#94a3b8', short: 'Encounters', linkedChecklistId: 'optional-tasks' },
   secret: { label: 'Secrets & Trophies', color: '#ec4899', short: 'Secrets' },
   loot: { label: 'Yellow Loot Boxes', color: '#eab308', short: 'Loot' },
   vehicle: { label: 'Standout Vehicles', color: '#38bdf8', short: 'Vehicles', linkedChecklistId: 'vehicles-scanned' },
@@ -71,6 +71,14 @@ export const PIN_CATEGORY_META: Record<MapPinCategory, PinCategoryMeta> = {
   arcade: { label: 'Arcade, Pool & Mini Golf', color: '#818cf8', short: 'Arcade', linkedChecklistId: 'video-games' },
   knife_flight: { label: 'Knife Flights', color: '#94a3b8', short: 'Knife Flights', linkedChecklistId: 'stunts' },
   fishing: { label: 'Fishing Spots', color: '#2dd4bf', short: 'Fishing' },
+  food: { label: 'Food & Drink', color: '#fb7185', short: 'Food' },
+  atm: { label: 'ATMs', color: '#4ade80', short: 'ATMs' },
+  fuel: { label: 'Gas & EV Charging', color: '#f97316', short: 'Fuel' },
+  transit: { label: 'Transit & Marinas', color: '#38bdf8', short: 'Transit' },
+  airport: { label: 'Airports & Helipads', color: '#60a5fa', short: 'Airports' },
+  parking: { label: 'Parking Garages', color: '#94a3b8', short: 'Parking' },
+  gym: { label: 'Gyms', color: '#34d399', short: 'Gyms' },
+  playlist: { label: 'Unique Playlists', color: '#e879f9', short: 'Playlists', linkedChecklistId: 'unique-playlists' },
   custom: { label: 'Custom Pins', color: '#14b8a6', short: 'Custom' },
 };
 
@@ -81,10 +89,12 @@ export interface PinCategoryGroup {
 }
 
 export const PIN_CATEGORY_GROUPS: PinCategoryGroup[] = [
-  { id: 'robberies', label: 'Robberies & Ops', categories: ['vault', 'small_bank', 'payday', 'gang', 'dropoff', 'smash', 'kittylab', 'tow_atm', 'safe'] },
-  { id: 'activities', label: 'Activities & Races', categories: ['drone', 'shooting', 'yoga', 'stunt', 'race', 'bridge', 'basejump', 'knife_flight', 'hoop', 'arcade', 'fishing'] },
-  { id: 'services', label: 'Garages, Homes & Services', categories: ['safehouse', 'garage', 'weapon', 'shop', 'encounter', 'vehicle'] },
-  { id: 'collections', label: 'Collectibles & Landmarks', categories: ['landmark', 'waink', 'secret', 'flamingo', 'card', 'meteorite', 'doubloon', 'underwater', 'street_art', 'legendary_animal', 'collectible', 'hidden_package', 'loot', 'scoop', 'clothing', 'watch', 'treasure', 'target_deck'] },
+  { id: 'places', label: 'Places', categories: ['safehouse', 'landmark', 'encounter', 'secret'] },
+  { id: 'robberies', label: 'Robberies & Crime', categories: ['vault', 'small_bank', 'payday', 'gang', 'dropoff', 'smash', 'kittylab', 'tow_atm', 'safe'] },
+  { id: 'collectibles', label: 'Collectibles', categories: ['waink', 'flamingo', 'card', 'meteorite', 'doubloon', 'underwater', 'street_art', 'collectible', 'hidden_package', 'loot', 'scoop', 'clothing', 'watch', 'treasure', 'target_deck', 'playlist'] },
+  { id: 'activities', label: 'Activities & Races', categories: ['drone', 'shooting', 'yoga', 'gym', 'stunt', 'race', 'bridge', 'basejump', 'knife_flight', 'hoop', 'arcade', 'fishing', 'legendary_animal'] },
+  { id: 'shops', label: 'Shops, Food & Services', categories: ['shop', 'food', 'weapon', 'atm'] },
+  { id: 'travel', label: 'Travel & Vehicles', categories: ['vehicle', 'garage', 'fuel', 'transit', 'airport', 'parking'] },
   { id: 'custom', label: 'Personal Markers', categories: ['custom'] },
 ];
 
@@ -125,7 +135,7 @@ export interface MapPreferences {
   openWhereLeftOff: boolean;
 }
 
-const MAP_PREFS_KEY = 'gta6-map-prefs-v3'; // v3: clean rebuild — clustering off + small pins by default
+const MAP_PREFS_KEY = 'gta6-map-prefs-v4'; // v4: map rebuild — group nearby Auto + found Dim by default
 
 export const DEFAULT_MAP_PREFS: MapPreferences = {
   baseStyle: 'day',
@@ -133,7 +143,7 @@ export const DEFAULT_MAP_PREFS: MapPreferences = {
   separateOverlaps: false,
   markerScale: 1.0,
   markerOpacity: 1.0,
-  clustering: false,
+  clustering: true, // Group nearby: Auto (only when >=150 pins on screen)
   foundMode: 'dim',
   markerOrder: 'game',
   detailMode: 'panel',
@@ -362,14 +372,24 @@ export function buildAutoRoute(
 
 // Pre-seeded interactive pins aligned to the official Visit Leonida map (1408×1948 edge-to-edge cropped).
 // District-level placements carry isApprox: true; toggle "Move Pins" to fine-tune any pin's exact spot.
-let collectibleCache: MapPin[] | null = null;
-/** Lazily loads collectible + remaining-category pins (keeps initial JS under budget). */
-export async function loadCollectiblePins(): Promise<MapPin[]> {
-  if (!collectibleCache) {
-    const [mod, rem] = await Promise.all([import('./collectiblePins'), import('./remainingPins')]);
-    collectibleCache = [...mod.COLLECTIBLE_PINS, ...rem.REMAINING_PINS];
+let allPinsCache: MapPin[] | null = null;
+let pinAliasesCache: Record<string, string> = {};
+/**
+ * Lazily loads the generated GTA6Help pin dataset (15k pins, keeps initial
+ * JS under budget). Matched pins carry legacy ids/links; unmatched legacy
+ * pins are included flagged approximate. See docs/pin-coordinate-diagnosis.md.
+ */
+export async function loadAllMapPins(): Promise<{ pins: MapPin[]; aliases: Record<string, string> }> {
+  if (!allPinsCache) {
+    const mod = await import('./gta6helpPins');
+    allPinsCache = mod.GTA6HELP_PINS;
+    pinAliasesCache = mod.PIN_ID_ALIASES;
   }
-  return collectibleCache;
+  return { pins: allPinsCache, aliases: pinAliasesCache };
+}
+/** @deprecated Use loadAllMapPins. */
+export async function loadCollectiblePins(): Promise<MapPin[]> {
+  return (await loadAllMapPins()).pins;
 }
 
 export const DEFAULT_MAP_PINS: MapPin[] = [

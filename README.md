@@ -11,7 +11,7 @@ A modern, open-source companion web app for tracking **GTA VI 100% Story Complet
 
 - **Story 100% Checklist (`35` Weighted Requirements)** — Weighted to match the actual in-game menu (`Story & Tasks 77%`, `Exploration & Activities 20%`, `Discovery 3%`), official menu sort order, numerical counters, and granular sub-trackers (Drone Race vans, Shooting Range venues, WAiNK categories).
 - **Platinum Trophy Tracker (`55` PS5 Trophies)** — Complete `1P / 2G / 6S / 46B` breakdown, Spoiler-Free blurring for hidden trophies, auto-sync from checklist progress, and automatic Platinum unlock when the other 54 trophies are earned.
-- **Interactive Leonida Map** — Crisp multi-resolution `z=0..5` tiles powered by `gtadb.org` (`CC BY 4.0`), **`9,011` researched pins** (flamingos, cards, WAiNK, meteorites, doubloons, underwater, legendary animals, hidden packages, loot, vehicles, random events, safes, stunts, meditation spots and more; CC BY 4.0 open data, see `docs/map-data-gaps.md`), **7-county filter with boundary highlight**, camera persistence, Canvas fast-path, `O(n)` hash-grid clustering, and 2-opt TSP route builder.
+- **Interactive Leonida Map** — Crisp multi-resolution `z=0..5` tiles powered by `gtadb.org` (`CC BY 4.0`), **`15,032` pins** (GTA6Help `places.json` import — flamingos, cards, WAiNK, meteorites, ATMs, bus stops, food, fuel, transit, landmarks and more — merged with the previous dataset so found-ticks and checklist links survive; CC BY 4.0 open data, see `docs/pin-coordinate-diagnosis.md`), **7-county filter**, camera + filter persistence, single-canvas viewport-culled rendering, plain count clustering when 150+ pins are on screen, and Vault/Drone route loops.
 - **9 Complete Visual Themes + Apple-Grade Liquid Glass System** — Switch seamlessly in Settings between **Cyberpunk**, **GTA VI**, **Super Mario**, **Pixelated (8-Bit)**, **Synthwave**, **Terminal (CRT)**, **Professional**, **Standard**, and **Minimalistic**, plus a frosted-glass **Component Gallery**, **S/M/L text scaling**, **High Contrast**, and **Reduced Transparency** modes.
 - **One-Thumb Play Mode & Co-Pilot Dashboard** — Dedicated `>=56px` touch targets with wake-lock & Undo strip, **Next Best Thing** ROI hero card, **Almost There** trophies, Weekly Pace / Platinum ETA forecast, **1080×1920 PNG Share Card**, and **per-tab scroll position restoration**.
 - **Instant Firebase Cloud Sync + Durable Guest Safety** — Sign in once with Google to sync instantly across devices (with SWR instant reload cache and merge-conflict resolution when transitioning from Guest Mode).
@@ -33,7 +33,7 @@ src/
 │   ├── guides/         # Story 100% & Platinum walkthrough guides
 │   ├── journal/        # Session journal, activity history, dual-credit items
 │   ├── layout/         # Navigation rail, command header, mobile drawer, Global Search (⌘K)
-│   ├── map/            # Leaflet map, category sidebar, route builder
+│   ├── map/            # Leaflet map, filters panel, view sheet
 │   ├── missables/      # 15-slot manual save strategy & safeguard notes
 │   ├── planner/        # Post-story cleanup optimizer by region
 │   ├── session/        # Live session timer & Quick-Reference modal

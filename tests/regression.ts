@@ -21,8 +21,10 @@ import {
   DEFAULT_MAP_PINS,
   MAP_HEIGHT,
   MAP_WIDTH,
+  PIN_CATEGORY_GROUPS,
   PIN_CATEGORY_META,
 } from '../src/data/mapPins';
+import { GTA6HELP_PINS, MAP_DATA_ATTRIBUTION, PIN_ID_ALIASES } from '../src/data/gta6helpPins';
 import { COUNTY_MAP, getCountyBounds, getCountyForPin, isPointInPolygon, LEONIDA_COUNTIES } from '../src/data/counties';
 import {
   buildGtadbTileUrl,
@@ -248,7 +250,7 @@ const allCats = Object.keys(PIN_CATEGORY_META).map((cat, i) => ({
 const keptCats = sanitizeCustomPins(allCats);
 check(
   'TC-SEC-05',
-  'Preserves all 16 valid MapPinCategory values',
+  'Preserves all valid MapPinCategory values',
   keptCats.length === allCats.length && keptCats.every((p, i) => p.category === allCats[i].category),
   `${keptCats.length}/${allCats.length}`
 );
@@ -735,6 +737,36 @@ check(
     dOne.changedKeys[0] === 'snoozedTaskIds' &&
     dOne.savingsPercent > 90,
   `delta=${dOne.deltaBytes}B / full=${dOne.fullBytes}B (savings=${dOne.savingsPercent}%)`
+);
+
+// Map rebuild v2 — generated GTA6Help dataset integrity
+const genIds = new Set(GTA6HELP_PINS.map((p) => p.id));
+check(
+  'TC-MAP-GEN-01',
+  'Generated pin dataset: unique ids, in bounds, valid categories, 5 safehouses',
+  GTA6HELP_PINS.length > 14000 &&
+    genIds.size === GTA6HELP_PINS.length &&
+    GTA6HELP_PINS.every(
+      (p) => p.x >= 0 && p.x <= MAP_WIDTH && p.y >= 0 && p.y <= MAP_HEIGHT && Boolean(PIN_CATEGORY_META[p.category]) && Boolean(p.county)
+    ) &&
+    GTA6HELP_PINS.filter((p) => p.category === 'safehouse').length === 5,
+  `total=${GTA6HELP_PINS.length}, safehouses=${GTA6HELP_PINS.filter((p) => p.category === 'safehouse').length}`
+);
+check(
+  'TC-MAP-GEN-02',
+  'Pin id aliases resolve to surviving pins and attribution is present',
+  Object.values(PIN_ID_ALIASES).every((id) => genIds.has(id)) &&
+    MAP_DATA_ATTRIBUTION.includes('GTA6Help') &&
+    MAP_DATA_ATTRIBUTION.includes('CC BY 4.0'),
+  `aliases=${Object.keys(PIN_ID_ALIASES).length}`
+);
+const groupedCats = PIN_CATEGORY_GROUPS.flatMap((g) => g.categories);
+check(
+  'TC-MAP-GEN-03',
+  'Every pin category appears in exactly one filter group',
+  groupedCats.length === Object.keys(PIN_CATEGORY_META).length &&
+    new Set(groupedCats).size === groupedCats.length,
+  `grouped=${groupedCats.length}, categories=${Object.keys(PIN_CATEGORY_META).length}`
 );
 
 // Print summary & exit non-zero on failure

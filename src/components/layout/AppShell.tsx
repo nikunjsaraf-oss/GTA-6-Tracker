@@ -464,17 +464,17 @@ export function AppShell({
       </div>
 
       {/* Phone-Only Centred Column Frame (desktop renders centred phone column over ambient mesh) */}
-      <div className="app-shell-frame phone-column mx-auto w-full max-w-[430px] flex flex-col min-h-[100dvh] md:border-x md:border-[var(--border-hairline)] md:shadow-[0_0_90px_-24px_rgba(15,23,42,0.38)]">
-        {/* Collapsing Large-Title Sticky Glass Bar (hidden on full-bleed Map) */}
-        {!isMapView && (
+      <div className={`app-shell-frame phone-column mx-auto w-full max-w-[430px] flex flex-col md:border-x md:border-[var(--border-hairline)] md:shadow-[0_0_90px_-24px_rgba(15,23,42,0.38)] ${isMapView ? 'h-[100dvh] overflow-hidden' : 'min-h-[100dvh]'}`}>
+        {/* Slim header on Map (VI badge + title + menu, no search);
+            collapsing large-title bar elsewhere. */}
         <header
-          className={`sticky top-0 z-30 pt-[env(safe-area-inset-top)] transition-colors duration-250 ${
-            collapseT > 0.12
+          className={`sticky top-0 z-30 shrink-0 pt-[env(safe-area-inset-top)] transition-colors duration-250 ${
+            isMapView || collapseT > 0.12
               ? 'bg-[var(--glass-bg-strong)] backdrop-blur-2xl border-b border-[var(--border-hairline)] shadow-[0_8px_28px_-16px_rgba(15,23,42,0.22)]'
               : 'bg-transparent border-b border-transparent'
           }`}
         >
-          <div className="px-4 h-14 flex items-center justify-between gap-2 w-full">
+          <div className={`px-4 flex items-center justify-between gap-2 w-full ${isMapView ? 'h-12' : 'h-14'}`}>
             <div className="flex items-center gap-2.5 min-w-0">
               <button
                 onClick={() => onNavigate('dashboard')}
@@ -497,6 +497,7 @@ export function AppShell({
             </div>
 
             <div className="flex items-center gap-1.5 shrink-0">
+              {!isMapView && (
               <button
                 onClick={() => {
                   triggerHaptic('light');
@@ -507,6 +508,7 @@ export function AppShell({
               >
                 <Search className="h-4.5 w-4.5" />
               </button>
+              )}
               <button
                 onClick={() => {
                   triggerHaptic('light');
@@ -522,10 +524,10 @@ export function AppShell({
             </div>
           </div>
         </header>
-        )}
 
-        {/* Page Content */}
-        <main className={isMapView ? 'flex-1 w-full h-[100dvh] min-h-0' : 'flex-1 px-4 pt-1 pb-[calc(6.5rem+env(safe-area-inset-bottom))] w-full'}>
+        {/* Page Content — on Map it fills between header and tab bar,
+            edge to edge with no card, margins or rounding. */}
+        <main className={isMapView ? 'flex-1 w-full min-h-0 pb-[calc(4.65rem+env(safe-area-inset-bottom))]' : 'flex-1 px-4 pt-1 pb-[calc(6.5rem+env(safe-area-inset-bottom))] w-full'}>
           {/* Collapsing Large Title Block (skipped on full-bleed Map) */}
           {!isMapView && (
             <div
@@ -549,7 +551,7 @@ export function AppShell({
             {children}
           </div>
 
-          {syncError && (
+          {syncError && !isMapView && (
             <div className="mt-4 rounded-2xl border border-rose-500/25 bg-rose-500/12 backdrop-blur-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-rose-700 dark:text-rose-200">
               <span>{syncError}</span>
               {cloudUser && (
@@ -605,8 +607,7 @@ export function AppShell({
       {/* Portaled Menu Drawer */}
       {menuDrawerNode && (typeof document !== 'undefined' ? createPortal(menuDrawerNode, document.body) : menuDrawerNode)}
 
-      {/* Floating Bottom Liquid Glass Tab Bar (hidden on full-bleed Map; exit via filter drawer) */}
-      {!isMapView && (
+      {/* Floating Bottom Liquid Glass Tab Bar (visible on Map too) */}
       <GlassTabBar
         items={MOBILE_TABS}
         activeId={activeSection}
@@ -615,7 +616,6 @@ export function AppShell({
           onNavigate(id);
         }}
       />
-      )}
     </div>
   );
 }

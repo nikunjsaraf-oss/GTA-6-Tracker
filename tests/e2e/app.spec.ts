@@ -40,22 +40,23 @@ test.describe('Critical Mobile Journeys (E2E)', () => {
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
       expect(overflow, `horizontal overflow on ${label}`).toBe(false);
     }
-    // Full-bleed map hides app chrome; persistent back button returns to tabs
-    await expect(page.getByRole('button', { name: 'Back to tracker home' })).toBeVisible();
-    await page.getByRole('button', { name: 'Back to tracker home' }).click();
-    await page.waitForTimeout(250);
+    // Map keeps the slim header + bottom tab bar; only Filters/View/zoom surface
     await expect(page.locator('nav[aria-label="Primary Navigation"]')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Open filters' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Open view options' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Back to tracker home' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Search', exact: true })).toHaveCount(0);
     // Round-trip via other tabs and back to Map
     for (const label of ['Fast', '100%']) {
       await page.locator('nav[aria-label="Primary Navigation"]').getByRole('button', { name: label }).click();
       await page.waitForTimeout(200);
       await page.locator('nav[aria-label="Primary Navigation"]').getByRole('button', { name: 'Map' }).click();
       await page.waitForTimeout(250);
-      await expect(page.getByRole('button', { name: 'Back to tracker home' })).toBeVisible();
-      await page.getByRole('button', { name: 'Back to tracker home' }).click();
-      await page.waitForTimeout(200);
+      await expect(page.getByRole('button', { name: 'Open filters' })).toBeVisible();
       await expect(page.locator('nav[aria-label="Primary Navigation"]')).toBeVisible();
     }
+    await page.locator('nav[aria-label="Primary Navigation"]').getByRole('button', { name: 'Home' }).click();
+    await page.waitForTimeout(200);
     expect(errors).toEqual([]);
   });
 
@@ -89,7 +90,7 @@ test.describe('Critical Mobile Journeys (E2E)', () => {
     const dialog = page.getByRole('dialog', { name: 'Map filters' });
     await expect(dialog).toBeVisible();
     await expect(dialog).toContainText(/locations in Leonida Keys/);
-    await expect(dialog.getByRole('button', { name: 'Select county filter' })).toContainText('Leonida Keys');
+    await expect(dialog.getByRole('combobox', { name: 'Select county filter' })).toHaveValue('keys');
     await dialog.getByRole('textbox', { name: 'Search places and categories' }).fill('vault');
     await expect(dialog).toContainText('Vaults');
   });
