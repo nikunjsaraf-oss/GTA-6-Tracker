@@ -762,12 +762,13 @@ check(
 );
 check(
   'TC-MAP-GEN-04',
-  'Hard dedupe: complete-exact categories at game-files counts, total 14,351',
-  GTA6HELP_PINS.length === 14351 &&
+  'Hard dedupe: complete-exact categories at game-files counts, total 14,343',
+  GTA6HELP_PINS.length === 14343 &&
     GTA6HELP_PINS.filter((p) => p.category === 'card').length === 481 &&
     GTA6HELP_PINS.filter((p) => p.category === 'safe').length === 342 &&
     GTA6HELP_PINS.filter((p) => p.category === 'flamingo').length === 125 &&
     GTA6HELP_PINS.filter((p) => p.category === 'waink').length === 108 &&
+    GTA6HELP_PINS.filter((p) => p.category === 'yoga').length === 11 &&
     GTA6HELP_PINS.filter((p) => !p.isApprox && !p.isLegacy).length === 5147,
   `total=${GTA6HELP_PINS.length}`
 );

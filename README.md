@@ -41,7 +41,7 @@ The map fills the space between the slim header (VI badge + title + menu) and th
 
 ### Pins and data
 
-- **14,351 pins** across **53 categories**, each with an original SVG glyph icon (no emoji markers, no third-party game artwork).
+- **14,343 pins** across **53 categories**, each with an original SVG glyph icon (no emoji markers, no third-party game artwork).
 - Pin data merges the **GTA6Help `places.json`** dataset (10,777 places; 5,147 marked `game_files` exact) with legacy pins, then hard-dedupes: legacy/approximate duplicates merge into the nearest game-files exact pin in the same category (complete-exact categories like cards 481, safes 342, flamingos 125 merge fully; other categories merge within 64 m). Removed pins alias to survivors so found ticks, favourites and checklist/trophy links survive. Records that are not game-files exact are labelled **Approximate** in the pin card. See [`docs/pin-dedupe-hard.md`](docs/pin-dedupe-hard.md).
 - Every pin was cross-checked on 2026-12-26 (conversion, county, duplicates, land/water plausibility): 4,432 correct, 7,796 approximate, 2,249 uncertain, 555 corrected (27 duplicates merged, 529 county fixes), then 654 more duplicates hard-merged. See [`docs/pin-audit-summary.md`](docs/pin-audit-summary.md) and [`docs/pin-check-10.md`](docs/pin-check-10.md).
 - Map tiles are gtadb.org `z=0..5` tiles. Credit shown in-app: *gtadb.org · GTA6Help · CC BY 4.0* (full attribution in the View sheet).
