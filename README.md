@@ -12,20 +12,19 @@ A phone-first, unofficial fan web app for tracking **GTA VI 100% Story Completio
 
 ## Bottom tabs
 
-**Home · Fast · Play · 100% · Trophies · Map**
+**Home · Fast · 100% · Trophy · Sweep · Map**
 
-More sections (Planner, Guides, Save Strategy, Journal, Design System, Legal, Settings) are in the menu.
+More sections (Guides — incl. Saves & Reference — Legal, Settings) are in the menu. 9 sections total; legacy `?tab=planner|play|missables|journal|gallery` links redirect to their successor.
 
 ## Key features
 
 - **Story 100% checklist — 35 weighted requirements** matching the in-game menu weights (`Story & Tasks 77%`, `Exploration & Activities 20%`, `Discovery 3%`), with counters and sub-trackers (drone vans, shooting ranges, WAiNK, and more).
 - **Platinum trophy tracker — 55 PS5 trophies** (`1P / 2G / 6S / 46B`), spoiler-free blurring for hidden trophies, auto-sync from checklist progress, and automatic Platinum when the other 54 are earned.
 - **Coach engine** — on-device analysis (no LLM/API, offline, private): live 100%/Platinum ETA at your learned pace per category, fatigue/burnout score with automatic chunk easing, missable/county-nearly-done/trophy-close/inefficient-grind alerts, session plan with projected gain. Coach card on Home + Fast, county focus in Sweep; toggle in Settings.
-- **Fast 100%** — one-task coach: a single chunk at a time, anti-burnout rotation, realistic time ranges, Done/Partial/Skip assigns the next.
+- **Fast 100%** — one-task coach: a single chunk at a time, anti-burnout rotation, realistic time ranges, Done/Partial/Skip assigns the next, plus wake-lock and undo.
 - **County Sweep** — county-by-county checklist south → north (everything except main missions, 14,159 items): next-stop card, search/category/hide-done, missables flagged first, resume where you left off. Ticks share one progress state with Map found, 100% counts and Fast.
-- **Play Mode** — one-thumb companion with large touch targets, wake-lock, and undo.
-- **Guides, Planner, Save Strategy, Journal** — walkthroughs, region cleanup planning, a 15-slot manual save plan, and session history/notes.
-- **Themes & accessibility** — 9 visual themes, text scaling, high contrast, and reduced-transparency options in Settings.
+- **Guides** — walkthroughs plus Saves (15-slot manual save plan) and Reference cheat-sheet tabs. **Journal notes & history** live on Home; note data is unchanged and included in backups.
+- **Themes & accessibility** — one Light/Dark/System picker in Settings (previously chosen visual theme is preserved), text scaling, high contrast, and reduced-transparency options.
 - **Search** — global `⌘K` search across checklist, trophies, guides, and places.
 - **Backups** — validated JSON export/import, printable summary, and progress backup from the map View sheet.
 - **PWA** — installable on iPhone Home Screen with a solid status bar/header (no translucent blur band), safe-area padding, `dvh` layout, offline service worker, and update notifications. If an old Home Screen icon still shows the previous status-bar style, delete and re-add it once.
@@ -78,18 +77,14 @@ Slides in from the left (sidebar on desktop):
 src/
 ├── components/
 │   ├── checklist/   # Story 100% checklist + sub-trackers
-│   ├── dashboard/   # Home overview + charts
+│   ├── dashboard/   # Home overview + journal notes/history
 │   ├── fast/        # Fast 100% ROI planner
-│   ├── gallery/     # Design system / component gallery
-│   ├── guides/      # Walkthrough guides
-│   ├── journal/     # Session journal & history
+│   ├── guides/      # Walkthroughs + Saves + Reference
+│   ├── journal/     # Journal notes/history (embedded on Home)
 │   ├── layout/      # App shell, slim header, bottom tab bar, global search
 │   ├── legal/       # Legal & policies
 │   ├── map/         # MapView (Filters/View) + original SVG category icons
-│   ├── missables/   # Save strategy
-│   ├── planner/     # Region cleanup planner
-│   ├── play/        # Play Mode
-│   ├── session/     # Session timer & quick reference
+│   ├── missables/   # Save strategy (Guides → Saves tab)
 │   ├── settings/    # Themes, sync, backups
 │   └── trophies/    # 55 PS5 trophies
 ├── constants/       # Themes, version/cache identifiers
@@ -124,7 +119,7 @@ Stack: React 19, TypeScript, Vite, Tailwind CSS 4, Leaflet, Firebase Auth/Firest
 npm install
 npm run dev          # local dev server
 npm run typecheck    # TypeScript
-npm test             # regression suite (56 tests)
+npm test             # regression suite (57 tests)
 npm run test:unit    # Vitest unit/fuzz/component (47 tests)
 npm run test:e2e     # Playwright E2E + axe (6 tests, mobile + desktop browsers)
 npm run test:rules   # Firestore rules static checks

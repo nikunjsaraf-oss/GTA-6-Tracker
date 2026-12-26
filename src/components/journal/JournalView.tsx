@@ -95,6 +95,7 @@ export function JournalView({
             />
             <div className="grid grid-cols-2 gap-2">
               <select
+                aria-label="Journal entry chapter"
                 value={chapter}
                 onChange={(e) => setChapter(Number(e.target.value) as ChapterId)}
                 className="glass-well rounded-2xl px-3 py-2.5 text-xs outline-none"

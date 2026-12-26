@@ -82,14 +82,9 @@ export type NavSection =
   | 'trophies'
   | 'map'
   | 'sweep'
-  | 'play'
-  | 'planner'
   | 'guides'
-  | 'missables'
-  | 'journal'
   | 'settings'
-  | 'legal'
-  | 'gallery';
+  | 'legal';
 
 export type TaskDifficulty = 'easy' | 'medium' | 'hard';
 

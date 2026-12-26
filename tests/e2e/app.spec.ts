@@ -29,12 +29,12 @@ async function prepareGuest(page: Page, theme: 'dark' | 'light' = 'dark', url = 
 }
 
 test.describe('Critical Mobile Journeys (E2E)', () => {
-  test('navigates all 7 bottom tabs cleanly with zero console errors or overflow', async ({ page }) => {
+  test('navigates all 6 bottom tabs cleanly with zero console errors or overflow', async ({ page }) => {
     const errors: string[] = [];
     page.on('pageerror', (err) => errors.push(err.message));
 
     await prepareGuest(page, 'dark');
-    for (const label of ['Fast', 'Play', '100%', 'Trophy', 'Sweep', 'Map']) {
+    for (const label of ['Fast', '100%', 'Trophy', 'Sweep', 'Map']) {
       await page.locator('nav[aria-label="Primary Navigation"]').getByRole('button', { name: label }).click();
       await page.waitForTimeout(250);
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);

@@ -4,7 +4,7 @@
  * ============================================================================
  * In plain English:
  *   Think of this file as the main menu manager. It remembers which screen
- *   you are looking at (Dashboard, Story 100%, Trophies, Map, Guides, Journal,
+ *   you are looking at (Dashboard, Story 100%, Trophies, Map, Guides,
  *   Settings, etc.), listens for keyboard shortcuts (like Cmd+K to search),
  *   connects your tracker progress to Google Cloud Sync, keeps the web address
  *   (?tab=...) updated when you switch screens, and shows a friendly recovery
@@ -19,12 +19,9 @@ import { Component, lazy, Suspense, useCallback, useEffect, useRef, useState, ty
 import { MergeConflictModal } from './components/common/MergeConflictModal';
 import { CelebrationModal, ToastStack } from './components/common/OverlayFeedback';
 import { AppShell } from './components/layout/AppShell';
-import { ReferenceModal } from './components/session/ReferenceModal';
-import { SessionDrawer } from './components/session/SessionDrawer';
 import { useTrackerState } from './hooks/useTrackerState';
 import { useCloudSync } from './hooks/useCloudSync';
 import { useSwipeTabs } from './hooks/useSwipeTabs';
-import { DEFAULT_VISUAL_THEME, VISUAL_THEME_MAP, VISUAL_THEMES } from './constants/themes';
 import type { MapPinCategory, NavSection, ThemeMode } from './types';
 import { playSfx } from './utils/sfx';
 
@@ -44,23 +41,8 @@ const TrophiesView = lazy(() =>
 const GuidesView = lazy(() =>
   import('./components/guides/GuidesView').then((m) => ({ default: m.GuidesView }))
 );
-const JournalView = lazy(() =>
-  import('./components/journal/JournalView').then((m) => ({ default: m.JournalView }))
-);
-const MissablesView = lazy(() =>
-  import('./components/missables/MissablesView').then((m) => ({ default: m.MissablesView }))
-);
-const PlannerView = lazy(() =>
-  import('./components/planner/PlannerView').then((m) => ({ default: m.PlannerView }))
-);
 const SettingsView = lazy(() =>
   import('./components/settings/SettingsView').then((m) => ({ default: m.SettingsView }))
-);
-const PlayModeView = lazy(() =>
-  import('./components/play/PlayModeView').then((m) => ({ default: m.PlayModeView }))
-);
-const ComponentGalleryView = lazy(() =>
-  import('./components/gallery/ComponentGalleryView').then((m) => ({ default: m.ComponentGalleryView }))
 );
 const LegalView = lazy(() =>
   import('./components/legal/LegalView').then((m) => ({ default: m.LegalView }))
@@ -82,15 +64,25 @@ const VALID_SECTIONS: NavSection[] = [
   'trophies',
   'map',
   'sweep',
-  'planner',
   'guides',
-  'missables',
-  'journal',
-  'play',
-  'gallery',
   'legal',
   'settings',
 ];
+
+// Legacy deep links from removed/merged sections land on their successor.
+const LEGACY_SECTION_MAP: Record<string, NavSection> = {
+  planner: 'fast',
+  play: 'fast',
+  missables: 'guides',
+  journal: 'dashboard',
+  gallery: 'settings',
+};
+
+function resolveSection(raw: string | null): NavSection | null {
+  if (!raw) return null;
+  if (VALID_SECTIONS.includes(raw as NavSection)) return raw as NavSection;
+  return LEGACY_SECTION_MAP[raw] ?? null;
+}
 
 async function hardReloadApp() {
   try {
@@ -170,8 +162,6 @@ export function App() {
   });
   const [section, setSection] = useState<NavSection>('dashboard');
   const [searchOpen, setSearchOpen] = useState(false);
-  const [cheatSheetOpen, setCheatSheetOpen] = useState(false);
-  const [sessionOpen, setSessionOpen] = useState(false);
   const [highlightedTrophyId, setHighlightedTrophyId] = useState<string | null>(null);
   const [highlightedChecklistId, setHighlightedChecklistId] = useState<string | null>(null);
   const [highlightedGuideId, setHighlightedGuideId] = useState<string | null>(null);
@@ -197,10 +187,10 @@ export function App() {
   // Parse shareable deep links like ?tab=map&pin=pin-vlt-lombank-dt&category=vault
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    const tab = params.get('tab') as NavSection | null;
+    const tab = resolveSection(params.get('tab'));
     const pin = params.get('pin');
     const cat = params.get('category') as MapPinCategory | null;
-    if (tab && VALID_SECTIONS.includes(tab)) {
+    if (tab) {
       setSection(tab);
     } else if (pin || cat || params.get('county')) {
       setSection('map');
@@ -210,8 +200,8 @@ export function App() {
 
     const onPopState = () => {
       const sp = new URLSearchParams(window.location.search);
-      const nextTab = (sp.get('tab') as NavSection | null) ?? 'dashboard';
-      if (VALID_SECTIONS.includes(nextTab)) {
+      const nextTab = resolveSection(sp.get('tab')) ?? 'dashboard';
+      if (nextTab) {
         const savedY = scrollPositionsRef.current[nextTab] ?? 0;
         setSection(nextTab);
         window.requestAnimationFrame(() => {
@@ -281,8 +271,6 @@ export function App() {
       }
       if (e.key === 'Escape') {
         if (searchOpen) setSearchOpen(false);
-        if (cheatSheetOpen) setCheatSheetOpen(false);
-        if (sessionOpen) setSessionOpen(false);
         return;
       }
       if (isTyping || e.metaKey || e.ctrlKey || e.altKey) return;
@@ -293,13 +281,12 @@ export function App() {
       else if (k === '2') navigateToSection('trophies');
       else if (k === '3') navigateToSection('guides');
       else if (k === 'm') navigateToSection('map');
-      else if (k === 'p') navigateToSection('planner');
-      else if (k === 'c' || k === '?') setCheatSheetOpen((v) => !v);
-      else if (k === 's') setSessionOpen((v) => !v);
+      else if (k === 'f') navigateToSection('fast');
+      else if (k === 'c' || k === '?') navigateToSection('guides');
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [searchOpen, cheatSheetOpen, sessionOpen, tracker.canUndo, tracker.undoLastAction]);
+  }, [searchOpen, tracker.canUndo, tracker.undoLastAction]);
 
   const navigate = (next: NavSection) => {
     navigateToSection(next);
@@ -328,7 +315,7 @@ export function App() {
   };
 
   // Enable horizontal swipe navigation between core tabs (map excluded so panning never conflicts)
-  useSwipeTabs(section, (next) => navigateToSection(next), !searchOpen && !cheatSheetOpen && !sessionOpen);
+  useSwipeTabs(section, (next) => navigateToSection(next), !searchOpen);
 
   // Notify returning users gracefully when a new Service Worker build finishes installing
   useEffect(() => {
@@ -364,14 +351,6 @@ export function App() {
     tracker.notify(`Appearance: ${next}`, undefined, 'info');
   };
 
-  const activeVisualTheme = tracker.state.settings.visualTheme ?? DEFAULT_VISUAL_THEME;
-  const cycleVisualTheme = () => {
-    playSfx('toggleOn');
-    const idx = VISUAL_THEMES.findIndex((t) => t.id === activeVisualTheme);
-    const next = VISUAL_THEMES[(idx + 1) % VISUAL_THEMES.length];
-    tracker.updateSettings({ visualTheme: next.id });
-    tracker.notify(`Theme: ${next.name}`, next.tagline, 'info');
-  };
 
   // Show shimmer skeletons ONLY when there is no instant SWR mirror cache yet and cloud is still resolving.
   const isHydrating =
@@ -386,15 +365,6 @@ export function App() {
           playSfx('click');
           setSearchOpen(true);
         }}
-        onOpenCheatSheet={() => {
-          playSfx('click');
-          setCheatSheetOpen(true);
-        }}
-        onOpenSession={() => {
-          playSfx('click');
-          setSessionOpen(true);
-        }}
-        sessionActive={Boolean(tracker.state.session.activeStartedAt)}
         spoilerFree={tracker.state.settings.spoilerFree}
         onToggleSpoilerFree={() =>
           tracker.updateSettings({ spoilerFree: !tracker.state.settings.spoilerFree })
@@ -404,10 +374,7 @@ export function App() {
           tracker.updateSettings({ compactMode: !tracker.state.settings.compactMode })
         }
         theme={tracker.state.settings.theme}
-        visualThemeName={VISUAL_THEME_MAP[activeVisualTheme]?.name ?? 'Cyberpunk'}
-        isCyberpunkTheme={activeVisualTheme === 'cyberpunk'}
         onCycleTheme={cycleTheme}
-        onCycleVisualTheme={cycleVisualTheme}
         soundEnabled={tracker.state.settings.soundEnabled !== false}
         onToggleSound={() =>
           tracker.updateSettings({ soundEnabled: tracker.state.settings.soundEnabled === false })
@@ -436,6 +403,9 @@ export function App() {
               onToggleChecklistComplete={tracker.toggleChecklistComplete}
               onShowOnMap={showOnMap}
               onNotify={tracker.notify}
+              onAddJournal={tracker.addJournalEntry}
+              onDeleteJournal={tracker.deleteJournalEntry}
+              onJumpToGuide={jumpToGuide}
             />
           )}
 
@@ -451,6 +421,8 @@ export function App() {
               onSetCurrentRegion={tracker.setFastCurrentRegion}
               onShowOnMap={showOnMap}
               onJumpToChecklist={jumpToChecklist}
+              canUndo={tracker.canUndo}
+              onUndo={tracker.undoLastAction}
             />
           )}
 
@@ -468,22 +440,6 @@ export function App() {
             />
           )}
 
-          {section === 'play' && (
-            <PlayModeView
-              state={tracker.state}
-              storyPercent={tracker.analytics.story100WeightedPercent}
-              trophiesUnlocked={tracker.analytics.trophiesUnlocked}
-              trophiesTotal={tracker.analytics.trophiesTotal}
-              canUndo={tracker.canUndo}
-              onUndo={tracker.undoLastAction}
-              onSetValue={tracker.setChecklistValue}
-              onToggleComplete={tracker.toggleChecklistComplete}
-              onNavigate={navigate}
-              onShowOnMap={showOnMap}
-            />
-          )}
-
-          {section === 'gallery' && <ComponentGalleryView />}
           {section === 'legal' && <LegalView />}
 
           {section === 'checklist' && (
@@ -549,16 +505,6 @@ export function App() {
             />
           )}
 
-          {section === 'planner' && (
-            <PlannerView
-              state={tracker.state}
-              analytics={tracker.analytics}
-              onToggleCompletedRegion={tracker.toggleCompletedRegion}
-              onJumpToChecklist={jumpToChecklist}
-              onJumpToTrophy={jumpToTrophy}
-            />
-          )}
-
           {section === 'guides' && (
             <GuidesView
               state={tracker.state}
@@ -568,27 +514,8 @@ export function App() {
               onToggleBookmark={tracker.toggleBookmarkGuide}
               onJumpToTrophy={jumpToTrophy}
               onJumpToChecklist={jumpToChecklist}
-            />
-          )}
-
-          {section === 'missables' && (
-            <MissablesView
-              state={tracker.state}
               analytics={tracker.analytics}
               onToggleSaveSlot={tracker.toggleManualSaveSlot}
-              onJumpToTrophy={jumpToTrophy}
-              onJumpToChecklist={jumpToChecklist}
-            />
-          )}
-
-          {section === 'journal' && (
-            <JournalView
-              state={tracker.state}
-              onAddJournal={tracker.addJournalEntry}
-              onDeleteJournal={tracker.deleteJournalEntry}
-              onJumpToChecklist={jumpToChecklist}
-              onJumpToTrophy={jumpToTrophy}
-              onJumpToGuide={jumpToGuide}
             />
           )}
 
@@ -632,21 +559,6 @@ export function App() {
           />
         </Suspense>
       )}
-
-      <ReferenceModal open={cheatSheetOpen} onClose={() => setCheatSheetOpen(false)} />
-
-      <SessionDrawer
-        open={sessionOpen}
-        onClose={() => setSessionOpen(false)}
-        state={tracker.state}
-        storyPercent={tracker.analytics.story100WeightedPercent}
-        trophiesUnlocked={tracker.analytics.trophiesUnlocked}
-        onStartSession={tracker.startSession}
-        onEndSession={tracker.endSession}
-        onAutoFillBatch={tracker.autoFillSessionBatch}
-        onToggleFocusItem={tracker.toggleFocusItem}
-        onSetChecklistValue={tracker.setChecklistValue}
-      />
 
       <ToastStack toasts={tracker.toasts} onDismiss={tracker.dismissToast} />
       <CelebrationModal celebration={tracker.celebration} onClose={tracker.dismissCelebration} />

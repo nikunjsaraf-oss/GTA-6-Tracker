@@ -6,7 +6,7 @@
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  BellOff, Check, Clock, MapPin, Minus, Plus, RotateCcw, SlidersHorizontal, Sparkles, Zap,
+  BellOff, Check, Clock, MapPin, Minus, Plus, RotateCcw, SlidersHorizontal, Smartphone, Sparkles, Undo2, Zap,
 } from 'lucide-react';
 import { CHECKLIST_ITEMS } from '../../data/checklist';
 import { DEFAULT_MAP_PINS } from '../../data/mapPins';
@@ -38,6 +38,8 @@ interface Fast100ViewProps {
   onSetCurrentRegion: (region: RegionTag) => void;
   onShowOnMap: (pinId: string) => void;
   onJumpToChecklist: (id: string) => void;
+  canUndo: boolean;
+  onUndo: () => void;
 }
 
 const REGIONS: RegionTag[] = ['Leonida Keys', 'Port Gellhorn', 'Vice City', 'Kelly County', 'Balsero', 'Ambrosia', 'Moreau', 'Statewide'];
@@ -75,7 +77,7 @@ function loadCoach(): CoachState {
 }
 
 export function Fast100View({
-  state, analytics, onSetValue, onClearSnoozed, onSetCurrentRegion, onShowOnMap, onJumpToChecklist,
+  state, analytics, onSetValue, onClearSnoozed, onSetCurrentRegion, onShowOnMap, onJumpToChecklist, canUndo, onUndo,
 }: Fast100ViewProps) {
   const [coach, setCoach] = useState<CoachState>(loadCoach);
   const [memory, setMemory] = useState<CoachMemory>(loadCoachMemory);
@@ -87,6 +89,14 @@ export function Fast100View({
   // Burnout protection: tired/burnout-risk forces chill chunk sizing.
   const effectiveIntensity: FastIntensity = coachEnabled && analysis.fatigueScore >= 45 ? 'chill' : coach.intensity;
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [wakeLocked, setWakeLocked] = useState(false);
+  useEffect(() => {
+    if (!wakeLocked) return;
+    let lock: { release: () => Promise<void> } | null = null;
+    const nav = navigator as Navigator & { wakeLock?: { request: (type: 'screen') => Promise<{ release: () => Promise<void> }> } };
+    nav.wakeLock?.request('screen').then((l) => { lock = l; }).catch(() => setWakeLocked(false));
+    return () => { void lock?.release().catch(() => undefined); };
+  }, [wakeLocked]);
   const [partial, setPartial] = useState<number | null>(null);
   const shownAtRef = useRef<number>(Date.now());
 
@@ -256,6 +266,16 @@ export function Fast100View({
         >
           <SlidersHorizontal className="h-4 w-4" /> Filters
         </button>
+        <button type="button" onClick={() => setWakeLocked((v) => !v)} aria-pressed={wakeLocked}
+          className={`shrink-0 min-h-[44px] inline-flex items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold glass-pill active:scale-95 transition ${wakeLocked ? 'text-[var(--accent-primary-ink)]' : ''}`}>
+          <Smartphone className="h-4 w-4" /> {wakeLocked ? 'Awake' : 'Wake'}
+        </button>
+        {canUndo && (
+          <button type="button" onClick={onUndo} aria-label="Undo last action"
+            className="shrink-0 min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-full glass-pill active:scale-95 transition">
+            <Undo2 className="h-4 w-4" />
+          </button>
+        )}
       </div>
 
       {snoozedIds.size > 0 && (

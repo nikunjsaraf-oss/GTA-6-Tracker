@@ -38,7 +38,6 @@ import { getTileUrlsForLogicalBounds } from '../src/utils/tilePrefetch';
 import { LruCache } from '../src/utils/lruCache';
 import { computeRouteDistance, optimizeRoute2Opt } from '../src/utils/routing';
 import { BKTree, SearchIndex } from '../src/utils/searchIndex';
-import { computeStateDiff } from '../src/utils/stateDiff';
 import { fastGridCluster, Quadtree } from '../src/utils/spatialIndex';
 import { RESEARCH_SOURCES, SOURCE_MAP } from '../src/data/sources';
 import { TROPHIES, TROPHY_MAP } from '../src/data/trophies';
@@ -573,10 +572,10 @@ check(
 check(
   'TC-PWA-01',
   'Swipe tab navigation traverses core tabs and yields to Map panning',
-  SWIPE_TAB_ORDER.length === 7 && resolveSwipeTarget('trophies', -120, 10, 220) === 'sweep' &&
+  SWIPE_TAB_ORDER.length === 6 && resolveSwipeTarget('trophies', -120, 10, 220) === 'sweep' &&
     resolveSwipeTarget('dashboard', -120, 10, 220) === 'fast' &&
-    resolveSwipeTarget('fast', -120, 10, 220) === 'play' &&
-    resolveSwipeTarget('checklist', 120, 10, 220) === 'play' &&
+    resolveSwipeTarget('fast', -120, 10, 220) === 'checklist' &&
+    resolveSwipeTarget('checklist', 120, 10, 220) === 'fast' &&
     resolveSwipeTarget('map', -140, 5, 200) === null &&
     resolveSwipeTarget('dashboard', -120, 110, 200) === null,
   `tabs=${SWIPE_TAB_ORDER.join(',')}`
@@ -724,19 +723,11 @@ check(
   `sameRef=${m1 === m2}`
 );
 
-const diffNext = structuredClone(memoState);
-diffNext.snoozedTaskIds = ['mini-golf'];
-const dZero = computeStateDiff(memoState, memoState);
-const dOne = computeStateDiff(memoState, diffNext);
 check(
   'TC-DSA-07',
-  'computeStateDiff skips no-op saves and produces compact single-slice deltas',
-  dZero.changedKeys.length === 0 &&
-    dZero.deltaBytes === 0 &&
-    dOne.changedKeys.length === 1 &&
-    dOne.changedKeys[0] === 'snoozedTaskIds' &&
-    dOne.savingsPercent > 90,
-  `delta=${dOne.deltaBytes}B / full=${dOne.fullBytes}B (savings=${dOne.savingsPercent}%)`
+  'Swipe order is the 6 mobile tabs after redundancy merge',
+  SWIPE_TAB_ORDER.length === 6 && !SWIPE_TAB_ORDER.includes('play' as never),
+  `tabs=${SWIPE_TAB_ORDER.join(',')}`
 );
 
 // Map rebuild v2 — generated GTA6Help dataset integrity

@@ -26,7 +26,7 @@ import { CHECKLIST_ITEMS } from '../../data/checklist';
 import { MANUAL_SAVE_PLAN } from '../../data/missables';
 import { findPinIdForChecklist } from '../../data/pinLinks';
 import { TROPHIES } from '../../data/trophies';
-import type { ChapterId, NavSection, TrackerState } from '../../types';
+import type { ChapterId, JournalEntry, NavSection, TrackerState } from '../../types';
 import { formatRelativeTime, GRADE_META } from '../../utils/format';
 import { getChecklistItemFraction, PLATINUM_TROPHY_ID, type TrackerAnalytics } from '../../utils/progress';
 import { shareOrDownloadProgressCard } from '../../utils/shareCard';
@@ -35,7 +35,7 @@ import { formatMinutesCompact } from '../../utils/fastQueue';
 import { GlassBadge } from '../common/GlassBadge';
 import { ScrollReveal, useScrollMetrics } from '../common/ScrollReveal';
 import { LiquidProgressRing, triggerHaptic } from '../ui/LiquidGlass';
-import { AnalyticsCharts } from './AnalyticsCharts';
+import { JournalView } from '../journal/JournalView';
 import { CoachCard } from '../coach/CoachCard';
 
 interface DashboardViewProps {
@@ -50,6 +50,9 @@ interface DashboardViewProps {
   onToggleChecklistComplete?: (id: string) => void;
   onShowOnMap?: (pinId: string) => void;
   onNotify?: (title: string, detail?: string, tone?: 'info' | 'success' | 'warning') => void;
+  onAddJournal: (entry: Omit<JournalEntry, 'id' | 'createdAt'>) => void;
+  onDeleteJournal: (id: string) => void;
+  onJumpToGuide: (guideId: string, track: 'story_100' | 'platinum') => void;
 }
 
 export function DashboardView({
@@ -64,6 +67,9 @@ export function DashboardView({
   onToggleChecklistComplete,
   onShowOnMap,
   onNotify,
+  onAddJournal,
+  onDeleteJournal,
+  onJumpToGuide,
 }: DashboardViewProps) {
   const currentChapter = CHAPTER_MAP[state.settings.currentChapter];
   const recentHistory = state.history.slice(0, 6);
@@ -99,27 +105,6 @@ export function DashboardView({
       .sort((a, b) => a.left - b.left || b.frac - a.frac)
       .slice(0, 3);
   }, [state.trophies]);
-
-  const paceStats = useMemo(() => {
-    const pts = state.progressHistory;
-    if (pts.length < 2) return null;
-    const first = pts[0];
-    const last = pts[pts.length - 1];
-    const days = Math.max(0.25, (Date.parse(last.timestamp) - Date.parse(first.timestamp)) / 86_400_000);
-    const deltaPct = last.storyPercent - first.storyPercent;
-    const deltaTrophies = last.trophiesUnlocked - first.trophiesUnlocked;
-    const pctPerWeek = (deltaPct / days) * 7;
-    const trophiesPerWeek = (deltaTrophies / days) * 7;
-    const leftTrophies = Math.max(0, analytics.nonPlatinumTotal - analytics.nonPlatinumUnlocked);
-    const etaDays = trophiesPerWeek > 0.25 ? Math.ceil((leftTrophies / trophiesPerWeek) * 7) : null;
-    return {
-      pctPerWeek: Math.max(0, pctPerWeek),
-      trophiesPerWeek: Math.max(0, trophiesPerWeek),
-      etaDate: etaDays
-        ? new Date(Date.now() + etaDays * 86_400_000).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
-        : null,
-    };
-  }, [state.progressHistory, analytics.nonPlatinumTotal, analytics.nonPlatinumUnlocked]);
 
   const handleShareCard = async () => {
     setSharingCard(true);
@@ -201,11 +186,11 @@ export function DashboardView({
                 Open Map
               </button>
               <button
-                onClick={() => onNavigate('planner')}
+                onClick={() => onNavigate('fast')}
                 className="glass-pill inline-flex items-center gap-1.5 px-4 py-2.5 min-h-[42px] text-xs font-semibold"
               >
                 <TrendingUp className="h-3.5 w-3.5" />
-                Planner
+                Fast
               </button>
               <button
                 onClick={() => void handleShareCard()}
@@ -371,34 +356,18 @@ export function DashboardView({
                   </button>
                 )}
                 <button
-                  onClick={() => onNavigate('play')}
+                  onClick={() => onNavigate('fast')}
                   className="glass-pill inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold min-h-[40px] ml-auto"
                 >
-                  Play Mode
+                  Fast Coach
                 </button>
               </div>
             </div>
 
             <div className="glass-card p-5 space-y-3">
               <div className="text-xs font-semibold text-[var(--accent-secondary-ink)]">
-                Pace &amp; Almost There
+                Almost There
               </div>
-              {paceStats ? (
-                <div className="grid grid-cols-2 gap-2.5 text-xs">
-                  <div className="glass-well rounded-2xl p-3">
-                    <div className="text-[11px] text-[var(--text-muted)]">Weekly Pace</div>
-                    <div className="text-sm font-bold tabular-nums mt-0.5">{paceStats.pctPerWeek.toFixed(1)}% / wk</div>
-                  </div>
-                  <div className="glass-well rounded-2xl p-3">
-                    <div className="text-[11px] text-[var(--text-muted)]">Est. Platinum</div>
-                    <div className="text-sm font-bold truncate mt-0.5">{paceStats.etaDate ?? 'Keep going'}</div>
-                  </div>
-                </div>
-              ) : (
-                <p className="text-xs text-[var(--text-muted)] leading-relaxed">
-                  Log a couple of sessions to reveal your weekly pace and Platinum ETA.
-                </p>
-              )}
               {almostThereTrophies.length > 0 && (
                 <div className="space-y-1.5 pt-1">
                   <div className="text-[11px] font-semibold text-[var(--text-muted)]">
@@ -567,7 +536,7 @@ export function DashboardView({
                 <h2 className="text-sm font-bold tracking-tight">Save Strategy</h2>
               </div>
               <button
-                onClick={() => onNavigate('missables')}
+                onClick={() => onNavigate('guides')}
                 className="text-xs font-semibold text-[var(--accent-primary-ink)] hover:underline"
               >
                 View All
@@ -594,7 +563,7 @@ export function DashboardView({
               {MANUAL_SAVE_PLAN.slice(0, 2).map((slot) => (
                 <button
                   key={slot.slotRange}
-                  onClick={() => onNavigate('missables')}
+                  onClick={() => onNavigate('guides')}
                   className="w-full glass-well rounded-2xl p-3 text-left hover:bg-[var(--hover-btn-bg)] transition"
                 >
                   <div className="flex items-center justify-between gap-2">
@@ -611,15 +580,6 @@ export function DashboardView({
             </div>
           </div>
         </section>
-      </ScrollReveal>
-
-      {/* Analytics Charts */}
-      <ScrollReveal delayMs={60}>
-        <AnalyticsCharts
-          state={state}
-          currentStoryPct={analytics.story100WeightedPercent}
-          currentTrophies={analytics.trophiesUnlocked}
-        />
       </ScrollReveal>
 
       {/* Trophy Grade Breakdown & Recommended Next */}
@@ -663,7 +623,7 @@ export function DashboardView({
                 {analytics.dualTrophyCount} advance Story 100%
               </span>
               <button
-                onClick={() => onNavigate('journal')}
+                onClick={() => document.getElementById('journal-notes')?.scrollIntoView({ behavior: 'smooth' })}
                 className="text-[var(--accent-primary-ink)] font-semibold hover:underline"
               >
                 View all
@@ -738,7 +698,7 @@ export function DashboardView({
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-bold tracking-tight">Recent Activity</h2>
             <button
-              onClick={() => onNavigate('journal')}
+              onClick={() => document.getElementById('journal-notes')?.scrollIntoView({ behavior: 'smooth' })}
               className="text-xs font-semibold text-[var(--accent-primary-ink)] hover:underline"
             >
               View History
@@ -765,6 +725,19 @@ export function DashboardView({
           )}
         </section>
       </ScrollReveal>
+
+      {/* Journal notes & history (merged from former Journal section; data unchanged) */}
+      <div id="journal-notes" className="scroll-mt-24">
+        <h2 className="text-sm font-bold tracking-tight mb-3">Journal &amp; Notes</h2>
+        <JournalView
+          state={state}
+          onAddJournal={onAddJournal}
+          onDeleteJournal={onDeleteJournal}
+          onJumpToChecklist={onJumpToChecklist}
+          onJumpToTrophy={onJumpToTrophy}
+          onJumpToGuide={onJumpToGuide}
+        />
+      </div>
     </div>
   );
 }
