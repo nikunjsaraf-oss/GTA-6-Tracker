@@ -626,7 +626,7 @@ function ChecklistCardRow({
                 )}
               </div>
               {!compact && (
-                <p className="mt-0.5 text-xs text-[var(--text-muted)] line-clamp-1">
+                <p className="mt-0.5 break-words text-xs leading-relaxed text-[var(--text-muted)]">
                   {item.oneLiner}
                 </p>
               )}
