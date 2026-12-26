@@ -29,12 +29,12 @@ async function prepareGuest(page: Page, theme: 'dark' | 'light' = 'dark', url = 
 }
 
 test.describe('Critical Mobile Journeys (E2E)', () => {
-  test('navigates all 6 bottom tabs cleanly with zero console errors or overflow', async ({ page }) => {
+  test('navigates all 7 bottom tabs cleanly with zero console errors or overflow', async ({ page }) => {
     const errors: string[] = [];
     page.on('pageerror', (err) => errors.push(err.message));
 
     await prepareGuest(page, 'dark');
-    for (const label of ['Fast', 'Play', '100%', 'Trophies', 'Map']) {
+    for (const label of ['Fast', 'Play', '100%', 'Trophy', 'Sweep', 'Map']) {
       await page.locator('nav[aria-label="Primary Navigation"]').getByRole('button', { name: label }).click();
       await page.waitForTimeout(250);
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
@@ -74,6 +74,21 @@ test.describe('Critical Mobile Journeys (E2E)', () => {
     await expect(page.getByText(/1 chunks/i)).toBeVisible();
   });
 
+  test('County Sweep: next stop ticks and syncs', async ({ page }) => {
+    await prepareGuest(page, 'dark', '/?tab=sweep');
+    await expect(page.getByText(/South → North sweep/i)).toBeVisible();
+    await expect(page.getByLabel('Next stop')).toBeVisible();
+    await expect(page.getByText(/Leonida Keys/).first()).toBeVisible();
+    const before = await page.getByText(/remaining/).first().textContent();
+    await page.getByRole('button', { name: /Mark done — next/i }).click();
+    await page.waitForTimeout(300);
+    const after = await page.getByText(/remaining/).first().textContent();
+    expect(after).not.toBe(before);
+    // Tab bar fits 390px with 7 tabs, no overflow
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+    expect(overflow).toBe(false);
+  });
+
   test('Map county filter rescopes counts and opens filter drawer', async ({ page }) => {
     await prepareGuest(page, 'dark', '/?tab=map&county=keys');
     await expect(page.getByRole('button', { name: 'Open filters' })).toBeVisible();
@@ -107,7 +122,7 @@ test.describe('Critical Mobile Journeys (E2E)', () => {
 
   test('axe accessibility audit reports zero critical violations on key views', async ({ page }) => {
     await prepareGuest(page, 'dark');
-    for (const url of ['/', '/?tab=fast', '/?tab=checklist', '/?tab=trophies', '/?tab=map']) {
+    for (const url of ['/', '/?tab=fast', '/?tab=checklist', '/?tab=trophies', '/?tab=sweep', '/?tab=map']) {
       await page.goto(url);
       await page.waitForTimeout(350);
       const results = await new AxeBuilder({ page })

@@ -20,7 +20,8 @@ More sections (Planner, Guides, Save Strategy, Journal, Design System, Legal, Se
 
 - **Story 100% checklist — 35 weighted requirements** matching the in-game menu weights (`Story & Tasks 77%`, `Exploration & Activities 20%`, `Discovery 3%`), with counters and sub-trackers (drone vans, shooting ranges, WAiNK, and more).
 - **Platinum trophy tracker — 55 PS5 trophies** (`1P / 2G / 6S / 46B`), spoiler-free blurring for hidden trophies, auto-sync from checklist progress, and automatic Platinum when the other 54 are earned.
-- **Fast 100%** — ranks remaining tasks by completion % per minute, with session plans (30m / 1h / 2h / 4h), county/category filters, and projected %/ETA.
+- **Fast 100%** — one-task coach: a single chunk at a time, anti-burnout rotation, realistic time ranges, Done/Partial/Skip assigns the next.
+- **County Sweep** — county-by-county checklist south → north (everything except main missions, 14,159 items): next-stop card, search/category/hide-done, missables flagged first, resume where you left off. Ticks share one progress state with Map found, 100% counts and Fast.
 - **Play Mode** — one-thumb companion with large touch targets, wake-lock, and undo.
 - **Guides, Planner, Save Strategy, Journal** — walkthroughs, region cleanup planning, a 15-slot manual save plan, and session history/notes.
 - **Themes & accessibility** — 9 visual themes, text scaling, high contrast, and reduced-transparency options in Settings.

@@ -573,7 +573,7 @@ check(
 check(
   'TC-PWA-01',
   'Swipe tab navigation traverses core tabs and yields to Map panning',
-  SWIPE_TAB_ORDER.length === 6 &&
+  SWIPE_TAB_ORDER.length === 7 && resolveSwipeTarget('trophies', -120, 10, 220) === 'sweep' &&
     resolveSwipeTarget('dashboard', -120, 10, 220) === 'fast' &&
     resolveSwipeTarget('fast', -120, 10, 220) === 'play' &&
     resolveSwipeTarget('checklist', 120, 10, 220) === 'play' &&

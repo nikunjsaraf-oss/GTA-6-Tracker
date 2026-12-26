@@ -1,6 +1,7 @@
 # Changelog
 
-## Unreleased — 2026-12-25
+## Unreleased — 2026-12-26
+- County Sweep tab (7th bottom tab): county-wise checklist south→north over all 14,159 pins except main missions, next-stop nearest remaining, hide-done/search/category filter, per-item map button, missables first, resume persisted; ticks write through the same shared state as Map/100%/Fast (no duplicate state). Fast tab rebuilt as one-task anti-burnout coach. Page zoom banned on all tabs (map pinch zooms map only).
 - Yoga/meditation pins deduped 19 → 11 (10 spots + 1 alternate; legacy duplicates up to 1,242 m off merged by name into exact spots, ticks via aliases). All-category pin audit: 184 further legacy duplicates merged by distinctive name/course/lab/spot rules (drone 90→52, race 78→62, kittylab 32→19, encounter 903→856), total 14,159; see docs/pin-category-audit.md. Map pins hard-deduped 15,005 → 14,343: legacy/approximate duplicates merged into nearest game-files exact pin (cards 481, safes 342, flamingos 125), ticks preserved via aliases. See docs/pin-dedupe-hard.md.
 - Map UX overhaul: filter drawer as legend (icon-rail scrollspy, All/100%/Trophies
   tabs, ONLY/ALL solo, group eye+collapse, marker list expander, saved filter sets,

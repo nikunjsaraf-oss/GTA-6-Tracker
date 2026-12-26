@@ -41,6 +41,7 @@ import {
   Timer,
   TrendingUp,
   Trophy,
+  Route,
   Volume2,
   VolumeX,
   X,
@@ -103,6 +104,7 @@ const NAV_ITEMS: {
   { id: 'play', label: 'Play Mode', shortLabel: 'Play', subtitle: 'One-hand companion', group: 'core', icon: Smartphone },
   { id: 'checklist', label: 'Story 100%', shortLabel: '100%', subtitle: '35 weighted completion goals', group: 'core', icon: CheckSquare },
   { id: 'trophies', label: 'Trophies', shortLabel: 'Trophies', subtitle: 'All 55 PS5 trophies', group: 'core', icon: Trophy },
+  { id: 'sweep', label: 'County Sweep', shortLabel: 'Sweep', subtitle: 'County-by-county, south to north', group: 'core', icon: Route },
   { id: 'map', label: 'Map', shortLabel: 'Map', subtitle: 'Interactive Leonida atlas', group: 'explore', icon: MapIcon },
   { id: 'planner', label: 'Planner', shortLabel: 'Planner', subtitle: 'Fastest path to completion', group: 'explore', icon: TrendingUp },
   { id: 'guides', label: 'Guides', shortLabel: 'Guides', subtitle: 'Story & trophy walkthroughs', group: 'explore', icon: BookOpen },
@@ -118,7 +120,8 @@ const MOBILE_TABS: GlassTabItem<NavSection>[] = [
   { id: 'fast', label: 'Fast', icon: Zap },
   { id: 'play', label: 'Play', icon: Smartphone },
   { id: 'checklist', label: '100%', icon: CheckSquare },
-  { id: 'trophies', label: 'Trophies', icon: Trophy },
+  { id: 'trophies', label: 'Trophy', icon: Trophy },
+  { id: 'sweep', label: 'Sweep', icon: Route },
   { id: 'map', label: 'Map', icon: MapIcon },
 ];
 

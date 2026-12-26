@@ -71,6 +71,9 @@ const MapView = lazy(() =>
 const Fast100View = lazy(() =>
   import('./components/fast/Fast100View').then((m) => ({ default: m.Fast100View }))
 );
+const CountySweepView = lazy(() =>
+  import('./components/sweep/CountySweepView').then((m) => ({ default: m.CountySweepView }))
+);
 
 const VALID_SECTIONS: NavSection[] = [
   'dashboard',
@@ -78,6 +81,7 @@ const VALID_SECTIONS: NavSection[] = [
   'checklist',
   'trophies',
   'map',
+  'sweep',
   'planner',
   'guides',
   'missables',
@@ -447,6 +451,20 @@ export function App() {
               onSetCurrentRegion={tracker.setFastCurrentRegion}
               onShowOnMap={showOnMap}
               onJumpToChecklist={jumpToChecklist}
+            />
+          )}
+
+          {section === 'sweep' && (
+            <CountySweepView
+              state={tracker.state}
+              onToggleChecklistSubItem={tracker.toggleChecklistSubItem}
+              onToggleTrophySubItem={tracker.toggleTrophySubItem}
+              onToggleTrophyUnlocked={tracker.setTrophyUnlocked}
+              onToggleDroneCell={tracker.toggleDroneCell}
+              onToggleCustomPinDone={tracker.toggleCustomPinDone}
+              onSetChecklistValue={tracker.setChecklistValue}
+              onMigratePinIds={tracker.migratePinIds}
+              onShowOnMap={showOnMap}
             />
           )}
 
