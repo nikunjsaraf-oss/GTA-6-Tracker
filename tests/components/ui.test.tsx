@@ -86,7 +86,7 @@ describe('LiquidGlass UI primitives (RTL)', () => {
 });
 
 describe('Fast100View component', () => {
-  it('renders ROI queue, switches session budget, opens filters & triggers Mark Done', () => {
+  it('renders one chunk, opens filters & triggers Done', () => {
     const st = createInitialState();
     const analytics = computeAnalytics(st);
     const onDone = vi.fn();
@@ -94,7 +94,8 @@ describe('Fast100View component', () => {
       <Fast100View
         state={st}
         analytics={analytics}
-        onToggleChecklistComplete={onDone}
+        onToggleChecklistComplete={vi.fn()}
+        onSetValue={onDone}
         onSetEstimateOverride={vi.fn()}
         onToggleSnoozeTask={vi.fn()}
         onClearSnoozed={vi.fn()}
@@ -103,13 +104,12 @@ describe('Fast100View component', () => {
         onJumpToChecklist={vi.fn()}
       />
     );
-    expect(screen.getByText(/DO NEXT/i)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('tab', { name: '4h' }));
-    expect(screen.getByText(/After 4h plan/i)).toBeInTheDocument();
+    expect(screen.getByText(/DO THIS NEXT/i)).toBeInTheDocument();
+    expect(screen.getByText(/After that:/i)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Filters/i }));
     expect(screen.getByRole('dialog', { name: 'Fast 100% Filters' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Close Fast 100% Filters' }));
-    fireEvent.click(screen.getAllByRole('button', { name: /Mark Done/i })[0]);
+    fireEvent.click(screen.getByRole('button', { name: /Done — next task/i }));
     expect(onDone).toHaveBeenCalledTimes(1);
   });
 });

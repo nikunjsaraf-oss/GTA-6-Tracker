@@ -60,26 +60,18 @@ test.describe('Critical Mobile Journeys (E2E)', () => {
     expect(errors).toEqual([]);
   });
 
-  test('Fast 100% journey: switch budget, Mark Done, persist across reload, and Undo', async ({ page }) => {
+  test('Fast coach journey: one chunk, Done advances and persists', async ({ page }) => {
     await prepareGuest(page, 'dark');
     await page.goto('/?tab=fast');
-    await expect(page.getByText('Session Optimizer')).toBeVisible();
+    await expect(page.getByText(/DO THIS NEXT/i)).toBeVisible();
+    await expect(page.getByText(/After that:/i)).toBeVisible();
 
-    await page.getByRole('tab', { name: '4h' }).click();
-    await expect(page.getByText(/After 4h plan/i)).toBeVisible();
+    await page.getByRole('button', { name: /Done — next task/i }).click();
+    await expect(page.getByText(/1 chunks/i)).toBeVisible();
 
-    await page.getByRole('button', { name: /Mark Done/i }).first().click();
-    await expect(page.getByText('1.0%', { exact: true })).toBeVisible();
-
-    // Verify guest persistence survives full reload
     await page.reload();
-    await expect(page.getByText('1.0%', { exact: true })).toBeVisible();
-
-    // Mark Done -> Undo flow
-    await page.getByRole('button', { name: /Mark Done/i }).first().click();
-    await expect(page.getByText('2.0%', { exact: true })).toBeVisible();
-    await page.getByRole('button', { name: 'Undo' }).click();
-    await expect(page.getByText('1.0%', { exact: true })).toBeVisible();
+    await expect(page.getByText(/DO THIS NEXT/i)).toBeVisible();
+    await expect(page.getByText(/1 chunks/i)).toBeVisible();
   });
 
   test('Map county filter rescopes counts and opens filter drawer', async ({ page }) => {
