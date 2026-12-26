@@ -55,6 +55,7 @@ import type { MapPin as MapPinType, MapPinCategory, TrackerState } from '../../t
 import { buildGtadbTileUrl, MAP_TILE_BOUNDS } from '../../utils/mapPipeline';
 import { exportStateAsJson } from '../../utils/storage';
 import { CategoryIcon, drawCategoryGlyph, resolveIconCategory } from './categoryIcons';
+import { isPinFound } from '../../utils/countySweep';
 
 interface MapViewProps {
   state: TrackerState;
@@ -147,20 +148,6 @@ function loadFavourites(): string[] {
   }
 }
 
-function isPinFound(pin: MapPinType, state: TrackerState, hidden: Set<string>): boolean {
-  if (hidden.has(pin.id)) return true;
-  if (pin.droneVanId) {
-    return ([1, 2, 3] as const).every((r) => state.droneMatrix[`${pin.droneVanId}-${r}`]);
-  }
-  if (pin.checklistId && pin.subItemId) {
-    return Boolean(state.checklist[pin.checklistId]?.subChecked?.includes(pin.subItemId));
-  }
-  if (pin.trophyId && pin.subItemId) {
-    return Boolean(state.trophies[pin.trophyId]?.subChecked?.includes(pin.subItemId));
-  }
-  if (pin.trophyId && !pin.subItemId) return Boolean(state.trophies[pin.trophyId]?.unlocked);
-  return false;
-}
 
 interface DrawnItem {
   kind: 'pin' | 'cluster';

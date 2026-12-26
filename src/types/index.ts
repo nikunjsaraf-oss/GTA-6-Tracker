@@ -78,6 +78,7 @@ export type NavSection =
   | 'checklist'
   | 'trophies'
   | 'map'
+  | 'sweep'
   | 'play'
   | 'planner'
   | 'guides'
