@@ -547,6 +547,73 @@ const auditMerged = [];
 }
 
 /* ------------------------------------------------------------------ */
+/* Hard dedupe (2026-12-26, owner-approved; mirrors                    */
+/* scripts/dedupe-pins.mjs so regeneration does not reintroduce       */
+/* duplicates). Exact game-files pins are anchors. Complete-exact     */
+/* categories merge every legacy/approximate pin into its nearest     */
+/* exact pin; other categories merge within 2 units (64 m),           */
+/* one-to-one greedy by distance. Removed pins alias to survivors.    */
+/* ------------------------------------------------------------------ */
+{
+  const COMPLETE_EXACT = new Set([
+    'card', 'safe', 'flamingo', 'scoop', 'meteorite', 'waink', 'bridge',
+    'stunt', 'watch', 'underwater', 'fishing', 'gang', 'dropoff',
+    'street_art', 'arcade',
+  ]);
+  const isExact = (p) => !p.approx && !p.legacy;
+  const exactByCat = new Map();
+  for (const p of pins) {
+    if (!isExact(p)) continue;
+    if (!exactByCat.has(p.category)) exactByCat.set(p.category, []);
+    exactByCat.get(p.category).push(p);
+  }
+  const candidates = [];
+  for (const p of pins) {
+    if (isExact(p)) continue;
+    const anchors = exactByCat.get(p.category);
+    if (!anchors?.length) continue;
+    let best = null; let bestD = Infinity;
+    for (const a of anchors) {
+      const d = Math.hypot(a.x - p.x, a.y - p.y);
+      if (d < bestD) { bestD = d; best = a; }
+    }
+    if (COMPLETE_EXACT.has(p.category) || bestD <= 2) {
+      candidates.push({ loser: p, survivor: best, d: bestD, complete: COMPLETE_EXACT.has(p.category) });
+    }
+  }
+  candidates.sort((a, b) => a.d - b.d);
+  const removed = new Set();
+  const usedSurvivors = new Set();
+  let merged = 0;
+  for (const { loser, survivor: nearest, complete } of candidates) {
+    let survivor = nearest;
+    if (removed.has(loser.id)) continue;
+    if (usedSurvivors.has(survivor.id) && !complete) continue;
+    if (usedSurvivors.has(survivor.id) && complete) {
+      const free = exactByCat.get(loser.category)
+        .filter((a) => !usedSurvivors.has(a.id))
+        .sort((a, b) => Math.hypot(a.x - loser.x, a.y - loser.y) - Math.hypot(b.x - loser.x, b.y - loser.y))[0];
+      if (free) survivor = free;
+    }
+    usedSurvivors.add(survivor.id);
+    removed.add(loser.id);
+    aliases[loser.id] = survivor.id;
+    for (const f of ['checklistId', 'subItemId', 'trophyId']) {
+      if (!survivor[f] && loser[f]) survivor[f] = loser[f];
+    }
+    merged++;
+  }
+  for (let i = pins.length - 1; i >= 0; i--) if (removed.has(pins[i].id)) pins.splice(i, 1);
+  for (let i = keptLegacy.length - 1; i >= 0; i--) if (removed.has(keptLegacy[i].id)) keptLegacy.splice(i, 1);
+  for (const [from, to] of Object.entries(aliases)) {
+    let target = to; const seen = new Set();
+    while (aliases[target] && !seen.has(target)) { seen.add(target); target = aliases[target]; }
+    aliases[from] = target;
+  }
+  console.log(`Hard dedupe merged ${merged} pins`);
+}
+
+/* ------------------------------------------------------------------ */
 /* Stats                                                               */
 /* ------------------------------------------------------------------ */
 const byCategory = {};
