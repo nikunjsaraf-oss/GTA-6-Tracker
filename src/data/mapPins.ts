@@ -103,24 +103,45 @@ export const CUSTOM_PIN_COLORS = [
 
 export type MapBaseStyle = 'day' | 'night' | 'tactical';
 
+export type FoundMarkerMode = 'dim' | 'check' | 'hide' | 'only';
+export type MarkerOrder = 'game' | 'route' | 'name';
+export type CountyBorderMode = 'always' | 'hover' | 'never';
+export type CityLabelMode = 'all' | 'main' | 'off';
+
 export interface MapPreferences {
   baseStyle: MapBaseStyle;
   showGrid: boolean;
   separateOverlaps: boolean;
   markerScale: number; // 0.7..2.0
   markerOpacity: number; // 0.35..1
-  clustering: boolean; // cluster badges at low zoom (default ON)
+  clustering: boolean; // group nearby markers (default OFF, clean map)
+  foundMode: FoundMarkerMode;
+  markerOrder: MarkerOrder;
+  detailMode: 'popup' | 'panel';
+  showMarkerNames: boolean;
+  countyBorders: CountyBorderMode;
+  countyLabels: boolean;
+  cityLabels: CityLabelMode;
+  openWhereLeftOff: boolean;
 }
 
-const MAP_PREFS_KEY = 'gta6-map-prefs-v2'; // v2: reset separateOverlaps default (was displacing land pins into water)
+const MAP_PREFS_KEY = 'gta6-map-prefs-v3'; // v3: clean rebuild — clustering off + small pins by default
 
 export const DEFAULT_MAP_PREFS: MapPreferences = {
-  baseStyle: 'tactical',
+  baseStyle: 'day',
   showGrid: true,
   separateOverlaps: false,
   markerScale: 1.0,
   markerOpacity: 1.0,
-  clustering: true,
+  clustering: false,
+  foundMode: 'dim',
+  markerOrder: 'game',
+  detailMode: 'panel',
+  showMarkerNames: false,
+  countyBorders: 'hover',
+  countyLabels: true,
+  cityLabels: 'main',
+  openWhereLeftOff: true,
 };
 
 export function loadMapPrefs(): MapPreferences {
@@ -148,6 +169,22 @@ export function loadMapPrefs(): MapPreferences {
           : DEFAULT_MAP_PREFS.markerOpacity,
       clustering:
         typeof parsed.clustering === 'boolean' ? parsed.clustering : DEFAULT_MAP_PREFS.clustering,
+      foundMode:
+        parsed.foundMode === 'dim' || parsed.foundMode === 'check' || parsed.foundMode === 'hide' || parsed.foundMode === 'only'
+          ? parsed.foundMode : DEFAULT_MAP_PREFS.foundMode,
+      markerOrder:
+        parsed.markerOrder === 'game' || parsed.markerOrder === 'route' || parsed.markerOrder === 'name'
+          ? parsed.markerOrder : DEFAULT_MAP_PREFS.markerOrder,
+      detailMode: parsed.detailMode === 'popup' ? 'popup' : 'panel',
+      showMarkerNames: typeof parsed.showMarkerNames === 'boolean' ? parsed.showMarkerNames : DEFAULT_MAP_PREFS.showMarkerNames,
+      countyBorders:
+        parsed.countyBorders === 'always' || parsed.countyBorders === 'hover' || parsed.countyBorders === 'never'
+          ? parsed.countyBorders : DEFAULT_MAP_PREFS.countyBorders,
+      countyLabels: typeof parsed.countyLabels === 'boolean' ? parsed.countyLabels : DEFAULT_MAP_PREFS.countyLabels,
+      cityLabels:
+        parsed.cityLabels === 'all' || parsed.cityLabels === 'main' || parsed.cityLabels === 'off'
+          ? parsed.cityLabels : DEFAULT_MAP_PREFS.cityLabels,
+      openWhereLeftOff: typeof parsed.openWhereLeftOff === 'boolean' ? parsed.openWhereLeftOff : DEFAULT_MAP_PREFS.openWhereLeftOff,
     };
   } catch {
     return DEFAULT_MAP_PREFS;
