@@ -161,6 +161,22 @@ test.describe('Critical Mobile Journeys (E2E)', () => {
     await expect(page.getByLabel('Platinum focus')).toHaveCount(0);
   });
 
+  test('Coach engine: card on Home/Fast, toggle in Settings', async ({ page }) => {
+    await prepareGuest(page, 'dark');
+    await expect(page.getByLabel('Coach', { exact: true })).toContainText(/ETA 100%/);
+    await expect(page.getByLabel('Coach', { exact: true })).toContainText(/Fatigue/);
+    await page.goto('/?tab=fast');
+    await expect(page.getByLabel('Coach', { exact: true })).toContainText(/ETA Platinum/);
+    await page.goto('/?tab=sweep');
+    await expect(page.getByLabel('Coach county focus')).toContainText(/Coach:/);
+    await page.goto('/?tab=settings');
+    const toggle = page.getByRole('switch', { name: 'Coach engine' });
+    await expect(toggle).toHaveAttribute('aria-checked', 'true');
+    await toggle.click();
+    await page.goto('/');
+    await expect(page.getByLabel('Coach', { exact: true })).toHaveCount(0);
+  });
+
   test('PWA manifest & service worker endpoints serve valid assets', async ({ page, request }) => {
     const manifestRes = await request.get('/manifest.webmanifest');
     expect(manifestRes.status()).toBe(200);

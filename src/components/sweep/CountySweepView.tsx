@@ -8,6 +8,8 @@ import {
 } from '../../utils/countySweep';
 import { CategoryIcon } from '../map/categoryIcons';
 import { isPlatinumFocus, isPlatinumPin, platinumChecklistIds } from '../../utils/focus';
+import { analyseCoach, loadCoachMemory } from '../../utils/coach';
+import { computeAnalyticsMemoized } from '../../utils/progress';
 
 interface Props {
   state: TrackerState;
@@ -43,6 +45,10 @@ export function CountySweepView(props: Props) {
   const [platinumOnly, setPlatinumOnly] = useState(platinum);
   useEffect(() => { setPlatinumOnly(platinum); }, [platinum]);
   const platinumIds = useMemo(() => platinumChecklistIds(state), [state]);
+  const coach = useMemo(
+    () => analyseCoach(state, computeAnalyticsMemoized(state), loadCoachMemory()),
+    [state],
+  );
   const migratedRef = useRef(false);
 
   useEffect(() => {
@@ -141,6 +147,15 @@ export function CountySweepView(props: Props) {
           <div className="h-full rounded-full bg-emerald-500 transition-all" style={{ width: `${totalPins ? (totalFound / totalPins) * 100 : 0}%` }} />
         </div>
       </div>
+
+      {coach.enabled && coach.countyFocus && (
+        <div className="glass-well rounded-2xl px-3.5 py-2.5 text-xs" aria-label="Coach county focus">
+          <span className="font-semibold">Coach: </span>
+          <span className="text-[var(--text-muted)]">
+            {coach.headline} · fatigue {coach.fatigueScore}/100 ({coach.fatigueLevel}) · {coach.sessionPlan.summary}
+          </span>
+        </div>
+      )}
 
       {next && current && (
         <div className="glass-card rounded-3xl p-4" aria-label="Next stop">

@@ -63,6 +63,7 @@ export function createInitialState(): TrackerState {
       spoilerFree: true,
       compactMode: false,
       focusMode: 'completion',
+      coachEnabled: true,
       currentChapter: 1,
       manualSavesCreated: [],
       celebrationsEnabled: true,
@@ -203,6 +204,7 @@ export function sanitizeAndMergeState(input: unknown): TrackerState {
       spoilerFree: typeof s.spoilerFree === 'boolean' ? s.spoilerFree : true,
       compactMode: typeof s.compactMode === 'boolean' ? s.compactMode : false,
       focusMode: s.focusMode === 'platinum' ? 'platinum' : 'completion',
+      coachEnabled: s.coachEnabled !== false,
       currentChapter:
         typeof s.currentChapter === 'number' &&
         Number.isInteger(s.currentChapter) &&

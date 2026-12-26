@@ -251,6 +251,27 @@ ${remainingTrophies.map((t) => `<tr><td><span class="box"></span></td><td style=
         </div>
       </section>
 
+      <section className="glass-card p-5">
+        <h2 className="text-base font-bold tracking-tight">Coach</h2>
+        <p className="text-xs text-[var(--text-muted)]">
+          On-device analysis only — no AI service, no API, works offline. Learns your pace per category,
+          watches fatigue/burnout, predicts ETAs and reprioritises Fast, Sweep and Map as you tick or skip.
+        </p>
+        <div className="divide-y divide-[var(--border-hairline)]">
+          <GlassToggle
+            label="Coach engine"
+            description={state.settings.coachEnabled !== false
+              ? 'On: Coach card, alerts, session plan and burnout protection active.'
+              : 'Off: no Coach analysis or automatic reprioritising.'}
+            checked={state.settings.coachEnabled !== false}
+            onChange={(val) => {
+              onUpdateSettings({ coachEnabled: val });
+              onNotify(val ? 'Coach on' : 'Coach off', val ? 'Live on-device analysis resumed.' : 'Coach card and alerts hidden.', 'info');
+            }}
+          />
+        </div>
+      </section>
+
       {/* Appearance & Glass Tint Presets */}
       <section className="glass-card p-5 space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
