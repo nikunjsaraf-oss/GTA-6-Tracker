@@ -56,6 +56,7 @@ import { buildGtadbTileUrl, MAP_TILE_BOUNDS } from '../../utils/mapPipeline';
 import { exportStateAsJson } from '../../utils/storage';
 import { CategoryIcon, drawCategoryGlyph, resolveIconCategory } from './categoryIcons';
 import { isPinFound } from '../../utils/countySweep';
+import { isPlatinumFocus, platinumChecklistIds } from '../../utils/focus';
 
 interface MapViewProps {
   state: TrackerState;
@@ -269,6 +270,25 @@ export function MapView(props: MapViewProps) {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  const platinum = isPlatinumFocus(state);
+  const platinumCategories = useMemo<MapPinCategory[]>(() => {
+    const ids = platinumChecklistIds(state);
+    return ALL_CATEGORIES.filter((cat) => {
+      const meta = PIN_CATEGORY_META[cat];
+      return Boolean(meta.linkedTrophyId) || (meta.linkedChecklistId ? ids.has(meta.linkedChecklistId) : false);
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state.trophies]);
+  const prevPlatinumRef = useRef<boolean | null>(null);
+  useEffect(() => {
+    // Switching focus to Platinum applies the trophy-linked preset once;
+    // manual filter changes afterwards are left alone.
+    if (platinum && prevPlatinumRef.current !== true) {
+      setActiveCategories(platinumCategories);
+    }
+    prevPlatinumRef.current = platinum;
+  }, [platinum, platinumCategories]);
 
   useEffect(() => {
     try {
@@ -1065,6 +1085,13 @@ export function MapView(props: MapViewProps) {
                   Hide all
                 </button>
               </div>
+              <button
+                type="button"
+                onClick={() => setActiveCategories(platinumCategories)}
+                className={`mt-2 min-h-11 w-full rounded-full border px-2 text-xs font-bold ${platinum ? 'border-white bg-white text-[#141922]' : 'border-white/25 text-white/85'}`}
+              >
+                🏆 Platinum preset — trophy-linked categories only ({platinumCategories.length})
+              </button>
             </div>
 
             <div className="mt-2 flex-1 overflow-y-auto px-2 pb-[max(1rem,env(safe-area-inset-bottom))]">

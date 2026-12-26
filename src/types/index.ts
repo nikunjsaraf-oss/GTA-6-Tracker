@@ -61,6 +61,9 @@ export type PriorityLevel = 'critical' | 'high' | 'medium' | 'low';
 
 export type ThemeMode = 'system' | 'light' | 'dark';
 
+/** Whole-app focus: 100% completion vs Platinum Trophy guide. */
+export type FocusMode = 'completion' | 'platinum';
+
 export type VisualThemeId =
   | 'cyberpunk'
   | 'gta'
@@ -373,6 +376,8 @@ export interface TrackerSettings {
   onboardingCompleted?: boolean;
   spoilerFree: boolean;
   compactMode: boolean;
+  /** Single Settings toggle: 'completion' (100%) or 'platinum'. Shared progress either way. */
+  focusMode?: FocusMode;
   currentChapter: ChapterId;
   manualSavesCreated: string[];
   celebrationsEnabled: boolean;

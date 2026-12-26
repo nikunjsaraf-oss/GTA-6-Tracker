@@ -7,6 +7,7 @@ import {
   currentCounty, groupPinsByCounty, isMissablePin, isPinFound, nextStop,
 } from '../../utils/countySweep';
 import { CategoryIcon } from '../map/categoryIcons';
+import { isPlatinumFocus, isPlatinumPin, platinumChecklistIds } from '../../utils/focus';
 
 interface Props {
   state: TrackerState;
@@ -38,6 +39,10 @@ export function CountySweepView(props: Props) {
   const [category, setCategory] = useState<string>(resume.category ?? 'all');
   const [expanded, setExpanded] = useState<string | null>(resume.countyId ?? null);
   const [visibleCount, setVisibleCount] = useState(PAGE);
+  const platinum = isPlatinumFocus(state);
+  const [platinumOnly, setPlatinumOnly] = useState(platinum);
+  useEffect(() => { setPlatinumOnly(platinum); }, [platinum]);
+  const platinumIds = useMemo(() => platinumChecklistIds(state), [state]);
   const migratedRef = useRef(false);
 
   useEffect(() => {
@@ -104,6 +109,7 @@ export function CountySweepView(props: Props) {
   }, [groups]);
 
   const matches = (pin: MapPin) => {
+    if (platinumOnly && !isPlatinumPin(pin, platinumIds, PIN_CATEGORY_META[pin.category]?.linkedChecklistId)) return false;
     if (category !== 'all' && pin.category !== category) return false;
     if (hideCompleted && isPinFound(pin, state, hiddenSet)) return false;
     const q = search.trim().toLowerCase();
@@ -124,7 +130,7 @@ export function CountySweepView(props: Props) {
           <div>
             <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">South → North sweep</div>
             <div className="text-2xl font-bold tabular-nums">{totalFound.toLocaleString()} / {totalPins.toLocaleString()}</div>
-            <div className="text-xs text-[var(--text-muted)]">Everything except main missions · ticks sync Map, 100% &amp; Fast</div>
+            <div className="text-xs text-[var(--text-muted)]">{platinum ? 'Platinum focus · trophy-needed items first' : 'Everything except main missions'} · ticks sync Map, 100% &amp; Fast</div>
           </div>
           <div className="text-right">
             <div className="text-2xl font-bold tabular-nums">{totalPins ? Math.round((totalFound / totalPins) * 1000) / 10 : 0}%</div>
@@ -191,6 +197,14 @@ export function CountySweepView(props: Props) {
           >
             Hide done
           </button>
+          <button
+            type="button"
+            aria-pressed={platinumOnly}
+            onClick={() => { setPlatinumOnly(!platinumOnly); setVisibleCount(PAGE); }}
+            className={`min-h-11 shrink-0 rounded-full px-3.5 text-sm font-bold ${platinumOnly ? 'glass-primary' : 'glass-pill'}`}
+          >
+            Platinum only
+          </button>
         </div>
       </div>
 
@@ -243,6 +257,7 @@ export function CountySweepView(props: Props) {
                           <span>{PIN_CATEGORY_META[pin.category].label}</span>
                           {pin.region && <span>· {pin.region}</span>}
                           {pin.isApprox && <span>· Approximate</span>}
+                          {isPlatinumPin(pin, platinumIds, PIN_CATEGORY_META[pin.category]?.linkedChecklistId) && <span className="font-bold text-[var(--accent-secondary-ink)]">· Trophy</span>}
                           {isMissablePin(pin) && <span className="inline-flex items-center gap-0.5 font-bold text-amber-600 dark:text-amber-400"><AlertTriangle className="h-3 w-3" /> Missable</span>}
                         </div>
                       </div>

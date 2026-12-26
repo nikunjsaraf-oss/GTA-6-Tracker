@@ -119,6 +119,8 @@ export interface SchedulerOptions {
   step: number;
   paceByKind?: Partial<Record<ActivityKind, number>>;
   excludeItemId?: string;
+  /** Platinum focus: checklist ids feeding a locked trophy get priority. */
+  platinumIds?: Set<string>;
 }
 
 export function pickNextChunk(tasks: FastTaskEntry[], opts: SchedulerOptions): FastChunk | null {
@@ -167,6 +169,15 @@ export function pickNextChunk(tasks: FastTaskEntry[], opts: SchedulerOptions): F
     if (task.item.missableRisk === 'confirmed_missable') {
       score += 8;
       reasons.push('Missable — do it before advancing');
+    }
+    // Platinum focus: trophy-feeding chunks first, pure 100% grind waits.
+    if (opts.platinumIds) {
+      if (opts.platinumIds.has(task.item.id)) {
+        score += 30;
+        reasons.unshift('Feeds a locked trophy — Platinum focus');
+      } else {
+        score -= 30;
+      }
     }
     // Prefer chunks that fit the rhythm slot.
     const target = (opts.intensity === 'chill' ? 12 : opts.intensity === 'grind' ? 28 : 18) *

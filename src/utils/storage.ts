@@ -62,6 +62,7 @@ export function createInitialState(): TrackerState {
       visualTheme: DEFAULT_VISUAL_THEME,
       spoilerFree: true,
       compactMode: false,
+      focusMode: 'completion',
       currentChapter: 1,
       manualSavesCreated: [],
       celebrationsEnabled: true,
@@ -201,6 +202,7 @@ export function sanitizeAndMergeState(input: unknown): TrackerState {
       visualTheme: isValidVisualTheme(s.visualTheme) ? s.visualTheme : DEFAULT_VISUAL_THEME,
       spoilerFree: typeof s.spoilerFree === 'boolean' ? s.spoilerFree : true,
       compactMode: typeof s.compactMode === 'boolean' ? s.compactMode : false,
+      focusMode: s.focusMode === 'platinum' ? 'platinum' : 'completion',
       currentChapter:
         typeof s.currentChapter === 'number' &&
         Number.isInteger(s.currentChapter) &&

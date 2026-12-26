@@ -222,6 +222,35 @@ ${remainingTrophies.map((t) => `<tr><td><span class="box"></span></td><td style=
         onDeleteCloudCopy={onCloudDeleteCopy}
       />
 
+      {/* Focus: 100% Completion vs Platinum Trophy — one toggle, shared progress */}
+      <section className="glass-card p-5">
+        <h2 className="text-base font-bold tracking-tight">Focus</h2>
+        <p className="text-xs text-[var(--text-muted)]">
+          One switch reprioritises the whole app. Progress is shared either way — nothing is lost switching.
+        </p>
+        <div className="divide-y divide-[var(--border-hairline)]">
+          <GlassToggle
+            label="Platinum Trophy focus"
+            description={
+              state.settings.focusMode === 'platinum'
+                ? 'On: Home, Fast, Sweep, Map & Trophies guide you to the Platinum first.'
+                : 'Off: app focuses on 100% completion. Turn on to chase trophies first.'
+            }
+            checked={state.settings.focusMode === 'platinum'}
+            onChange={(val) => {
+              onUpdateSettings({ focusMode: val ? 'platinum' : 'completion' });
+              onNotify(
+                val ? 'Platinum focus on' : '100% completion focus on',
+                val
+                  ? 'Fast, Sweep, Map and Trophies now prioritise trophy progress.'
+                  : 'Back to full 100% completion prioritisation.',
+                'info',
+              );
+            }}
+          />
+        </div>
+      </section>
+
       {/* Appearance & Glass Tint Presets */}
       <section className="glass-card p-5 space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3">

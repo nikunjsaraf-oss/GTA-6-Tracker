@@ -17,6 +17,7 @@ import {
   type ActivityKind, type FastHistoryEntry, type FastIntensity,
 } from '../../utils/fastScheduler';
 import type { TrackerAnalytics } from '../../utils/progress';
+import { isPlatinumFocus, platinumChecklistIds, platinumStats } from '../../utils/focus';
 import {
   GlassBottomSheet, GlassCard, GlassSegmentedControl, GlassToggle, LiquidProgressRing, triggerHaptic,
 } from '../ui/LiquidGlass';
@@ -102,12 +103,19 @@ export function Fast100View({
      currentRegion, coach.excludeCars, coach.excludeHunting, coach.excludeWeapons, coach.excludeMainStory, snoozedIds],
   );
 
+  const platinum = isPlatinumFocus(state);
+  const platinumIds = useMemo(
+    () => (platinum ? platinumChecklistIds(state) : undefined),
+    [platinum, state],
+  );
+
   const current = useMemo(
     () => pickNextChunk(tasks, {
       intensity: coach.intensity, history: coach.history,
       cooldownUntil: coach.cooldownUntil, step: coach.step, paceByKind: coach.paceByKind,
+      platinumIds,
     }),
-    [tasks, coach],
+    [tasks, coach, platinumIds],
   );
 
   const nextPreview = useMemo(() => {
@@ -119,13 +127,14 @@ export function Fast100View({
     return pickNextChunk(tasks, {
       intensity: coach.intensity, history: [...coach.history, hypothetical],
       cooldownUntil: coach.cooldownUntil, step: coach.step + 1,
-      paceByKind: coach.paceByKind, excludeItemId: current.task.item.id,
+      paceByKind: coach.paceByKind, excludeItemId: current.task.item.id, platinumIds,
     });
-  }, [tasks, coach, current]);
+  }, [tasks, coach, current, platinumIds]);
 
   useEffect(() => { shownAtRef.current = Date.now(); setPartial(null); }, [current?.task.item.id, coach.step]);
 
-  const currentPct = analytics.story100WeightedPercent;
+  const platStats = platinum ? platinumStats(state) : null;
+  const currentPct = platStats ? platStats.percent : analytics.story100WeightedPercent;
   const sessionMinutesDone = coach.history.reduce((s, h) => s + h.minutes, 0);
 
   const recordAndAdvance = (doneCount: number) => {
@@ -172,7 +181,7 @@ export function Fast100View({
     <div className="space-y-4">
       <GlassCard className="p-4">
         <div className="flex items-center gap-4">
-          <LiquidProgressRing percent={currentPct} size={84} strokeWidth={8} label={`${currentPct.toFixed(1)}%`} sublabel="now" />
+          <LiquidProgressRing percent={currentPct} size={84} strokeWidth={8} label={`${currentPct.toFixed(1)}%`} sublabel={platinum ? 'platinum' : 'now'} />
           <div className="flex-1 min-w-0 space-y-2">
             <div className="grid grid-cols-2 gap-2">
               <div className="glass-well rounded-2xl px-2.5 py-2">
@@ -187,7 +196,7 @@ export function Fast100View({
               </div>
             </div>
             <div className="text-[11px] text-[var(--text-muted)] px-0.5 tabular-nums">
-              ~{formatMinutesCompact(sessionMinutesDone)} of {formatMinutesCompact(coach.sessionMinutes)} session · one chunk at a time, mixed to avoid burnout
+              {platStats ? `Platinum focus · ${platStats.remaining} trophies left · ~${formatMinutesCompact(platStats.etaMinutes)} to Platinum` : `~${formatMinutesCompact(sessionMinutesDone)} of ${formatMinutesCompact(coach.sessionMinutes)} session`} · one chunk at a time, mixed to avoid burnout
             </div>
           </div>
         </div>
