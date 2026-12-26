@@ -20,6 +20,7 @@ More sections (Planner, Guides, Save Strategy, Journal, Design System, Legal, Se
 
 - **Story 100% checklist — 35 weighted requirements** matching the in-game menu weights (`Story & Tasks 77%`, `Exploration & Activities 20%`, `Discovery 3%`), with counters and sub-trackers (drone vans, shooting ranges, WAiNK, and more).
 - **Platinum trophy tracker — 55 PS5 trophies** (`1P / 2G / 6S / 46B`), spoiler-free blurring for hidden trophies, auto-sync from checklist progress, and automatic Platinum when the other 54 are earned.
+- **Coach engine** — on-device analysis (no LLM/API, offline, private): live 100%/Platinum ETA at your learned pace per category, fatigue/burnout score with automatic chunk easing, missable/county-nearly-done/trophy-close/inefficient-grind alerts, session plan with projected gain. Coach card on Home + Fast, county focus in Sweep; toggle in Settings.
 - **Fast 100%** — one-task coach: a single chunk at a time, anti-burnout rotation, realistic time ranges, Done/Partial/Skip assigns the next.
 - **County Sweep** — county-by-county checklist south → north (everything except main missions, 14,159 items): next-stop card, search/category/hide-done, missables flagged first, resume where you left off. Ticks share one progress state with Map found, 100% counts and Fast.
 - **Play Mode** — one-thumb companion with large touch targets, wake-lock, and undo.
@@ -124,7 +125,7 @@ npm install
 npm run dev          # local dev server
 npm run typecheck    # TypeScript
 npm test             # regression suite (56 tests)
-npm run test:unit    # Vitest unit/fuzz/component (28 tests)
+npm run test:unit    # Vitest unit/fuzz/component (47 tests)
 npm run test:e2e     # Playwright E2E + axe (6 tests, mobile + desktop browsers)
 npm run test:rules   # Firestore rules static checks
 npm run bench        # performance / bundle budgets

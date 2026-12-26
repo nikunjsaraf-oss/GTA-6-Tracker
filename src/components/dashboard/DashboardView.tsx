@@ -36,6 +36,7 @@ import { GlassBadge } from '../common/GlassBadge';
 import { ScrollReveal, useScrollMetrics } from '../common/ScrollReveal';
 import { LiquidProgressRing, triggerHaptic } from '../ui/LiquidGlass';
 import { AnalyticsCharts } from './AnalyticsCharts';
+import { CoachCard } from '../coach/CoachCard';
 
 interface DashboardViewProps {
   state: TrackerState;
@@ -304,6 +305,8 @@ export function DashboardView({
           </section>
         );
       })()}
+
+      <CoachCard state={state} analytics={analytics} onNavigate={onNavigate} />
 
       {/* Next Best Thing + Pace */}
       {activeNbt && (

@@ -19,6 +19,11 @@ import {
 import type { TrackerAnalytics } from '../../utils/progress';
 import { isPlatinumFocus, platinumChecklistIds, platinumStats } from '../../utils/focus';
 import {
+  analyseCoach, loadCoachMemory, recordCoachCompletion, recordCoachSkip, saveCoachMemory,
+  type CoachMemory,
+} from '../../utils/coach';
+import { CoachCard } from '../coach/CoachCard';
+import {
   GlassBottomSheet, GlassCard, GlassSegmentedControl, GlassToggle, LiquidProgressRing, triggerHaptic,
 } from '../ui/LiquidGlass';
 
@@ -73,6 +78,14 @@ export function Fast100View({
   state, analytics, onSetValue, onClearSnoozed, onSetCurrentRegion, onShowOnMap, onJumpToChecklist,
 }: Fast100ViewProps) {
   const [coach, setCoach] = useState<CoachState>(loadCoach);
+  const [memory, setMemory] = useState<CoachMemory>(loadCoachMemory);
+  const coachEnabled = state.settings.coachEnabled !== false;
+  const analysis = useMemo(
+    () => analyseCoach(state, analytics, { ...memory, sessionMinutesTarget: coach.sessionMinutes }),
+    [state, analytics, memory, coach.sessionMinutes],
+  );
+  // Burnout protection: tired/burnout-risk forces chill chunk sizing.
+  const effectiveIntensity: FastIntensity = coachEnabled && analysis.fatigueScore >= 45 ? 'chill' : coach.intensity;
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [partial, setPartial] = useState<number | null>(null);
   const shownAtRef = useRef<number>(Date.now());
@@ -111,11 +124,11 @@ export function Fast100View({
 
   const current = useMemo(
     () => pickNextChunk(tasks, {
-      intensity: coach.intensity, history: coach.history,
+      intensity: effectiveIntensity, history: coach.history, paceByCategory: coachEnabled ? memory.paceByCategory : undefined,
       cooldownUntil: coach.cooldownUntil, step: coach.step, paceByKind: coach.paceByKind,
       platinumIds,
     }),
-    [tasks, coach, platinumIds],
+    [tasks, coach, platinumIds, memory, effectiveIntensity, coachEnabled],
   );
 
   const nextPreview = useMemo(() => {
@@ -125,7 +138,7 @@ export function Fast100View({
       minutes: current.estimateMid, gainPercent: current.gainPercent, at: Date.now(),
     };
     return pickNextChunk(tasks, {
-      intensity: coach.intensity, history: [...coach.history, hypothetical],
+      intensity: effectiveIntensity, history: [...coach.history, hypothetical], paceByCategory: coachEnabled ? memory.paceByCategory : undefined,
       cooldownUntil: coach.cooldownUntil, step: coach.step + 1,
       paceByKind: coach.paceByKind, excludeItemId: current.task.item.id, platinumIds,
     });
@@ -145,6 +158,19 @@ export function Fast100View({
     const learn = actualMinutes > 2 && doneCount > 0;
     if (doneCount > 0) {
       onSetValue(item.id, Math.min(item.requiredCount, current.task.current + doneCount));
+    }
+    if (doneCount > 0) {
+      const entry = {
+        itemId: item.id, category: item.category, kind: current.kind,
+        minutes: current.estimateMid,
+        gainPercent: item.weightPercent * (doneCount / item.requiredCount),
+        at: Date.now(),
+      };
+      setMemory((m) => {
+        const next = recordCoachCompletion(m, entry, learn ? actualMinutes : undefined, current.estimateMid);
+        saveCoachMemory({ ...next, sessionMinutesTarget: coach.sessionMinutes });
+        return next;
+      });
     }
     setCoach((c) => ({
       ...c,
@@ -168,6 +194,13 @@ export function Fast100View({
   const skip = () => {
     if (!current) return;
     triggerHaptic('light');
+    setMemory((m) => {
+      const next = recordCoachSkip(m, {
+        itemId: current.task.item.id, category: current.task.item.category, kind: current.kind, at: Date.now(),
+      });
+      saveCoachMemory(next);
+      return next;
+    });
     setCoach((c) => ({
       ...c,
       step: c.step + 1,
@@ -201,6 +234,8 @@ export function Fast100View({
           </div>
         </div>
       </GlassCard>
+
+      <CoachCard state={state} analytics={analytics} compact />
 
       <div className="flex items-center gap-2">
         <label className="flex-1 min-w-0 glass-well rounded-full flex items-center gap-2 px-3 min-h-[44px]">

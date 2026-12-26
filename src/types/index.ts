@@ -378,6 +378,8 @@ export interface TrackerSettings {
   compactMode: boolean;
   /** Single Settings toggle: 'completion' (100%) or 'platinum'. Shared progress either way. */
   focusMode?: FocusMode;
+  /** On-device Coach engine (no LLM/API). Default on. */
+  coachEnabled?: boolean;
   currentChapter: ChapterId;
   manualSavesCreated: string[];
   celebrationsEnabled: boolean;

@@ -118,6 +118,8 @@ export interface SchedulerOptions {
   cooldownUntil: Record<string, number>;
   step: number;
   paceByKind?: Partial<Record<ActivityKind, number>>;
+  /** Learned pace per checklist category (Coach engine); wins over kind pace. */
+  paceByCategory?: Record<string, number>;
   excludeItemId?: string;
   /** Platinum focus: checklist ids feeding a locked trophy get priority. */
   platinumIds?: Set<string>;
@@ -138,7 +140,7 @@ export function pickNextChunk(tasks: FastTaskEntry[], opts: SchedulerOptions): F
   for (const task of tasks) {
     if (task.item.id === opts.excludeItemId) continue;
     if ((opts.cooldownUntil[task.item.id] ?? -1) > opts.step) continue;
-    const pace = opts.paceByKind?.[activityKind(task)] ?? 1;
+    const pace = opts.paceByCategory?.[task.item.category] ?? opts.paceByKind?.[activityKind(task)] ?? 1;
     const chunk = chunkForTask(task, opts.intensity, opts.step, pace);
     const roi = chunk.gainPercent / chunk.estimateMid; // % per minute
     const reasons: string[] = [];
