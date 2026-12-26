@@ -164,3 +164,16 @@ water-colour classifier (saturated blue: B>110, B−R>55, G−R>45):
   pixels at z3.
 - New source pins 7.8% on water vs kept legacy pins 7.6% — no systematic
   shift between the datasets; safehouses 5/5 on land, shops 236/238.
+
+## Ocean safe west of the Keys (2026-12-26)
+
+`pin-open-safe-336` (source `game:safes-458c08b6`, verification
+`game_files`, game metres -8774, -6755, logical 237.813, 723.094) sits in
+open ocean on purpose: it is the reinforced safe inside the Burg Facility 1
+underwater base, co-located with the `Burg Facility 1` underwater discovery
+and the legacy "Underwater Base — reinforced safe" pin. The purple pins
+around it are meteorite fragments on/around the facility. Conversion check:
+(16384-8774)/32 = 237.813, (16384+6755)/32 = 723.094. Tile sample at z2 is
+water blue, as expected. The pin is now titled "Safe (underwater facility)"
+with an explanatory note (PIN_OVERRIDES in the import script) so it does not
+read as a data error. Safehouses re-checked: 5/5 on land.

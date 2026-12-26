@@ -336,6 +336,18 @@ function stableId(key) {
   return `pin-g6h-${slug}-${h.toString(36)}`;
 }
 
+/* Clarifications for pins whose bare source name looks like a data error
+ * on the map (verified against co-located records, 2026-12-26). */
+const PIN_OVERRIDES = {
+  // Safe inside the Burg Facility 1 underwater base, west of the Keys:
+  // game_files position, co-located with the underwater discovery and
+  // legacy "Underwater Base — reinforced safe" pin. Ocean is correct.
+  'game:safes-458c08b6': {
+    title: 'Safe (underwater facility)',
+    notes: 'Reinforced safe inside the Burg Facility 1 underwater base. The ocean position is correct — dive to the facility.',
+  },
+};
+
 const pins = [];
 const usedIds = new Set();
 converted.forEach((c, ci) => {
@@ -347,7 +359,7 @@ converted.forEach((c, ci) => {
   const approx = c.pl.verification !== 'game_files';
   pins.push({
     id,
-    title: c.pl.name,
+    title: PIN_OVERRIDES[c.pl.key]?.title ?? c.pl.name,
     // A matched vault stays a vault even though the source says "banks".
     category: lp && (lp.category === 'vault' || lp.category === 'small_bank') && c.category === 'small_bank'
       ? lp.category : c.category,
@@ -358,7 +370,7 @@ converted.forEach((c, ci) => {
     checklistId: lp?.checklistId ?? '',
     subItemId: lp?.subItemId ?? '',
     trophyId: lp?.trophyId ?? '',
-    notes: c.pl.note ?? '',
+    notes: PIN_OVERRIDES[c.pl.key]?.notes ?? c.pl.note ?? '',
     legacy: false,
     sourceKey: c.pl.key,
     verification: c.pl.verification,
