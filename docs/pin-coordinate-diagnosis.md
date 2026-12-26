@@ -44,9 +44,9 @@ Every other level (`external_dataset`, `screenshot_derived`,
 
 | Verification | Pins |
 | --- | ---: |
-| external_dataset | 5527 |
+| external_dataset | 5525 |
 | game_files | 5147 |
-| legacy | 4255 |
+| legacy | 4230 |
 | screenshot_derived | 91 |
 | description_derived | 12 |
 
@@ -55,9 +55,9 @@ Every other level (`external_dataset`, `screenshot_derived`,
 - Source places: 10777
 - Legacy pins before import: 9011
 - Confident legacy matches (legacy id + checklist/trophy links retained): 4665
-- Unmatched legacy kept as approximate pins: 4255
-- Unmatched legacy near-duplicates aliased (ticks migrate): 91
-- **Total pins in generated data: 15032**
+- Unmatched legacy kept as approximate pins: 4230
+- Unmatched legacy near-duplicates aliased (ticks migrate): 118
+- **Total pins in generated data: 15005**
 
 Matched-pair distance (logical units, 1 unit = 32 m): median
 0.19, p90 1.11, max
@@ -68,42 +68,42 @@ stops, food, fuel, transit, unnamed buildings).
 
 | Category | Pins |
 | --- | ---: |
-| landmark | 5036 |
+| landmark | 5033 |
 | loot | 1130 |
 | encounter | 1058 |
-| vehicle | 1048 |
-| card | 603 |
+| vehicle | 1045 |
+| card | 600 |
 | transit | 445 |
-| scoop | 433 |
-| hidden_package | 428 |
-| weapon | 411 |
+| scoop | 428 |
+| hidden_package | 427 |
+| weapon | 409 |
 | food | 392 |
 | safe | 376 |
 | meteorite | 333 |
 | secret | 240 |
 | shop | 238 |
-| collectible | 225 |
+| collectible | 223 |
 | bridge | 213 |
 | atm | 210 |
 | fuel | 183 |
 | stunt | 138 |
 | waink | 131 |
-| flamingo | 128 |
 | tow_atm | 128 |
+| flamingo | 127 |
 | clothing | 122 |
 | legendary_animal | 121 |
 | street_art | 118 |
 | hoop | 100 |
 | doubloon | 99 |
-| arcade | 92 |
 | drone | 91 |
+| arcade | 89 |
 | race | 80 |
 | basejump | 78 |
-| garage | 74 |
+| garage | 71 |
 | airport | 66 |
 | treasure | 49 |
-| gang | 49 |
 | watch | 48 |
+| gang | 48 |
 | underwater | 41 |
 | knife_flight | 40 |
 | fishing | 39 |
@@ -123,18 +123,20 @@ stops, food, fuel, transit, unnamed buildings).
 
 | County | Pins |
 | --- | ---: |
-| Leonida Keys (keys) | 2885 |
-| Port Gellhorn (port-gellhorn) | 2187 |
-| Kelly County (kelly) | 727 |
-| Balsero (balsero) | 604 |
-| Vice City (vice-city) | 6624 |
-| Ambrosia (ambrosia) | 800 |
-| Moreau / Lummox (moreau) | 1205 |
+| Leonida Keys (keys) | 3052 |
+| Port Gellhorn (port-gellhorn) | 1750 |
+| Kelly County (kelly) | 812 |
+| Balsero (balsero) | 572 |
+| Vice City (vice-city) | 6617 |
+| Ambrosia (ambrosia) | 1014 |
+| Moreau / Lummox (moreau) | 1188 |
 
-County assignment: area/near text first when the point lies inside that
-county's polygon (src/data/counties.ts), otherwise the smallest containing
-polygon, otherwise the text, otherwise the nearest county centroid
-(offshore pins).
+County assignment: explicit source area text first (Mariana towns ->
+Leonida Keys, Ambrosia/Leonard, Balsero), then guarded nearest-district
+text, then the smallest containing polygon (src/data/counties.ts),
+otherwise the nearest county centroid (offshore pins). See
+docs/pin-audit-summary.md for the 2026-12-26 every-pin audit, including
+27 strong-duplicate merges with found-tick aliases.
 
 ## Progress preservation
 
@@ -149,31 +151,3 @@ polygon, otherwise the text, otherwise the nearest county centroid
   load, and View → Export progress backup downloads the full state JSON.
 - New pins get a stable id derived from the source `key`
   (`pin-g6h-<slug>-<hash>`), so re-imports keep found-ticks.
-
-## Land/water validation (2026-12-26)
-
-Sampled every generated pin against the gtadb z3 tile imagery using the
-exact Leaflet tile mapping (`fileRow = 4·2^z + tileY`, CRS.Simple) and a
-water-colour classifier (saturated blue: B>110, B−R>55, G−R>45):
-
-- Land categories: 711/14,026 on water pixels (5.1%) — dominated by
-  Under the Bridge pins (109/213, legitimately over water), coastal
-  clothing pickups and wildlife spots.
-- Water categories (underwater, doubloons, fishing, treasure, meteorites,
-  transit): 459/1,006 on water (45.6%); the rest sit on shoreline/seabed
-  pixels at z3.
-- New source pins 7.8% on water vs kept legacy pins 7.6% — no systematic
-  shift between the datasets; safehouses 5/5 on land, shops 236/238.
-
-## Ocean safe west of the Keys (2026-12-26)
-
-`pin-open-safe-336` (source `game:safes-458c08b6`, verification
-`game_files`, game metres -8774, -6755, logical 237.813, 723.094) sits in
-open ocean on purpose: it is the reinforced safe inside the Burg Facility 1
-underwater base, co-located with the `Burg Facility 1` underwater discovery
-and the legacy "Underwater Base — reinforced safe" pin. The purple pins
-around it are meteorite fragments on/around the facility. Conversion check:
-(16384-8774)/32 = 237.813, (16384+6755)/32 = 723.094. Tile sample at z2 is
-water blue, as expected. The pin is now titled "Safe (underwater facility)"
-with an explanatory note (PIN_OVERRIDES in the import script) so it does not
-read as a data error. Safehouses re-checked: 5/5 on land.

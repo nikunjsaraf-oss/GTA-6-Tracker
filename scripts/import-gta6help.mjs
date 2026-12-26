@@ -153,29 +153,44 @@ const polyArea = (p) => Math.abs(p.reduce((s, [x, y], i) => {
   const [nx, ny] = p[(i + 1) % p.length];
   return s + x * ny - nx * y;
 }, 0) / 2);
+/* Explicit area text is authoritative for county: the app polygons are
+ * coarse overlapping approximations, and the 2026-12-26 pin audit found
+ * ~800 pins where polygon-first assignment contradicted the source area
+ * (Capri/Hamlet/Watson Bay are Mariana County towns, Ambrosia is in
+ * Leonard County, Balsero is its own app county inside Vice City).
+ * Order matters: Balsero before Vice City, Mariana towns before Kelly. */
 const COUNTY_TEXT_RULES = [
-  [/port gellhorn/i, 'port-gellhorn'],
+  [/balsero/i, 'balsero'],
+  [/port gellhorn|gellhorn international/i, 'port-gellhorn'],
   [/ambrosia|leonard county/i, 'ambrosia'],
   [/moreau|lummox/i, 'moreau'],
-  [/balsero/i, 'balsero'],
-  [/vice-dale|vice city|vice beach/i, 'vice-city'],
-  [/mariana|key lento|hamlet|watson bay|capri|leonida keys/i, 'keys'],
+  [/mariana|key lento|hamlet|watson bay|capri|leonida keys|gloriana key|catalan key/i, 'keys'],
   [/kelly county/i, 'kelly'],
+  [/vice-dale|vice city|vice beach/i, 'vice-city'],
 ];
 function countyFor(x, y, area, near) {
-  const text = `${area ?? ''} ${near ?? ''}`;
-  for (const [re, id] of COUNTY_TEXT_RULES) {
-    if (re.test(text)) {
+  // 1. Explicit source area (district/county as named by the source).
+  if (area) {
+    for (const [re, id] of COUNTY_TEXT_RULES) if (re.test(area)) return id;
+  }
+  // 2. Nearest-district text: `near` is the district of the closest
+  // gtadb building within 400 m, a stronger county signal than the
+  // coarse overlapping polygons (which put Little Cuba in "Balsero"
+  // and Corsair Key in "Vice City").
+  if (near) {
+    for (const [re, id] of COUNTY_TEXT_RULES) {
+      if (!re.test(near)) continue;
       const c = COUNTIES.find((k) => k.id === id);
-      // Trust the text only when the point is in/near that polygon, so a
-      // stray "near Vice City" cannot drag a Keys pin across the map.
+      // Guard: offshore Crude Islands pins say near "Kelly County" but
+      // sit far west of Kelly's polygon; polygon assignment is better.
       if (inPolygon(x, y, c.polygon)) return id;
+      break;
     }
   }
+  // 3. Smallest containing polygon.
   const containing = COUNTIES.filter((c) => inPolygon(x, y, c.polygon))
     .sort((a, b) => polyArea(a.polygon) - polyArea(b.polygon));
   if (containing.length) return containing[0].id;
-  for (const [re, id] of COUNTY_TEXT_RULES) if (re.test(text)) return id;
   // Nearest polygon centroid as a last resort (offshore pins).
   let best = null; let bestD = Infinity;
   for (const c of COUNTIES) {
@@ -421,8 +436,9 @@ legacy.forEach((lp, li) => {
   const kept = {
     id: lp.id, title: lp.title, category,
     x: round3(lp.x), y: round3(lp.y),
-    county: lp.county && COUNTIES.some((c) => c.id === lp.county)
-      ? lp.county : countyFor(lp.x, lp.y, lp.region, null),
+    // Explicit legacy region text beats the stored coarse county, same
+    // rule as source pins; generic "Leonida" falls through to polygon.
+    county: countyFor(lp.x, lp.y, lp.region, null),
     region: lp.region ?? '', approx: true,
     checklistId: lp.checklistId ?? '', subItemId: lp.subItemId ?? '',
     trophyId: lp.trophyId ?? '', notes: (lp.notes ?? '').slice(0, 240),
@@ -434,6 +450,101 @@ legacy.forEach((lp, li) => {
   keptLegacy.push(kept);
   uncertain.push({ lp, action: 'kept as approximate legacy pin', nearest });
 });
+
+/* ------------------------------------------------------------------ */
+/* Audit dedupe (2026-12-26): merge only strong duplicates.            */
+/* Co-located distinct items are common (card + weapon in one room),   */
+/* so merging requires same category, <=16 m, and a real name match,   */
+/* or an exact-coordinate generic landmark pair. Removed pins become  */
+/* PIN_ID_ALIASES and their checklist/trophy/sub links transfer to     */
+/* the survivor, so no found-tick is lost.                             */
+/* ------------------------------------------------------------------ */
+const auditMerged = [];
+{
+  const removed = new Set();
+  const transferLinks = (from, to) => {
+    for (const f of ['checklistId', 'subItemId', 'trophyId']) {
+      if (!to[f] && from[f]) to[f] = from[f];
+    }
+  };
+  const mergeInto = (loser, survivor, why) => {
+    if (removed.has(loser.id) || removed.has(survivor.id) || loser.id === survivor.id) return;
+    transferLinks(loser, survivor);
+    aliases[loser.id] = survivor.id;
+    removed.add(loser.id);
+    auditMerged.push({ loser: loser.id, survivor: survivor.id, why });
+  };
+  // Exact-coordinate unnamed-building duplicates from gtadb rows.
+  const exactGroups = new Map();
+  for (const p of pins) {
+    const k = `${p.category}|${p.x}|${p.y}|${normName(p.title)}`;
+    if (!exactGroups.has(k)) exactGroups.set(k, []);
+    exactGroups.get(k).push(p);
+  }
+  for (const group of exactGroups.values()) {
+    if (group.length < 2) continue;
+    const [first, ...rest] = group;
+    if (first.category === 'landmark' && normName(first.title) === 'unnamed building') {
+      for (const p of rest) mergeInto(p, first, 'exact duplicate unnamed building');
+    }
+  }
+  // Same-category near pairs with a real name match.
+  const cell = 1;
+  const grid2 = new Map();
+  pins.forEach((p, i) => {
+    const k = `${Math.floor(p.x / cell)},${Math.floor(p.y / cell)}`;
+    if (!grid2.has(k)) grid2.set(k, []);
+    grid2.get(k).push(i);
+  });
+  for (let i = 0; i < pins.length; i++) {
+    const p = pins[i];
+    if (removed.has(p.id)) continue;
+    for (let gx = Math.floor(p.x / cell) - 1; gx <= Math.floor(p.x / cell) + 1; gx++) {
+      for (let gy = Math.floor(p.y / cell) - 1; gy <= Math.floor(p.y / cell) + 1; gy++) {
+        for (const j of grid2.get(`${gx},${gy}`) ?? []) {
+          if (j <= i) continue;
+          const q = pins[j];
+          if (removed.has(q.id) || p.category !== q.category) continue;
+          const d = Math.hypot(p.x - q.x, p.y - q.y);
+          if (d > 0.5) continue;
+          const ns = nameScore(p.title, q.title);
+          const legacyNew = p.legacy !== q.legacy;
+          const legacyLegacy = p.legacy && q.legacy;
+          if (legacyNew && ns >= 0.5) {
+            const [loser, survivor] = p.legacy ? [p, q] : [q, p];
+            mergeInto(loser, survivor, `legacy duplicate of source pin (${Math.round(d * 32)} m, name score ${ns.toFixed(2)})`);
+          } else if (legacyLegacy) {
+            // Full-title score only: segment scoring treats shared
+            // prefixes ("Top Fun Drones - …", card set names) as
+            // identical, but those are distinct courses/cards. Generic
+            // titles (loot boxes) are distinct items in one dataset.
+            const raw = rawNameScore(p.title, q.title);
+            if (raw >= 0.85 && !isGenericTitle(p.title) && !isGenericTitle(q.title)) {
+              mergeInto(q, p, `legacy duplicate (${Math.round(d * 32)} m, full-name score ${raw.toFixed(2)})`);
+            }
+          }
+        }
+      }
+    }
+  }
+  // Exact-coordinate lighthouse pair under two legacy names.
+  const lighthouse = pins.filter((p) => p.legacy && /lighthouse/i.test(p.title));
+  for (const a of lighthouse) {
+    for (const b of lighthouse) {
+      if (a.id < b.id && a.x === b.x && a.y === b.y && a.category === b.category) {
+        mergeInto(b, a, 'exact duplicate lighthouse');
+      }
+    }
+  }
+  for (let i = pins.length - 1; i >= 0; i--) {
+    if (removed.has(pins[i].id)) pins.splice(i, 1);
+  }
+  // keptLegacy count must reflect merges.
+  for (let i = keptLegacy.length - 1; i >= 0; i--) {
+    if (removed.has(keptLegacy[i].id)) keptLegacy.splice(i, 1);
+  }
+  console.log(`Audit dedupe merged ${auditMerged.length} pins`, auditMerged);
+}
 
 /* ------------------------------------------------------------------ */
 /* Stats                                                               */
@@ -601,10 +712,12 @@ ${catRows}
 | --- | ---: |
 ${countyRows}
 
-County assignment: area/near text first when the point lies inside that
-county's polygon (src/data/counties.ts), otherwise the smallest containing
-polygon, otherwise the text, otherwise the nearest county centroid
-(offshore pins).
+County assignment: explicit source area text first (Mariana towns ->
+Leonida Keys, Ambrosia/Leonard, Balsero), then guarded nearest-district
+text, then the smallest containing polygon (src/data/counties.ts),
+otherwise the nearest county centroid (offshore pins). See
+docs/pin-audit-summary.md for the 2026-12-26 every-pin audit, including
+27 strong-duplicate merges with found-tick aliases.
 
 ## Progress preservation
 
