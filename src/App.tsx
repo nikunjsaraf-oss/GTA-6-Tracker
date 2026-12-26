@@ -440,6 +440,7 @@ export function App() {
               state={tracker.state}
               analytics={tracker.analytics}
               onToggleChecklistComplete={tracker.toggleChecklistComplete}
+              onSetValue={tracker.setChecklistValue}
               onSetEstimateOverride={tracker.setFastEstimateOverride}
               onToggleSnoozeTask={tracker.toggleSnoozeTask}
               onClearSnoozed={tracker.clearSnoozedTasks}

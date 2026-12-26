@@ -1,55 +1,31 @@
 /*
- * ============================================================================
- * FILE: src/components/fast/Fast100View.tsx — "Fast 100%" ROI Optimizer Tab
- * ============================================================================
- * Ranks every incomplete checklist requirement by weighted % gain per minute
- * (including travel overhead from the player's current county/region), runs
- * an exact 0/1 dynamic programming knapsack session planner (30m/1h/2h/4h)
- * ordered with nearest-neighbor + 2-opt route polish, and supports per-item
- * editable time estimates, snoozing, undo, and instant cross-view sync.
- * ============================================================================
+ * Fast tab — one-task-at-a-time coach.
+ * Breaks big checklist requirements into small chunks, mixes activity kinds
+ * to avoid burnout, shows realistic time ranges, and dynamically assigns the
+ * next chunk after Done / Skip / Partial. Progress syncs to checklist counts.
  */
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  AlertTriangle,
-  BellOff,
-  Check,
-  ChevronDown,
-  ChevronUp,
-  Clock,
-  Info,
-  MapPin,
-  Pencil,
-  RotateCcw,
-  Route,
-  SlidersHorizontal,
-  Sparkles,
-  Zap,
+  BellOff, Check, Clock, MapPin, Minus, Plus, RotateCcw, SlidersHorizontal, Sparkles, Zap,
 } from 'lucide-react';
 import { CHECKLIST_ITEMS } from '../../data/checklist';
 import { DEFAULT_MAP_PINS } from '../../data/mapPins';
 import type { RegionTag, TrackerState } from '../../types';
+import { buildFastTaskQueue, formatMinutesCompact } from '../../utils/fastQueue';
 import {
-  buildFastTaskQueue,
-  type FastTaskEntry,
-  formatMinutesCompact,
-  groupFastQueue,
-  solveKnapsackSession,
-} from '../../utils/fastQueue';
+  pickNextChunk, updatePace,
+  type ActivityKind, type FastHistoryEntry, type FastIntensity,
+} from '../../utils/fastScheduler';
 import type { TrackerAnalytics } from '../../utils/progress';
 import {
-  GlassBottomSheet,
-  GlassCard,
-  GlassSegmentedControl,
-  GlassToggle,
-  LiquidProgressRing,
-  triggerHaptic,
+  GlassBottomSheet, GlassCard, GlassSegmentedControl, GlassToggle, LiquidProgressRing, triggerHaptic,
 } from '../ui/LiquidGlass';
 
 interface Fast100ViewProps {
   state: TrackerState;
   analytics: TrackerAnalytics;
   onToggleChecklistComplete: (id: string) => void;
+  onSetValue: (id: string, value: number) => void;
   onSetEstimateOverride: (id: string, minutes: number | null) => void;
   onToggleSnoozeTask: (id: string) => void;
   onClearSnoozed: () => void;
@@ -58,307 +34,165 @@ interface Fast100ViewProps {
   onJumpToChecklist: (id: string) => void;
 }
 
-const REGIONS: RegionTag[] = [
-  'Leonida Keys',
-  'Port Gellhorn',
-  'Vice City',
-  'Kelly County',
-  'Balsero',
-  'Ambrosia',
-  'Moreau',
-  'Statewide',
-];
+const REGIONS: RegionTag[] = ['Leonida Keys', 'Port Gellhorn', 'Vice City', 'Kelly County', 'Balsero', 'Ambrosia', 'Moreau', 'Statewide'];
+const STORAGE_KEY = 'fast-coach-v1';
 
-const BUDGET_OPTIONS = [
-  { value: '30', label: '30m' },
-  { value: '60', label: '1h' },
-  { value: '120', label: '2h' },
-  { value: '240', label: '4h' },
-];
+interface CoachState {
+  history: FastHistoryEntry[];
+  cooldownUntil: Record<string, number>;
+  step: number;
+  paceByKind: Partial<Record<ActivityKind, number>>;
+  intensity: FastIntensity;
+  sessionMinutes: number;
+  sessionGain: number;
+  sessionChunks: number;
+  excludeCars: boolean;
+  excludeHunting: boolean;
+  excludeWeapons: boolean;
+  excludeMainStory: boolean;
+}
 
-const DIFFICULTY_STYLES = {
-  easy: 'bg-emerald-500/14 text-emerald-600 dark:text-emerald-300',
-  medium: 'bg-amber-500/15 text-amber-600 dark:text-amber-300',
-  hard: 'bg-rose-500/15 text-rose-600 dark:text-rose-300',
+const DEFAULT_COACH: CoachState = {
+  history: [], cooldownUntil: {}, step: 0, paceByKind: {},
+  intensity: 'balanced', sessionMinutes: 60, sessionGain: 0, sessionChunks: 0,
+  excludeCars: false, excludeHunting: false, excludeWeapons: false, excludeMainStory: false,
 };
 
+function loadCoach(): CoachState {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return DEFAULT_COACH;
+    return { ...DEFAULT_COACH, ...(JSON.parse(raw) as Partial<CoachState>) };
+  } catch {
+    return DEFAULT_COACH;
+  }
+}
+
 export function Fast100View({
-  state,
-  analytics,
-  onToggleChecklistComplete,
-  onSetEstimateOverride,
-  onToggleSnoozeTask,
-  onClearSnoozed,
-  onSetCurrentRegion,
-  onShowOnMap,
-  onJumpToChecklist,
+  state, analytics, onSetValue, onClearSnoozed, onSetCurrentRegion, onShowOnMap, onJumpToChecklist,
 }: Fast100ViewProps) {
-  const [budgetStr, setBudgetStr] = useState('60');
-  const [countyFilter, setCountyFilter] = useState<RegionTag | 'all'>('all');
-  const [categoryFilter, setCategoryFilter] = useState<string>('all');
-  const [excludeCars, setExcludeCars] = useState(false);
-  const [excludeHunting, setExcludeHunting] = useState(false);
-  const [excludeWeapons, setExcludeWeapons] = useState(false);
-  const [excludeMainStory, setExcludeMainStory] = useState(false);
-  const [currentChapterOnly, setCurrentChapterOnly] = useState(false);
-  const [spoilerSafe, setSpoilerSafe] = useState(state.settings.spoilerFree);
-  const [filtersOpen, setFiltersOpen] = useState(false);
-  const [assumptionsOpen, setAssumptionsOpen] = useState(false);
-  const [editingTask, setEditingTask] = useState<FastTaskEntry | null>(null);
-  const [draftMinutes, setDraftMinutes] = useState('');
+  const [coach, setCoach] = useState<CoachState>(loadCoach);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [partial, setPartial] = useState<number | null>(null);
+  const shownAtRef = useRef<number>(Date.now());
+
+  useEffect(() => {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(coach)); } catch { /* private mode */ }
+  }, [coach]);
 
   const currentRegion: RegionTag = state.fastCurrentRegion ?? 'Leonida Keys';
   const snoozedIds = useMemo(() => new Set(state.snoozedTaskIds ?? []), [state.snoozedTaskIds]);
-  const budgetMinutes = Number(budgetStr) || 60;
 
-  const categories = useMemo(
-    () => Array.from(new Set(CHECKLIST_ITEMS.map((c) => c.category))),
-    []
-  );
-
-  const rankedQueue = useMemo(
-    () =>
-      buildFastTaskQueue(CHECKLIST_ITEMS, state.checklist, DEFAULT_MAP_PINS, {
-        currentChapter: state.settings.currentChapter,
-        currentRegion,
-        countyFilter,
-        categoryFilter,
-        excludeCars,
-        excludeHunting,
-        excludeWeapons,
-        excludeMainStory,
-        currentChapterOnly,
-        spoilerSafe,
-        snoozedIds,
-        overrides: state.fastEstimateOverrides,
-      }),
-    [
-      state.checklist,
-      state.settings.currentChapter,
-      state.fastEstimateOverrides,
+  const tasks = useMemo(
+    () => buildFastTaskQueue(CHECKLIST_ITEMS, state.checklist, DEFAULT_MAP_PINS, {
+      currentChapter: state.settings.currentChapter,
       currentRegion,
-      countyFilter,
-      categoryFilter,
-      excludeCars,
-      excludeHunting,
-      excludeWeapons,
-      excludeMainStory,
-      currentChapterOnly,
-      spoilerSafe,
+      countyFilter: 'all',
+      categoryFilter: 'all',
+      excludeCars: coach.excludeCars,
+      excludeHunting: coach.excludeHunting,
+      excludeWeapons: coach.excludeWeapons,
+      excludeMainStory: coach.excludeMainStory,
+      currentChapterOnly: false,
+      spoilerSafe: state.settings.spoilerFree,
       snoozedIds,
-    ]
+      overrides: state.fastEstimateOverrides,
+    }),
+    [state.checklist, state.settings.currentChapter, state.settings.spoilerFree, state.fastEstimateOverrides,
+     currentRegion, coach.excludeCars, coach.excludeHunting, coach.excludeWeapons, coach.excludeMainStory, snoozedIds],
   );
 
-  const groups = useMemo(() => groupFastQueue(rankedQueue), [rankedQueue]);
-
-  const sessionPlan = useMemo(
-    () => solveKnapsackSession(rankedQueue, budgetMinutes, currentRegion),
-    [rankedQueue, budgetMinutes, currentRegion]
+  const current = useMemo(
+    () => pickNextChunk(tasks, {
+      intensity: coach.intensity, history: coach.history,
+      cooldownUntil: coach.cooldownUntil, step: coach.step, paceByKind: coach.paceByKind,
+    }),
+    [tasks, coach],
   );
+
+  const nextPreview = useMemo(() => {
+    if (!current) return null;
+    const hypothetical: FastHistoryEntry = {
+      itemId: current.task.item.id, category: current.task.item.category, kind: current.kind,
+      minutes: current.estimateMid, gainPercent: current.gainPercent, at: Date.now(),
+    };
+    return pickNextChunk(tasks, {
+      intensity: coach.intensity, history: [...coach.history, hypothetical],
+      cooldownUntil: coach.cooldownUntil, step: coach.step + 1,
+      paceByKind: coach.paceByKind, excludeItemId: current.task.item.id,
+    });
+  }, [tasks, coach, current]);
+
+  useEffect(() => { shownAtRef.current = Date.now(); setPartial(null); }, [current?.task.item.id, coach.step]);
 
   const currentPct = analytics.story100WeightedPercent;
-  const queueGainPct = rankedQueue.reduce((s, t) => s + t.gainPercent, 0);
-  const projectedAfterQueue = Math.min(100, currentPct + queueGainPct);
-  const projectedAfterSession = Math.min(100, currentPct + sessionPlan.totalGainPercent);
-  const totalRemainingMinutes = rankedQueue.reduce((s, t) => s + t.baseRemainingMinutes, 0);
+  const sessionMinutesDone = coach.history.reduce((s, h) => s + h.minutes, 0);
 
-  // Derive pace from progressHistory when >=2 points span >=10 min; otherwise show est. time directly
-  const paceSummary = useMemo(() => {
-    const hist = state.progressHistory;
-    if (hist.length >= 2) {
-      const first = hist[0];
-      const last = hist[hist.length - 1];
-      const hours = (Date.parse(last.timestamp) - Date.parse(first.timestamp)) / 3_600_000;
-      const gained = last.storyPercent - first.storyPercent;
-      if (hours >= 0.16 && gained > 0.2) {
-        const pctPerHr = gained / hours;
-        const etaMin = ((100 - currentPct) / pctPerHr) * 60;
-        return { label: `~${formatMinutesCompact(etaMin)}`, detail: `at ${pctPerHr.toFixed(1)}%/hr` };
-      }
+  const recordAndAdvance = (doneCount: number) => {
+    if (!current) return;
+    const item = current.task.item;
+    const actualMinutes = Math.min(180, Math.max(1, (Date.now() - shownAtRef.current) / 60000));
+    // Only learn pace when the user plausibly spent time on it (>2 min on card).
+    const learn = actualMinutes > 2 && doneCount > 0;
+    if (doneCount > 0) {
+      onSetValue(item.id, Math.min(item.requiredCount, current.task.current + doneCount));
     }
-    return {
-      label: totalRemainingMinutes > 0 ? `~${formatMinutesCompact(totalRemainingMinutes)}` : 'Done!',
-      detail: 'est. remaining',
-    };
-  }, [state.progressHistory, currentPct, totalRemainingMinutes]);
-
-  const activeFilterCount =
-    (countyFilter !== 'all' ? 1 : 0) +
-    (categoryFilter !== 'all' ? 1 : 0) +
-    (excludeCars ? 1 : 0) +
-    (excludeHunting ? 1 : 0) +
-    (excludeWeapons ? 1 : 0) +
-    (excludeMainStory ? 1 : 0) +
-    (currentChapterOnly ? 1 : 0);
-
-  const openEditor = (task: FastTaskEntry) => {
-    setEditingTask(task);
-    setDraftMinutes(String(task.totalEstMinutes));
+    setCoach((c) => ({
+      ...c,
+      step: c.step + 1,
+      sessionChunks: c.sessionChunks + (doneCount > 0 ? 1 : 0),
+      sessionGain: c.sessionGain + (doneCount > 0 ? item.weightPercent * (doneCount / item.requiredCount) : 0),
+      history: doneCount > 0
+        ? [...c.history.slice(-29), {
+            itemId: item.id, category: item.category, kind: current.kind,
+            minutes: current.estimateMid,
+            gainPercent: item.weightPercent * (doneCount / item.requiredCount),
+            at: Date.now(),
+          }]
+        : c.history,
+      paceByKind: learn
+        ? { ...c.paceByKind, [current.kind]: updatePace(c.paceByKind[current.kind] ?? 1, actualMinutes, current.estimateMid) }
+        : c.paceByKind,
+    }));
   };
 
-  const renderTaskCard = (task: FastTaskEntry, hero = false) => {
-    const isSpoilerHidden =
-      spoilerSafe &&
-      (task.item.missableRisk === 'story_decision' ||
-        (task.item.id === 'main-story' && task.item.chapter > state.settings.currentChapter));
-    const displayName = isSpoilerHidden ? `${task.item.category} Task` : task.item.name;
-    const riskWarn =
-      task.item.missableRisk === 'confirmed_missable' || task.item.missableRisk === 'time_sensitive';
-    const hasPrereq =
-      task.item.prerequisites.length > 0 &&
-      !/^None/i.test(task.item.prerequisites[0]);
-
-    return (
-      <div
-        key={task.item.id}
-        className={`glass-card rounded-[22px] p-3.5 space-y-2.5 transition ${
-          hero ? 'ring-1 ring-[var(--accent-primary)]/45 shadow-[0_14px_38px_-14px_rgba(99,102,241,0.35)]' : ''
-        }`}
-      >
-        <div className="flex items-start justify-between gap-2.5">
-          <div className="min-w-0 flex-1">
-            {hero && (
-              <div className="inline-flex items-center gap-1 rounded-full bg-[var(--accent-soft-primary)] px-2.5 py-0.5 text-[10px] font-bold text-[var(--accent-primary-ink)] mb-1.5">
-                <Zap className="h-3 w-3" /> DO NEXT · BEST ROI
-              </div>
-            )}
-            <button
-              type="button"
-              onClick={() => onJumpToChecklist(task.item.id)}
-              className="text-left text-[14px] font-bold tracking-tight leading-snug hover:text-[var(--accent-primary-ink)] transition"
-            >
-              {displayName}
-            </button>
-            <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px] font-semibold">
-              <span className="rounded-full bg-[var(--accent-soft-primary)] px-2 py-0.5 text-[var(--accent-primary-ink)] tabular-nums">
-                +{task.gainPercent.toFixed(task.gainPercent >= 1 ? 1 : 2)}%
-              </span>
-              <span className="rounded-full glass-well px-2 py-0.5 text-[var(--accent-secondary-ink)] tabular-nums">
-                {(task.roi * 100).toFixed(2)} bp/m
-              </span>
-              <button
-                type="button"
-                onClick={() => openEditor(task)}
-                className="inline-flex items-center gap-1 rounded-full glass-well px-2 py-0.5 text-[var(--text-secondary)] tabular-nums hover:text-[var(--text-primary)]"
-                aria-label={`Edit time estimate for ${task.item.name}`}
-              >
-                <Clock className="h-3 w-3" />
-                {formatMinutesCompact(task.effectiveMinutes)}
-                {task.travelMinutes > 0 && (
-                  <span className="text-[10px] opacity-75">(+{task.travelMinutes}m)</span>
-                )}
-                {task.isUserOverride && <Pencil className="h-2.5 w-2.5 text-[var(--accent-primary-ink)]" />}
-              </button>
-              <span className={`rounded-full px-2 py-0.5 capitalize ${DIFFICULTY_STYLES[task.difficulty]}`}>
-                {task.difficulty}
-              </span>
-              <span className="rounded-full glass-well px-2 py-0.5 text-[var(--text-muted)]">
-                {task.primaryRegion}
-              </span>
-            </div>
-          </div>
-        </div>
-
-        {(riskWarn || hasPrereq) && (
-          <div className="space-y-1 text-[11px] text-[var(--text-muted)]">
-            {riskWarn && (
-              <div className="flex items-start gap-1.5 text-amber-600 dark:text-amber-300">
-                <AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
-                <span>
-                  {task.item.missableRisk === 'confirmed_missable'
-                    ? 'Missable — complete before advancing chapter.'
-                    : 'Time-sensitive side items possible (100% threshold safe).'}
-                </span>
-              </div>
-            )}
-            {hasPrereq && (
-              <div className="truncate">Prereq: {task.item.prerequisites[0]}</div>
-            )}
-          </div>
-        )}
-
-        <div className="flex items-center gap-2 pt-0.5">
-          <button
-            type="button"
-            onClick={() => {
-              triggerHaptic('success');
-              onToggleChecklistComplete(task.item.id);
-            }}
-            className="flex-1 min-h-[44px] glass-primary inline-flex items-center justify-center gap-1.5 px-3 text-xs font-semibold active:scale-95 transition"
-          >
-            <Check className="h-4 w-4" /> Mark Done
-          </button>
-          {task.linkedPin && (
-            <button
-              type="button"
-              onClick={() => {
-                triggerHaptic('light');
-                onShowOnMap(task.linkedPin!.id);
-              }}
-              className="min-h-[44px] glass-pill inline-flex items-center justify-center gap-1.5 px-3.5 text-xs font-semibold text-[var(--accent-secondary-ink)] active:scale-95 transition"
-              aria-label={`Open ${task.item.name} on map`}
-            >
-              <MapPin className="h-4 w-4" /> Map
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={() => {
-              triggerHaptic('light');
-              onToggleSnoozeTask(task.item.id);
-            }}
-            className="min-h-[44px] min-w-[44px] glass-pill inline-flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] active:scale-95 transition"
-            aria-label={`Snooze ${task.item.name}`}
-            title="Snooze / skip"
-          >
-            <BellOff className="h-4 w-4" />
-          </button>
-        </div>
-      </div>
-    );
+  const skip = () => {
+    if (!current) return;
+    triggerHaptic('light');
+    setCoach((c) => ({
+      ...c,
+      step: c.step + 1,
+      cooldownUntil: { ...c.cooldownUntil, [current.task.item.id]: c.step + 4 },
+    }));
   };
+
+  const resetSession = () => setCoach((c) => ({ ...c, history: [], cooldownUntil: {}, step: 0, sessionGain: 0, sessionChunks: 0 }));
 
   return (
     <div className="space-y-4">
-      {/* Progress & ETA Header Card */}
       <GlassCard className="p-4">
         <div className="flex items-center gap-4">
-          <LiquidProgressRing
-            percent={currentPct}
-            size={84}
-            strokeWidth={8}
-            label={`${currentPct.toFixed(1)}%`}
-            sublabel="now"
-          />
+          <LiquidProgressRing percent={currentPct} size={84} strokeWidth={8} label={`${currentPct.toFixed(1)}%`} sublabel="now" />
           <div className="flex-1 min-w-0 space-y-2">
             <div className="grid grid-cols-2 gap-2">
               <div className="glass-well rounded-2xl px-2.5 py-2">
-                <div className="text-[10px] font-medium text-[var(--text-muted)]">After {formatMinutesCompact(budgetMinutes)} plan</div>
-                <div className="text-sm font-bold tabular-nums text-[var(--accent-primary-ink)]">
-                  {projectedAfterSession.toFixed(1)}%
-                </div>
+                <div className="text-[10px] font-medium text-[var(--text-muted)]">Session</div>
+                <div className="text-sm font-bold tabular-nums">{coach.sessionChunks} chunks · +{coach.sessionGain.toFixed(2)}%</div>
               </div>
               <div className="glass-well rounded-2xl px-2.5 py-2">
-                <div className="text-[10px] font-medium text-[var(--text-muted)]">After queue</div>
-                <div className="text-sm font-bold tabular-nums">
-                  {projectedAfterQueue.toFixed(1)}%
+                <div className="text-[10px] font-medium text-[var(--text-muted)]">Projected</div>
+                <div className="text-sm font-bold tabular-nums text-[var(--accent-primary-ink)]">
+                  {Math.min(100, currentPct + (current?.gainPercent ?? 0)).toFixed(1)}%
                 </div>
               </div>
             </div>
-            <div className="flex items-center justify-between gap-2 text-xs px-0.5 whitespace-nowrap">
-              <span className="text-[var(--text-muted)] shrink-0">ETA</span>
-              <span className="font-bold tabular-nums truncate">
-                {paceSummary.label}{' '}
-                <span className="font-medium text-[var(--text-muted)] text-[10px]">
-                  {paceSummary.detail}
-                </span>
-              </span>
+            <div className="text-[11px] text-[var(--text-muted)] px-0.5 tabular-nums">
+              ~{formatMinutesCompact(sessionMinutesDone)} of {formatMinutesCompact(coach.sessionMinutes)} session · one chunk at a time, mixed to avoid burnout
             </div>
           </div>
         </div>
       </GlassCard>
 
-      {/* Current Region + Filters Row */}
       <div className="flex items-center gap-2">
         <label className="flex-1 min-w-0 glass-well rounded-full flex items-center gap-2 px-3 min-h-[44px]">
           <MapPin className="h-4 w-4 text-[var(--accent-secondary-ink)] shrink-0" />
@@ -368,364 +202,163 @@ export function Fast100View({
             aria-label="Current region for travel time"
             className="w-full bg-transparent text-xs font-semibold outline-none truncate"
           >
-            {REGIONS.map((r) => (
-              <option key={r} value={r}>
-                From: {r}
-              </option>
-            ))}
+            {REGIONS.map((r) => <option key={r} value={r}>From: {r}</option>)}
           </select>
         </label>
-
         <button
           type="button"
-          onClick={() => {
-            triggerHaptic('light');
-            setFiltersOpen(true);
-          }}
-          className={`shrink-0 min-h-[44px] inline-flex items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold transition active:scale-95 ${
-            activeFilterCount > 0 ? 'glass-primary' : 'glass-pill'
-          }`}
+          onClick={() => { triggerHaptic('light'); setSettingsOpen(true); }}
+          className="shrink-0 min-h-[44px] inline-flex items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold glass-pill active:scale-95 transition"
         >
-          <SlidersHorizontal className="h-4 w-4" />
-          Filters
-          {activeFilterCount > 0 && (
-            <span className="rounded-full bg-white/25 px-1.5 text-[10px] font-bold tabular-nums">
-              {activeFilterCount}
-            </span>
-          )}
+          <SlidersHorizontal className="h-4 w-4" /> Filters
         </button>
       </div>
 
       {snoozedIds.size > 0 && (
         <div className="glass-well rounded-2xl px-3.5 py-2 flex items-center justify-between text-xs">
-          <span className="text-[var(--text-muted)]">
-            {snoozedIds.size} snoozed {snoozedIds.size === 1 ? 'task' : 'tasks'} hidden
-          </span>
-          <button
-            type="button"
-            onClick={onClearSnoozed}
-            className="inline-flex items-center gap-1 font-semibold text-[var(--accent-primary-ink)]"
-          >
+          <span className="text-[var(--text-muted)]">{snoozedIds.size} snoozed hidden</span>
+          <button type="button" onClick={onClearSnoozed} className="inline-flex items-center gap-1 font-semibold text-[var(--accent-primary-ink)]">
             <RotateCcw className="h-3.5 w-3.5" /> Restore all
           </button>
         </div>
       )}
 
-      {/* 0/1 Knapsack Session Planner */}
-      <GlassCard className="p-4 space-y-3">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <Sparkles className="h-4 w-4 text-[var(--accent-primary-ink)]" />
-            <h2 className="text-sm font-bold tracking-tight">Session Optimizer</h2>
-          </div>
-          <span className="text-[11px] font-semibold text-[var(--accent-secondary-ink)] tabular-nums">
-            +{sessionPlan.totalGainPercent.toFixed(1)}% in {formatMinutesCompact(sessionPlan.totalMinutes)}
-          </span>
-        </div>
-
-        <GlassSegmentedControl
-          fullWidth
-          ariaLabel="Session time budget"
-          options={BUDGET_OPTIONS}
-          value={budgetStr}
-          onChange={setBudgetStr}
-        />
-
-        {sessionPlan.orderedTasks.length === 0 ? (
-          <p className="text-xs text-[var(--text-muted)] py-2 text-center">
-            No single remaining task fits inside {formatMinutesCompact(budgetMinutes)} with your current filters. Try a longer budget or tap an estimate to adjust it.
-          </p>
-        ) : (
-          <div className="space-y-2">
-            <div className="flex items-center justify-between text-[11px] text-[var(--text-muted)] px-0.5">
-              <span className="inline-flex items-center gap-1">
-                <Route className="h-3.5 w-3.5 text-[var(--accent-secondary-ink)]" />
-                2-opt sweep · ~{sessionPlan.routeMiles.toFixed(1)} mi
-              </span>
-              <span className="tabular-nums">
-                {sessionPlan.orderedTasks.length} stops · {sessionPlan.unusedMinutes}m spare
-              </span>
-            </div>
-            <div className="space-y-1.5">
-              {sessionPlan.orderedTasks.map((task, idx) => (
-                <div
-                  key={task.item.id}
-                  className="glass-well rounded-2xl px-3 py-2 flex items-center gap-2.5"
-                >
-                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[var(--accent-soft-primary)] text-[11px] font-bold text-[var(--accent-primary-ink)] tabular-nums">
-                    {idx + 1}
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <div className="truncate text-xs font-semibold">{task.item.name}</div>
-                    <div className="text-[10px] text-[var(--text-muted)] tabular-nums">
-                      +{task.gainPercent.toFixed(1)}% · {formatMinutesCompact(task.effectiveMinutes)} · {task.primaryRegion}
-                    </div>
-                  </div>
-                  {task.linkedPin && (
-                    <button
-                      type="button"
-                      onClick={() => onShowOnMap(task.linkedPin!.id)}
-                      className="rounded-full p-2 text-[var(--accent-secondary-ink)] hover:bg-[var(--hover-btn-bg)]"
-                      aria-label={`Locate ${task.item.name}`}
-                    >
-                      <MapPin className="h-4 w-4" />
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      triggerHaptic('success');
-                      onToggleChecklistComplete(task.item.id);
-                    }}
-                    className="rounded-full bg-emerald-500/15 p-2 text-emerald-600 dark:text-emerald-300"
-                    aria-label={`Mark ${task.item.name} done`}
-                  >
-                    <Check className="h-4 w-4" />
-                  </button>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-      </GlassCard>
-
-      {/* Smart Ranked Queue Sections */}
-      {rankedQueue.length === 0 ? (
+      {!current ? (
         <GlassCard className="p-6 text-center space-y-2">
           <div className="text-sm font-bold">Queue clear!</div>
-          <p className="text-xs text-[var(--text-muted)]">
-            Every matching task is completed or snoozed. Clear filters or restore snoozed tasks to continue.
-          </p>
+          <p className="text-xs text-[var(--text-muted)]">Everything matching is done or excluded. Loosen exclusions in Filters.</p>
         </GlassCard>
       ) : (
-        <div className="space-y-5">
-          {groups.doNext && (
-            <section className="space-y-2">
-              {renderTaskCard(groups.doNext, true)}
-            </section>
-          )}
+        <GlassCard className="p-4 space-y-3 ring-1 ring-[var(--accent-primary)]/45">
+          <div className="inline-flex items-center gap-1 rounded-full bg-[var(--accent-soft-primary)] px-2.5 py-0.5 text-[10px] font-bold text-[var(--accent-primary-ink)]">
+            <Zap className="h-3 w-3" /> DO THIS NEXT · {current.kind.toUpperCase()}
+          </div>
+          <button
+            type="button"
+            onClick={() => onJumpToChecklist(current.task.item.id)}
+            className="block text-left text-lg font-bold tracking-tight leading-snug"
+          >
+            {current.label}
+          </button>
+          <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-semibold">
+            <span className="rounded-full bg-[var(--accent-soft-primary)] px-2 py-0.5 text-[var(--accent-primary-ink)] tabular-nums">
+              +{current.gainPercent.toFixed(2)}%
+            </span>
+            <span className="inline-flex items-center gap-1 rounded-full glass-well px-2 py-0.5 tabular-nums">
+              <Clock className="h-3 w-3" /> ~{current.estimateLow}–{current.estimateHigh} min
+            </span>
+            <span className="rounded-full glass-well px-2 py-0.5 text-[var(--text-muted)]">{current.task.primaryRegion}</span>
+            <span className="rounded-full glass-well px-2 py-0.5 text-[var(--text-muted)] tabular-nums">
+              {current.task.current.toLocaleString()}/{current.task.item.requiredCount.toLocaleString()} → {current.targetCount.toLocaleString()}
+            </span>
+          </div>
 
-          {groups.next5.length > 0 && (
-            <section className="space-y-2">
-              <h3 className="px-1 text-xs font-bold text-[var(--text-muted)]">
-                Next {groups.next5.length} Highest ROI
-              </h3>
-              <div className="space-y-2.5">{groups.next5.map((t) => renderTaskCard(t))}</div>
-            </section>
-          )}
-
-          {groups.under15.length > 0 && (
-            <section className="space-y-2">
-              <h3 className="px-1 text-xs font-bold text-[var(--text-muted)]">
-                Under 15 min ({groups.under15.length})
-              </h3>
-              <div className="space-y-2.5">{groups.under15.map((t) => renderTaskCard(t))}</div>
-            </section>
-          )}
-
-          {groups.under60.length > 0 && (
-            <section className="space-y-2">
-              <h3 className="px-1 text-xs font-bold text-[var(--text-muted)]">
-                Under 1 hour ({groups.under60.length})
-              </h3>
-              <div className="space-y-2.5">{groups.under60.map((t) => renderTaskCard(t))}</div>
-            </section>
-          )}
-
-          {groups.bigChunks.length > 0 && (
-            <section className="space-y-2">
-              <h3 className="px-1 text-xs font-bold text-[var(--text-muted)]">
-                Big % Chunks ({groups.bigChunks.length})
-              </h3>
-              <div className="space-y-2.5">{groups.bigChunks.map((t) => renderTaskCard(t))}</div>
-            </section>
-          )}
-        </div>
-      )}
-
-      {/* Documented Assumptions Disclosure */}
-      <GlassCard className="p-3.5">
-        <button
-          type="button"
-          onClick={() => setAssumptionsOpen((v) => !v)}
-          className="w-full flex items-center justify-between gap-2 text-left text-xs font-semibold text-[var(--text-secondary)]"
-        >
-          <span className="inline-flex items-center gap-2">
-            <Info className="h-4 w-4 text-[var(--accent-secondary-ink)]" />
-            Estimate &amp; Ranking Assumptions
-          </span>
-          {assumptionsOpen ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
-        </button>
-        {assumptionsOpen && (
-          <ul className="mt-2.5 space-y-1.5 text-[11px] text-[var(--text-muted)] leading-relaxed list-disc pl-4">
-            <li><strong>ROI formula:</strong> remaining weighted % gain ÷ (remaining base minutes + travel overhead from current county). Displayed in basis points per minute (1% = 100 bp).</li>
-            <li><strong>Knapsack planner:</strong> exact 0/1 dynamic programming over integer minute budgets (30m/1h/2h/4h) maximising total weighted %. Chosen tasks are ordered with nearest-neighbour + 2-opt route polish across linked map pins.</li>
-            <li><strong>Time estimates:</strong> represent focused play using map pins/guides; tap any time badge to override per item (saved &amp; cloud-synced).</li>
-          </ul>
-        )}
-      </GlassCard>
-
-      {/* Filters Bottom Sheet */}
-      <GlassBottomSheet
-        open={filtersOpen}
-        onClose={() => setFiltersOpen(false)}
-        title="Fast 100% Filters"
-        subtitle="Scope queue & session optimizer"
-        initialSnap="full"
-      >
-        <div className="space-y-4">
-          <label className="block space-y-1.5">
-            <span className="text-xs font-semibold text-[var(--text-muted)]">Task County</span>
-            <select
-              value={countyFilter}
-              onChange={(e) => setCountyFilter(e.target.value as RegionTag | 'all')}
-              className="glass-well w-full rounded-2xl px-3.5 py-3 text-sm outline-none"
-            >
-              <option value="all">All Counties</option>
-              {REGIONS.map((r) => (
-                <option key={r} value={r}>{r}</option>
-              ))}
-            </select>
-          </label>
-
-          <label className="block space-y-1.5">
-            <span className="text-xs font-semibold text-[var(--text-muted)]">Category</span>
-            <select
-              value={categoryFilter}
-              onChange={(e) => setCategoryFilter(e.target.value)}
-              className="glass-well w-full rounded-2xl px-3.5 py-3 text-sm outline-none"
-            >
-              <option value="all">All Categories</option>
-              {categories.map((cat) => (
-                <option key={cat} value={cat}>{cat}</option>
-              ))}
-            </select>
-          </label>
-
-          <div className="divide-y divide-[var(--border-hairline)]">
-            <GlassToggle
-              label="Current chapter only"
-              description={`Only show tasks available in Chapter ${state.settings.currentChapter} or earlier`}
-              checked={currentChapterOnly}
-              onChange={setCurrentChapterOnly}
-            />
-            <GlassToggle
-              label="Exclude cars & races"
-              checked={excludeCars}
-              onChange={setExcludeCars}
-            />
-            <GlassToggle
-              label="Exclude hunting & wildlife"
-              checked={excludeHunting}
-              onChange={setExcludeHunting}
-            />
-            <GlassToggle
-              label="Exclude weapons & robberies"
-              checked={excludeWeapons}
-              onChange={setExcludeWeapons}
-            />
-            <GlassToggle
-              label="Exclude main story"
-              description="Focus strictly on side activities & collectibles"
-              checked={excludeMainStory}
-              onChange={setExcludeMainStory}
-            />
-            <GlassToggle
-              label="Spoiler-safe mode"
-              checked={spoilerSafe}
-              onChange={setSpoilerSafe}
+          <div className="h-2 rounded-full glass-well overflow-hidden" aria-hidden>
+            <div
+              className="h-full bg-[var(--accent-primary)] transition-all"
+              style={{ width: `${Math.min(100, (current.targetCount / current.task.item.requiredCount) * 100)}%` }}
             />
           </div>
 
-          <button
-            type="button"
-            onClick={() => {
-              setCountyFilter('all');
-              setCategoryFilter('all');
-              setExcludeCars(false);
-              setExcludeHunting(false);
-              setExcludeWeapons(false);
-              setExcludeMainStory(false);
-              setCurrentChapterOnly(false);
-              setFiltersOpen(false);
-            }}
-            className="w-full min-h-[48px] glass-pill text-xs font-semibold"
-          >
-            Reset All Filters
-          </button>
+          {current.reasons.length > 0 && (
+            <ul className="space-y-1 text-[11px] text-[var(--text-muted)]">
+              {current.reasons.map((r) => (
+                <li key={r} className="flex items-start gap-1.5">
+                  <Sparkles className="h-3.5 w-3.5 shrink-0 mt-0.5 text-[var(--accent-secondary-ink)]" /> {r}
+                </li>
+              ))}
+            </ul>
+          )}
+
+          {partial !== null && (
+            <div className="glass-well rounded-2xl p-3 flex items-center justify-between gap-2">
+              <span className="text-xs font-semibold">Done so far</span>
+              <div className="flex items-center gap-2">
+                <button type="button" aria-label="Decrease partial count" className="min-h-[44px] min-w-[44px] glass-pill inline-flex items-center justify-center"
+                  onClick={() => setPartial(Math.max(0, partial - (current.task.item.isCurrency ? 25000 : 1)))}>
+                  <Minus className="h-4 w-4" />
+                </button>
+                <span className="min-w-[64px] text-center text-sm font-bold tabular-nums">
+                  {partial.toLocaleString()} / {current.chunkCount.toLocaleString()}
+                </span>
+                <button type="button" aria-label="Increase partial count" className="min-h-[44px] min-w-[44px] glass-pill inline-flex items-center justify-center"
+                  onClick={() => setPartial(Math.min(current.chunkCount, partial + (current.task.item.isCurrency ? 25000 : 1)))}>
+                  <Plus className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+          )}
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => { triggerHaptic('success'); recordAndAdvance(partial ?? current.chunkCount); }}
+              className="flex-1 min-h-[48px] glass-primary inline-flex items-center justify-center gap-1.5 px-3 text-sm font-semibold active:scale-95 transition"
+            >
+              <Check className="h-4 w-4" /> {partial !== null ? 'Save partial & next' : 'Done — next task'}
+            </button>
+            {partial === null && (
+              <button type="button" onClick={() => setPartial(Math.floor(current.chunkCount / 2))}
+                className="min-h-[48px] glass-pill px-3.5 text-xs font-semibold active:scale-95 transition">
+                Partial
+              </button>
+            )}
+            {current.task.linkedPin && (
+              <button type="button" onClick={() => onShowOnMap(current.task.linkedPin!.id)}
+                className="min-h-[48px] glass-pill inline-flex items-center gap-1.5 px-3.5 text-xs font-semibold text-[var(--accent-secondary-ink)] active:scale-95 transition"
+                aria-label={`Open ${current.task.item.name} on map`}>
+                <MapPin className="h-4 w-4" /> Map
+              </button>
+            )}
+            <button type="button" onClick={skip}
+              className="min-h-[48px] min-w-[48px] glass-pill inline-flex items-center justify-center text-[var(--text-muted)] active:scale-95 transition"
+              aria-label={`Skip ${current.task.item.name} for now`} title="Skip — cools down for a few tasks">
+              <BellOff className="h-4 w-4" />
+            </button>
+          </div>
+        </GlassCard>
+      )}
+
+      {nextPreview && (
+        <div className="glass-well rounded-2xl px-3.5 py-2.5 text-xs text-[var(--text-muted)]">
+          <span className="font-semibold text-[var(--text-secondary)]">After that: </span>
+          {nextPreview.label} · ~{nextPreview.estimateLow}–{nextPreview.estimateHigh} min
+        </div>
+      )}
+
+      <button type="button" onClick={resetSession} className="w-full min-h-[44px] glass-pill text-xs font-semibold">
+        Reset session rhythm
+      </button>
+
+      <GlassBottomSheet open={settingsOpen} onClose={() => setSettingsOpen(false)} title="Fast 100% Filters" subtitle="Session, intensity & exclusions" initialSnap="full">
+        <div className="space-y-4">
+          <div className="space-y-1.5">
+            <span className="text-xs font-semibold text-[var(--text-muted)]">Session length</span>
+            <GlassSegmentedControl fullWidth ariaLabel="Session length"
+              options={[{ value: '30', label: '30m' }, { value: '60', label: '1h' }, { value: '120', label: '2h' }]}
+              value={String(coach.sessionMinutes)}
+              onChange={(v) => setCoach((c) => ({ ...c, sessionMinutes: Number(v) }))} />
+          </div>
+          <div className="space-y-1.5">
+            <span className="text-xs font-semibold text-[var(--text-muted)]">Intensity (chunk size)</span>
+            <GlassSegmentedControl fullWidth ariaLabel="Intensity"
+              options={[{ value: 'chill', label: 'Chill' }, { value: 'balanced', label: 'Balanced' }, { value: 'grind', label: 'Grind' }]}
+              value={coach.intensity}
+              onChange={(v) => setCoach((c) => ({ ...c, intensity: v as FastIntensity }))} />
+          </div>
+          <div className="divide-y divide-[var(--border-hairline)]">
+            <GlassToggle label="Exclude cars & races" checked={coach.excludeCars} onChange={(v) => setCoach((c) => ({ ...c, excludeCars: v }))} />
+            <GlassToggle label="Exclude hunting & wildlife" checked={coach.excludeHunting} onChange={(v) => setCoach((c) => ({ ...c, excludeHunting: v }))} />
+            <GlassToggle label="Exclude weapons & robberies" checked={coach.excludeWeapons} onChange={(v) => setCoach((c) => ({ ...c, excludeWeapons: v }))} />
+            <GlassToggle label="Exclude main story" checked={coach.excludeMainStory} onChange={(v) => setCoach((c) => ({ ...c, excludeMainStory: v }))} />
+          </div>
+          <p className="text-[11px] text-[var(--text-muted)] leading-relaxed">
+            Estimates are ranges for one chunk (travel + setup included), recalibrated per unit and
+            adjusted by your actual pace over time. Big requirements are split; kinds rotate so you
+            never grind one thing back-to-back.
+          </p>
         </div>
       </GlassBottomSheet>
-
-      {/* Edit Estimate Override Bottom Sheet */}
-      {editingTask && (
-        <GlassBottomSheet
-          open
-          onClose={() => setEditingTask(null)}
-          title="Edit Time Estimate"
-          subtitle={editingTask.item.name}
-          initialSnap="half"
-        >
-          <form
-            className="space-y-4"
-            onSubmit={(e) => {
-              e.preventDefault();
-              const parsed = Number(draftMinutes);
-              if (Number.isFinite(parsed) && parsed >= 1) {
-                onSetEstimateOverride(editingTask.item.id, parsed);
-              }
-              setEditingTask(null);
-            }}
-          >
-            <div className="grid grid-cols-4 gap-2">
-              {[15, 30, 60, 120].map((m) => (
-                <button
-                  type="button"
-                  key={m}
-                  onClick={() => setDraftMinutes(String(m))}
-                  className={`min-h-[44px] rounded-2xl text-xs font-semibold ${
-                    Number(draftMinutes) === m ? 'glass-primary' : 'glass-well'
-                  }`}
-                >
-                  {formatMinutesCompact(m)}
-                </button>
-              ))}
-            </div>
-            <label className="block space-y-1.5">
-              <span className="text-xs font-semibold text-[var(--text-muted)]">
-                Total minutes (for full 0 → {editingTask.item.requiredCount} {editingTask.item.unit})
-              </span>
-              <input
-                type="number"
-                min={1}
-                max={10000}
-                value={draftMinutes}
-                onChange={(e) => setDraftMinutes(e.target.value)}
-                className="glass-well w-full rounded-2xl px-4 py-3 text-base font-semibold tabular-nums outline-none"
-              />
-            </label>
-            <div className="flex gap-2">
-              {editingTask.isUserOverride && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    onSetEstimateOverride(editingTask.item.id, null);
-                    setEditingTask(null);
-                  }}
-                  className="min-h-[48px] glass-pill px-4 text-xs font-semibold text-amber-600 dark:text-amber-300"
-                >
-                  Reset Default
-                </button>
-              )}
-              <button
-                type="submit"
-                className="flex-1 min-h-[48px] glass-primary text-xs font-semibold"
-              >
-                Save Override
-              </button>
-            </div>
-          </form>
-        </GlassBottomSheet>
-      )}
     </div>
   );
 }
