@@ -585,7 +585,8 @@ const auditMerged = [];
         bestOverlap = overlap; bestD = d; best = a;
       }
     }
-    if (COMPLETE_EXACT.has(p.category) || bestD <= 2) {
+    const SPOT_NEAR_FIRST = new Set(['encounter','secret','landmark','kittylab','loot','hidden_package']);
+    if (COMPLETE_EXACT.has(p.category) || (SPOT_NEAR_FIRST.has(p.category) && bestD <= 2)) {
       candidates.push({ loser: p, survivor: best, d: bestD, complete: COMPLETE_EXACT.has(p.category), nameMatched: bestOverlap > 0 });
     }
   }
@@ -619,6 +620,86 @@ const auditMerged = [];
     aliases[from] = target;
   }
   console.log(`Hard dedupe merged ${merged} pins`);
+}
+
+/* Category audit pass (mirrors scripts/dedupe-pins.mjs): distinctive
+ * name + distance cap, exact course name, same-lab rename, spot
+ * <=64 m, same-family <=64 m. Legacy item pins otherwise kept. */
+{
+  const normTitle = (s) => String(s).toLowerCase().normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+  const stripCourse = (s) => normTitle(s).replace(/^top fun drones /, '').replace(/^top fun /, '');
+  const NAME_GENERIC = new Set(['the','and','near','box','yellow','loot','lab','labs','kitty','litter','synthetics','race','garage','shop','store','parachute','base','jump','top','fun','drones','drone','treasure','book','magazine','encounter','vehicle','spawn','pickup','gear','scuba','unique','animal','legendary','stash','package']);
+  const nameToks = (s) => new Set(normTitle(s).split(' ').filter((t) => t.length > 2 && !NAME_GENERIC.has(t)));
+  const containment = (a, b) => { const ta = nameToks(a); const tb = nameToks(b);
+    if (!ta.size || !tb.size) return 0;
+    const inter = [...ta].filter((x) => tb.has(x)).length;
+    return inter === Math.min(ta.size, tb.size) ? inter : 0; };
+  const NAME_CAP = { garage: 640, treasure: 640, secret: 640, landmark: 640, shop: 640,
+    vehicle: 640, weapon: 640, collectible: 256, legendary_animal: 256,
+    hidden_package: 256, encounter: 256 };
+  const SPOT_NEAR = new Set(['encounter', 'secret', 'landmark']);
+  const GENERIC_SURVIVOR = new Set(['unnamed building', 'landmark', 'bridge', 'building', 'lake', 'parking lot']);
+  const removed = new Set();
+  const distM = (a, b) => Math.hypot(a.x - b.x, a.y - b.y) * 32;
+  const nonLegacyByCat = new Map();
+  for (const p of pins) { if (p.legacy) continue;
+    if (!nonLegacyByCat.has(p.category)) nonLegacyByCat.set(p.category, []);
+    nonLegacyByCat.get(p.category).push(p); }
+  const doMerge = (loser, survivor) => {
+    if (removed.has(loser.id) || removed.has(survivor.id) || loser.id === survivor.id) return;
+    removed.add(loser.id); aliases[loser.id] = survivor.id;
+    for (const f of ['checklistId', 'subItemId', 'trophyId']) if (!survivor[f] && loser[f]) survivor[f] = loser[f];
+    if (loser.category === 'landmark' && GENERIC_SURVIVOR.has(normTitle(survivor.title))) survivor.title = loser.title;
+  };
+  for (const loser of pins.filter((p) => p.legacy)) {
+    const anchors = nonLegacyByCat.get(loser.category) ?? [];
+    if (!anchors.length) continue;
+    const cat = loser.category;
+    if (cat === 'race' || cat === 'drone') {
+      const same = anchors.filter((a) => stripCourse(a.title) === stripCourse(loser.title))
+        .sort((a, b) => distM(loser, a) - distM(loser, b))[0];
+      if (same && distM(loser, same) <= 6000) { doMerge(loser, same); continue; }
+    }
+    if (cat === 'kittylab') {
+      const near = [...anchors].sort((a, b) => distM(loser, a) - distM(loser, b))[0];
+      const area = anchors.filter((a) => containment(loser.title, a.title) >= 1)
+        .sort((a, b) => distM(loser, a) - distM(loser, b))[0];
+      const pick = near && distM(loser, near) <= 128 ? near : area;
+      if (pick && distM(loser, pick) <= 640) { doMerge(loser, pick); continue; }
+    }
+    const cap = NAME_CAP[cat];
+    if (cap) {
+      let best = null; let bestD = Infinity;
+      for (const a of anchors) { const d = distM(loser, a);
+        if (d > cap || d >= bestD) continue;
+        if (normTitle(loser.title) === normTitle(a.title) || containment(loser.title, a.title) >= 2) { best = a; bestD = d; } }
+      if (best) { doMerge(loser, best); continue; }
+    }
+    if (SPOT_NEAR.has(cat)) {
+      const near = [...anchors].sort((a, b) => distM(loser, a) - distM(loser, b))[0];
+      if (near && distM(loser, near) <= 64) { doMerge(loser, near); continue; }
+    }
+    if (cat === 'loot' || cat === 'hidden_package') {
+      let best = null; let bestD = Infinity;
+      for (const a of anchors) { const d = distM(loser, a);
+        if (d > 64 || d >= bestD) continue;
+        const lt = normTitle(loser.title); const at = normTitle(a.title);
+        const family = (lt.includes('yellow') && at.includes('yellow'))
+          || (lt.includes('mailbox') && at.includes('mailbox'))
+          || containment(loser.title, a.title) >= 1 || d <= 16;
+        if (family) { best = a; bestD = d; } }
+      if (best) doMerge(loser, best);
+    }
+  }
+  for (let i = pins.length - 1; i >= 0; i--) if (removed.has(pins[i].id)) pins.splice(i, 1);
+  for (let i = keptLegacy.length - 1; i >= 0; i--) if (removed.has(keptLegacy[i].id)) keptLegacy.splice(i, 1);
+  for (const [from, to] of Object.entries(aliases)) {
+    let target = to; const seen = new Set();
+    while (aliases[target] && !seen.has(target)) { seen.add(target); target = aliases[target]; }
+    aliases[from] = target;
+  }
+  console.log(`Category audit merged ${removed.size} pins`);
 }
 
 /* ------------------------------------------------------------------ */
