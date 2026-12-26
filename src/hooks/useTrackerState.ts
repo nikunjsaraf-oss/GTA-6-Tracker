@@ -887,6 +887,22 @@ export function useTrackerState() {
     });
   }, []);
 
+  /** Rewrite stored pin ids through a migration alias map (map rebuild). */
+  const migratePinIds = useCallback((aliases: Record<string, string>) => {
+    setState((prev) => {
+      const mapId = (id: string) => aliases[id] ?? id;
+      const hiddenPinIds = [...new Set(prev.hiddenPinIds.map(mapId))];
+      const pinOverrides: Record<string, { x: number; y: number }> = {};
+      for (const [id, pos] of Object.entries(prev.pinOverrides)) pinOverrides[mapId(id)] = pos;
+      const changed =
+        hiddenPinIds.length !== prev.hiddenPinIds.length ||
+        hiddenPinIds.some((id, i) => id !== prev.hiddenPinIds[i]) ||
+        Object.keys(pinOverrides).some((id) => !(id in prev.pinOverrides));
+      if (!changed) return prev;
+      return { ...prev, lastSavedAt: new Date().toISOString(), hiddenPinIds, pinOverrides };
+    });
+  }, []);
+
   const importPins = useCallback(
     (pins: MapPin[], overrides: Record<string, { x: number; y: number }>) => {
       const safePins = sanitizeCustomPins(pins);
@@ -1336,6 +1352,7 @@ export function useTrackerState() {
     movePin,
     resetPinPositions,
     toggleCustomPinDone,
+    migratePinIds,
     importPins,
     startSession,
     endSession,

@@ -134,6 +134,14 @@ export type MapPinCategory =
   | 'arcade'
   | 'knife_flight'
   | 'fishing'
+  | 'food'
+  | 'atm'
+  | 'fuel'
+  | 'transit'
+  | 'airport'
+  | 'parking'
+  | 'gym'
+  | 'playlist'
   | 'custom';
 
 export type MapPinShape = 'circle' | 'square' | 'diamond';
@@ -157,6 +165,8 @@ export interface MapPin {
   gameVersion?: string;
   lastVerified?: string; // ISO date YYYY-MM-DD
   isCustom?: boolean;
+  /** Kept from the pre-GTA6Help dataset; position flagged approximate. */
+  isLegacy?: boolean;
   icon?: string;
   color?: string;
   shape?: MapPinShape;

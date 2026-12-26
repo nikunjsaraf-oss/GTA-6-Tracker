@@ -515,6 +515,7 @@ export function App() {
               onToggleTrophyUnlocked={tracker.setTrophyUnlocked}
               onToggleDroneCell={tracker.toggleDroneCell}
               onToggleCustomPinDone={tracker.toggleCustomPinDone}
+              onMigratePinIds={tracker.migratePinIds}
               onAddCustomPin={tracker.addCustomPin}
               onDeleteCustomPin={tracker.deleteCustomPin}
               onClearAllCustomPins={tracker.clearAllCustomPins}

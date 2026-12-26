@@ -31,6 +31,7 @@ export default defineConfig({
           if (id.includes('node_modules/react') || id.includes('node_modules/lucide-react')) {
             return 'vendor-react';
           }
+          if (id.includes('/src/data/gta6helpPins')) return 'map-pins-gta6help';
           if (id.includes('/src/data/verifiedGtadbPins')) return 'map-pins-verified';
           if (id.includes('/src/data/collectiblePins')) return 'map-pins-collectible';
           if (id.includes('/src/data/remainingPins')) return 'map-pins-remaining';

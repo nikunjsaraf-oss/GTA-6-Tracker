@@ -101,6 +101,7 @@ const VALID_PIN_CATEGORIES = new Set([
   'garage', 'safehouse', 'shop', 'weapon', 'landmark', 'waink', 'flamingo', 'card', 'meteorite',
   'doubloon', 'underwater', 'street_art', 'legendary_animal', 'collectible', 'encounter', 'secret', 'custom',
   'loot', 'vehicle', 'hidden_package', 'scoop', 'safe', 'bridge', 'clothing', 'tow_atm', 'hoop', 'basejump', 'watch', 'treasure', 'smash', 'kittylab', 'target_deck', 'arcade', 'knife_flight', 'fishing',
+  'food', 'atm', 'fuel', 'transit', 'airport', 'parking', 'gym', 'playlist',
 ]);
 const VALID_PIN_SHAPES = new Set(['circle', 'square', 'diamond']);
 const HEX_COLOR_RE = /^#[0-9a-fA-F]{3,8}$/;
@@ -355,7 +356,7 @@ export function sanitizeAndMergeState(input: unknown): TrackerState {
   base.customPins = sanitizeCustomPins(obj.customPins);
   base.pinOverrides = sanitizePinOverrides(obj.pinOverrides);
   if (Array.isArray(obj.hiddenPinIds)) {
-    base.hiddenPinIds = obj.hiddenPinIds.filter((id): id is string => typeof id === 'string').slice(0, 500);
+    base.hiddenPinIds = obj.hiddenPinIds.filter((id): id is string => typeof id === 'string').slice(0, 20000);
   }
 
   // Fast 100% overrides, snoozes & region (sanitized against prototype pollution & NaN)
