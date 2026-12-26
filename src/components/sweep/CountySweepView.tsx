@@ -145,8 +145,8 @@ export function CountySweepView(props: Props) {
           <div className="mt-2 flex items-center gap-3">
             <CategoryIcon category={next.category} size={40} />
             <div className="min-w-0 flex-1">
-              <div className="truncate font-bold">{next.title}</div>
-              <div className="truncate text-xs text-[var(--text-muted)]">
+              <div className="break-words font-bold leading-snug">{next.title}</div>
+              <div className="break-words text-xs leading-relaxed text-[var(--text-muted)]">
                 {PIN_CATEGORY_META[next.category].label}{next.region ? ` · ${next.region}` : ''}{next.isApprox ? ' · Approximate' : ''}
               </div>
             </div>
@@ -238,7 +238,7 @@ export function CountySweepView(props: Props) {
                       </button>
                       <CategoryIcon category={pin.category} size={32} done={found} />
                       <div className="min-w-0 flex-1">
-                        <div className={`truncate text-sm font-semibold ${found ? 'line-through opacity-55' : ''}`}>{pin.title}</div>
+                        <div className={`break-words text-sm font-semibold leading-snug ${found ? 'line-through opacity-55' : ''}`}>{pin.title}</div>
                         <div className="flex flex-wrap items-center gap-x-1.5 text-[11px] text-[var(--text-muted)]">
                           <span>{PIN_CATEGORY_META[pin.category].label}</span>
                           {pin.region && <span>· {pin.region}</span>}

@@ -1266,7 +1266,7 @@ export function MapView(props: MapViewProps) {
                   <p className="text-xs leading-relaxed text-white/70">
                     Reset filters, favourites, custom pins and camera? Found ticks and checklist progress are kept.
                   </p>
-                  <div className="mt-2 flex gap-2">
+                  <div className="mt-2 flex shrink-0 gap-2">
                     <button type="button" className="min-h-11 flex-1 rounded-full bg-rose-600 px-4 text-xs font-bold text-white" onClick={resetProgress}>
                       Confirm reset
                     </button>
@@ -1284,17 +1284,17 @@ export function MapView(props: MapViewProps) {
       {/* ---- Pin card ---- */}
       {selectedPin && !filtersOpen && !viewOpen && (
         <div
-          className="map-dark-panel map-sheet-in absolute inset-x-3 bottom-3 z-[550] rounded-2xl p-3 shadow-2xl"
+          className="map-dark-panel map-sheet-in absolute inset-x-3 bottom-3 z-[550] flex max-h-[72dvh] flex-col rounded-2xl p-3 shadow-2xl"
           role="dialog"
           aria-label={selectedMasked ? 'Hidden pin' : selectedPin.title}
         >
-          <div className="flex items-start gap-3">
+          <div className="flex min-h-0 items-start gap-3 overflow-y-auto overscroll-contain pr-0.5">
             <CategoryIcon category={selectedPin.category} size={40} done={selectedFound} selected />
             <div className="min-w-0 flex-1">
-              <p className="truncate text-[15px] font-bold leading-tight text-white">
+              <p className="break-words text-[15px] font-bold leading-tight text-white">
                 {selectedMasked ? 'Hidden pin' : selectedPin.title}
               </p>
-              <p className="mt-0.5 truncate text-xs text-white/60">
+              <p className="mt-0.5 break-words text-xs leading-relaxed text-white/60">
                 {PIN_CATEGORY_META[selectedPin.category].label}
                 {selectedCounty ? ` · ${COUNTY_MAP[selectedCounty]?.name ?? selectedCounty}` : ''}
                 {selectedPin.region ? ` · ${selectedPin.region}` : ''}
@@ -1313,14 +1313,14 @@ export function MapView(props: MapViewProps) {
                 )}
               </div>
               {!selectedMasked && selectedPin.notes && (
-                <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-white/65">{selectedPin.notes}</p>
+                <p className="mt-1.5 whitespace-pre-wrap break-words text-xs leading-relaxed text-white/65">{selectedPin.notes}</p>
               )}
             </div>
             <button type="button" aria-label="Close pin details" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/10" onClick={() => setSelectedPinId(null)}>
               <X className="h-5 w-5" aria-hidden />
             </button>
           </div>
-          <div className="mt-3 flex items-center gap-2">
+          <div className="mt-3 flex shrink-0 items-center gap-2">
             {selectedMasked ? (
               <button
                 type="button"
