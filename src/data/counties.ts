@@ -161,20 +161,32 @@ export function getCountyBounds(county: CountyDef): {
   return { minX, minY, maxX, maxY };
 }
 
-/** Resolves a pin's county ID using polygon ray-casting first, falling back to explicit county/region. */
+/**
+ * Resolves a pin's county ID. The stored county is authoritative: the
+ * import assigns it from explicit source area text (Mariana towns,
+ * Ambrosia/Leonard, Balsero) because these polygons are coarse and
+ * overlapping — polygon-first resolution contradicted the source area
+ * for ~800 pins (2026-12-26 pin audit). Polygons are only a fallback
+ * for pins with no stored county (e.g. custom pins).
+ */
 export function getCountyForPin(pin: {
   x: number;
   y: number;
   county?: string;
   region?: string;
 }): string | null {
-  if (pin.county && COUNTY_MAP[pin.county] && isPointInPolygon(pin.x, pin.y, COUNTY_MAP[pin.county].polygon)) {
-    return pin.county;
-  }
-  for (const c of LEONIDA_COUNTIES) {
-    if (isPointInPolygon(pin.x, pin.y, c.polygon)) return c.id;
-  }
   if (pin.county && COUNTY_MAP[pin.county]) return pin.county;
   if (pin.region && COUNTY_BY_REGION[pin.region]) return COUNTY_BY_REGION[pin.region].id;
-  return null;
+  let best: CountyDef | null = null;
+  let bestArea = Infinity;
+  for (const c of LEONIDA_COUNTIES) {
+    if (!isPointInPolygon(pin.x, pin.y, c.polygon)) continue;
+    const b = getCountyBounds(c);
+    const area = (b.maxX - b.minX) * (b.maxY - b.minY);
+    if (area < bestArea) {
+      bestArea = area;
+      best = c;
+    }
+  }
+  return best?.id ?? null;
 }
