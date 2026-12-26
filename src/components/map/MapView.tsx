@@ -212,38 +212,8 @@ export function MapView(props: MapViewProps) {
   const { state, onNotify } = props;
   const wrapRef = useRef<HTMLDivElement>(null);
 
-  /*
-   * Zoom isolation: pinch/double-tap must zoom the MAP only, never the page
-   * (header, tab bar, other tabs). iOS Safari ignores touch-action for its
-   * own page pinch-zoom, so while the map is mounted we (a) lock the
-   * viewport scale, (b) preventDefault Safari's gesturestart/change/end,
-   * and (c) swallow multi-touch touchmove at document level. Leaflet still
-   * receives the raw touch events and performs its own pinch zoom.
-   * Everything is restored on unmount, so other tabs keep normal
-   * accessibility pinch-zoom.
-   */
-  useEffect(() => {
-    const meta = document.querySelector<HTMLMetaElement>('meta[name="viewport"]');
-    const originalViewport = meta?.getAttribute('content') ?? null;
-    if (meta && originalViewport && !/maximum-scale/.test(originalViewport)) {
-      meta.setAttribute('content', `${originalViewport}, maximum-scale=1.0, user-scalable=no`);
-    }
-    const preventGesture = (e: Event) => e.preventDefault();
-    const preventMultiTouchMove = (e: TouchEvent) => {
-      if (e.touches.length > 1) e.preventDefault();
-    };
-    document.addEventListener('gesturestart', preventGesture, { passive: false });
-    document.addEventListener('gesturechange', preventGesture, { passive: false });
-    document.addEventListener('gestureend', preventGesture, { passive: false });
-    document.addEventListener('touchmove', preventMultiTouchMove, { passive: false });
-    return () => {
-      if (meta && originalViewport) meta.setAttribute('content', originalViewport);
-      document.removeEventListener('gesturestart', preventGesture);
-      document.removeEventListener('gesturechange', preventGesture);
-      document.removeEventListener('gestureend', preventGesture);
-      document.removeEventListener('touchmove', preventMultiTouchMove);
-    };
-  }, []);
+  // Page zoom is banned globally in main.tsx/index.html; Leaflet handles
+  // pinch internally, so map zoom never scales header/tabs/other UI.
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
