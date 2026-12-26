@@ -6,6 +6,7 @@
 import { Check, MapPin, Navigation, Route, Trash2, X } from 'lucide-react';
 import { PIN_CATEGORY_META, type RouteStrategy } from '../../data/mapPins';
 import type { MapPin as MapPinType, MapPinCategory } from '../../types';
+import { CategoryIcon } from './categoryIcons';
 
 interface MapRoutePanelProps {
   open: boolean;
@@ -128,12 +129,13 @@ export function MapRoutePanel({
                 <button
                   key={cat}
                   onClick={() => onToggleRouteCategory(cat)}
-                  className={`rounded-full px-2.5 py-1 text-[11px] font-semibold border transition ${
+                  className={`inline-flex items-center gap-1.5 rounded-full pl-1 pr-2.5 py-1 text-[11px] font-semibold border transition ${
                     active
                       ? 'glass-primary border-transparent'
                       : 'glass-well text-[var(--text-secondary)]'
                   }`}
                 >
+                  <CategoryIcon category={cat} size={18} />
                   {meta.short}
                 </button>
               );
@@ -231,6 +233,7 @@ export function MapRoutePanel({
                     >
                       {done ? '✓' : idx + 1}
                     </button>
+                    <CategoryIcon category={pin.category} size={24} done={done} />
                     <button onClick={() => onFocusStop(pin)} className="flex-1 min-w-0 text-left">
                       <span className={`block truncate text-xs font-semibold ${done ? 'line-through text-[var(--text-muted)]' : ''}`}>
                         {pin.title}

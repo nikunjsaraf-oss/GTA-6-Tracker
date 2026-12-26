@@ -45,6 +45,7 @@ import type { MapPin, MapPinCategory, TrackerState } from '../../types';
 import { MAP_LAYER_PRESETS, type MapLayerPreset } from '../../utils/mapPipeline';
 import { computeAnalytics } from '../../utils/progress';
 import { GlassBottomSheet, triggerHaptic } from '../ui/LiquidGlass';
+import { CategoryIcon } from './categoryIcons';
 
 interface MapSidebarProps {
   open: boolean;
@@ -101,12 +102,13 @@ const FILTER_SETS_STORAGE_KEY = 'gta6-map-filter-sets-v1';
 const MARKER_PAGE_INITIAL = 60;
 const MARKER_PAGE_STEP = 120;
 
-const GROUP_RAIL_EMOJI: Record<string, string> = {
-  robberies: '💰',
-  activities: '🏁',
-  services: '🏠',
-  collections: '🦩',
-  custom: '📍',
+// Icon-rail jump nav uses a representative category's SVG marker per group.
+const GROUP_RAIL_CATEGORY: Record<string, MapPinCategory> = {
+  robberies: 'vault',
+  activities: 'race',
+  services: 'safehouse',
+  collections: 'flamingo',
+  custom: 'custom',
 };
 
 const DRAWER_TABS: { id: DrawerTab; label: string }[] = [
@@ -158,13 +160,13 @@ function MiniCompletionRing({
   done,
   total,
   color,
-  glyph,
+  category,
   active,
 }: {
   done: number;
   total: number;
   color: string;
-  glyph: string;
+  category: MapPinCategory;
   active: boolean;
 }) {
   const size = 28;
@@ -205,7 +207,7 @@ function MiniCompletionRing({
           />
         )}
       </svg>
-      <span className="text-[11px] leading-none">{glyph}</span>
+      <CategoryIcon category={category} size={19} />
     </span>
   );
 }
@@ -764,7 +766,7 @@ export function MapSidebar({
                     : undefined
                 }
               >
-                <span aria-hidden="true">{GROUP_RAIL_EMOJI[group.id] ?? '📍'}</span>
+                <CategoryIcon category={GROUP_RAIL_CATEGORY[group.id] ?? 'custom'} size={28} />
               </button>
             );
           })}
@@ -904,7 +906,7 @@ export function MapSidebar({
                                   done={stats.total > 0 ? stats.done : trackerProg?.done ?? 0}
                                   total={stats.total > 0 ? stats.total : trackerProg?.total ?? 0}
                                   color={meta.color}
-                                  glyph={meta.glyph}
+                                  category={cat}
                                   active={active}
                                 />
                                 <span className="min-w-0 flex-1">
@@ -1029,8 +1031,10 @@ export function MapSidebar({
                                               <button
                                                 type="button"
                                                 onClick={() => onSelectSearchResult(pin)}
-                                                className="min-h-[44px] min-w-0 flex-1 py-1 pr-2 text-left"
+                                                className="flex min-h-[44px] min-w-0 flex-1 items-center gap-2 py-1 pr-2 text-left"
                                               >
+                                                <CategoryIcon category={pin.category} size={24} done={done} />
+                                                <span className="min-w-0">
                                                 <span
                                                   className={`block truncate text-xs font-semibold ${
                                                     done
@@ -1042,6 +1046,7 @@ export function MapSidebar({
                                                 </span>
                                                 <span className="block truncate text-[11px] text-[var(--text-muted)]">
                                                   {pin.region ?? meta.short}
+                                                </span>
                                                 </span>
                                               </button>
                                             </div>

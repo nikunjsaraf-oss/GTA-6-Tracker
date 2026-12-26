@@ -21,58 +21,57 @@ export interface PinCategoryMeta {
   label: string;
   color: string;
   short: string;
-  glyph: string;
   linkedChecklistId?: string;
   linkedTrophyId?: string;
   isWaink?: boolean;
 }
 
 export const PIN_CATEGORY_META: Record<MapPinCategory, PinCategoryMeta> = {
-  vault: { label: 'Large Bank Vaults', color: '#f59e0b', short: 'Vaults', glyph: '🏦', linkedChecklistId: 'vaults-hit' },
-  small_bank: { label: 'Small Banks', color: '#22c55e', short: 'Banks', glyph: '💵', linkedChecklistId: 'bank-jobs' },
-  payday: { label: 'Payday Loan Jobs', color: '#84cc16', short: 'Payday', glyph: '💳', linkedChecklistId: 'payday-loan-jobs' },
-  gang: { label: 'Gang Operations', color: '#f97316', short: 'Gang Ops', glyph: '💀', linkedChecklistId: 'gang-operations' },
-  dropoff: { label: 'Fencing & Drop-Offs', color: '#eab308', short: 'Drop-Offs', glyph: '📦', linkedChecklistId: 'fenced-narcotics' },
-  drone: { label: 'Top Fun Drone Vans', color: '#38bdf8', short: 'Drones', glyph: '🛸', linkedChecklistId: 'drone-time-trials' },
-  shooting: { label: 'Shooting Ranges', color: '#fb7185', short: 'Ranges', glyph: '🎯', linkedChecklistId: 'shooting-range' },
-  yoga: { label: 'Yoga & Meditation', color: '#10b981', short: 'Yoga', glyph: '🧘', linkedChecklistId: 'meditation-spots', linkedTrophyId: 'positive-mental-attitude' },
-  stunt: { label: 'Stunt Jumps', color: '#06b6d4', short: 'Stunts', glyph: '⚡', linkedChecklistId: 'stunts' },
-  race: { label: 'Races & Tracks', color: '#f43f5e', short: 'Races', glyph: '🏁', linkedChecklistId: 'unique-races' },
-  garage: { label: 'Garages', color: '#a78bfa', short: 'Garages', glyph: '🚗', linkedTrophyId: 'little-boxes' },
-  safehouse: { label: 'Safehouses', color: '#6366f1', short: 'Safehouses', glyph: '🏠' },
-  shop: { label: 'Shops & Services', color: '#64748b', short: 'Shops', glyph: '🛍', linkedChecklistId: 'styles-discovered' },
-  weapon: { label: 'Gun Stores & Weapons', color: '#ef4444', short: 'Weapons', glyph: '🔫', linkedChecklistId: 'weapons-found' },
-  landmark: { label: 'Landmarks', color: '#0284c7', short: 'Landmarks', glyph: '🗺', linkedChecklistId: 'waink-locations', isWaink: true },
-  waink: { label: 'WAiNK Locations', color: '#60a5fa', short: 'WAiNK', glyph: '📸', linkedChecklistId: 'waink-locations', isWaink: true },
-  flamingo: { label: 'Cocaine Flamingos', color: '#f472b6', short: 'Flamingos', glyph: '🦩', linkedChecklistId: 'cocaine-flamingos' },
-  card: { label: 'Collectible Cards', color: '#c084fc', short: 'Cards', glyph: '🃏', linkedChecklistId: 'collectible-cards' },
-  meteorite: { label: 'Meteorites', color: '#7c3aed', short: 'Meteorites', glyph: '☄' },
-  doubloon: { label: 'Gold Doubloons', color: '#d97706', short: 'Doubloons', glyph: '🪙' },
-  underwater: { label: 'Underwater', color: '#0ea5e9', short: 'Underwater', glyph: '🤿', linkedChecklistId: 'underwater-discoveries' },
-  street_art: { label: 'Street Art & Murals', color: '#ec4899', short: 'Street Art', glyph: '🎨' },
-  legendary_animal: { label: 'Legendary Animals', color: '#16a34a', short: 'Wildlife', glyph: '🐆', linkedChecklistId: 'animals-studied' },
-  collectible: { label: 'Books & Magazines', color: '#818cf8', short: 'Books', glyph: '📚', linkedChecklistId: 'magazines-books-comics' },
-  encounter: { label: 'Encounters & Contacts', color: '#94a3b8', short: 'Encounters', glyph: '❗', linkedChecklistId: 'optional-tasks' },
-  secret: { label: 'Secrets & Trophies', color: '#ec4899', short: 'Secrets', glyph: '✨' },
-  loot: { label: 'Yellow Loot Boxes', color: '#eab308', short: 'Loot', glyph: '🎁' },
-  vehicle: { label: 'Standout Vehicles', color: '#38bdf8', short: 'Vehicles', glyph: '🏎', linkedChecklistId: 'vehicles-scanned' },
-  hidden_package: { label: 'Hidden Packages', color: '#a3e635', short: 'Packages', glyph: '📦' },
-  scoop: { label: 'Scoop Containers', color: '#fb923c', short: 'Scoop', glyph: '🛢', linkedChecklistId: 'kenton-sets' },
-  safe: { label: 'Safes', color: '#facc15', short: 'Safes', glyph: '🔐' },
-  bridge: { label: 'Under the Bridge', color: '#22d3ee', short: 'Bridges', glyph: '🌉', linkedChecklistId: 'stunts' },
-  clothing: { label: 'Clothing Pickups', color: '#f472b6', short: 'Clothing', glyph: '👕', linkedChecklistId: 'styles-discovered' },
-  tow_atm: { label: 'Towable ATMs', color: '#4ade80', short: 'Tow ATMs', glyph: '🏧', linkedChecklistId: 'fenced-narcotics' },
-  hoop: { label: 'Basketball Hoops', color: '#fb923c', short: 'Hoops', glyph: '🏀', linkedChecklistId: 'basketball-hoops' },
-  basejump: { label: 'BASE Jumps & Parachuting', color: '#60a5fa', short: 'BASE', glyph: '🪂', linkedChecklistId: 'stunts' },
-  watch: { label: 'Luxury Watches', color: '#fde68a', short: 'Watches', glyph: '⌚' },
-  treasure: { label: 'Treasures', color: '#f59e0b', short: 'Treasure', glyph: '💎', linkedChecklistId: 'kenton-sets' },
-  smash: { label: 'Smash and Grabs', color: '#f87171', short: 'Smash', glyph: '💥', linkedChecklistId: 'smash-n-grabs' },
-  kittylab: { label: 'Kitty Litter Labs', color: '#c084fc', short: 'Kitty Labs', glyph: '🧪', linkedChecklistId: 'gang-operations' },
-  target_deck: { label: 'Bret Target Decks', color: '#fda4af', short: 'Target Decks', glyph: '🎯', linkedChecklistId: 'bret-target-decks' },
-  arcade: { label: 'Arcade, Pool & Mini Golf', color: '#818cf8', short: 'Arcade', glyph: '🕹', linkedChecklistId: 'video-games' },
-  knife_flight: { label: 'Knife Flights', color: '#94a3b8', short: 'Knife Flights', glyph: '✈', linkedChecklistId: 'stunts' },
-  fishing: { label: 'Fishing Spots', color: '#2dd4bf', short: 'Fishing', glyph: '🎣' },
-  custom: { label: 'Custom Pins', color: '#14b8a6', short: 'Custom', glyph: '📍' },
+  vault: { label: 'Large Bank Vaults', color: '#f59e0b', short: 'Vaults', linkedChecklistId: 'vaults-hit' },
+  small_bank: { label: 'Small Banks', color: '#22c55e', short: 'Banks', linkedChecklistId: 'bank-jobs' },
+  payday: { label: 'Payday Loan Jobs', color: '#84cc16', short: 'Payday', linkedChecklistId: 'payday-loan-jobs' },
+  gang: { label: 'Gang Operations', color: '#f97316', short: 'Gang Ops', linkedChecklistId: 'gang-operations' },
+  dropoff: { label: 'Fencing & Drop-Offs', color: '#eab308', short: 'Drop-Offs', linkedChecklistId: 'fenced-narcotics' },
+  drone: { label: 'Top Fun Drone Vans', color: '#38bdf8', short: 'Drones', linkedChecklistId: 'drone-time-trials' },
+  shooting: { label: 'Shooting Ranges', color: '#fb7185', short: 'Ranges', linkedChecklistId: 'shooting-range' },
+  yoga: { label: 'Yoga & Meditation', color: '#10b981', short: 'Yoga', linkedChecklistId: 'meditation-spots', linkedTrophyId: 'positive-mental-attitude' },
+  stunt: { label: 'Stunt Jumps', color: '#06b6d4', short: 'Stunts', linkedChecklistId: 'stunts' },
+  race: { label: 'Races & Tracks', color: '#f43f5e', short: 'Races', linkedChecklistId: 'unique-races' },
+  garage: { label: 'Garages', color: '#a78bfa', short: 'Garages', linkedTrophyId: 'little-boxes' },
+  safehouse: { label: 'Safehouses', color: '#6366f1', short: 'Safehouses' },
+  shop: { label: 'Shops & Services', color: '#64748b', short: 'Shops', linkedChecklistId: 'styles-discovered' },
+  weapon: { label: 'Gun Stores & Weapons', color: '#ef4444', short: 'Weapons', linkedChecklistId: 'weapons-found' },
+  landmark: { label: 'Landmarks', color: '#0284c7', short: 'Landmarks', linkedChecklistId: 'waink-locations', isWaink: true },
+  waink: { label: 'WAiNK Locations', color: '#60a5fa', short: 'WAiNK', linkedChecklistId: 'waink-locations', isWaink: true },
+  flamingo: { label: 'Cocaine Flamingos', color: '#f472b6', short: 'Flamingos', linkedChecklistId: 'cocaine-flamingos' },
+  card: { label: 'Collectible Cards', color: '#c084fc', short: 'Cards', linkedChecklistId: 'collectible-cards' },
+  meteorite: { label: 'Meteorites', color: '#7c3aed', short: 'Meteorites' },
+  doubloon: { label: 'Gold Doubloons', color: '#d97706', short: 'Doubloons' },
+  underwater: { label: 'Underwater', color: '#0ea5e9', short: 'Underwater', linkedChecklistId: 'underwater-discoveries' },
+  street_art: { label: 'Street Art & Murals', color: '#ec4899', short: 'Street Art' },
+  legendary_animal: { label: 'Legendary Animals', color: '#16a34a', short: 'Wildlife', linkedChecklistId: 'animals-studied' },
+  collectible: { label: 'Books & Magazines', color: '#818cf8', short: 'Books', linkedChecklistId: 'magazines-books-comics' },
+  encounter: { label: 'Encounters & Contacts', color: '#94a3b8', short: 'Encounters', linkedChecklistId: 'optional-tasks' },
+  secret: { label: 'Secrets & Trophies', color: '#ec4899', short: 'Secrets' },
+  loot: { label: 'Yellow Loot Boxes', color: '#eab308', short: 'Loot' },
+  vehicle: { label: 'Standout Vehicles', color: '#38bdf8', short: 'Vehicles', linkedChecklistId: 'vehicles-scanned' },
+  hidden_package: { label: 'Hidden Packages', color: '#a3e635', short: 'Packages' },
+  scoop: { label: 'Scoop Containers', color: '#fb923c', short: 'Scoop', linkedChecklistId: 'kenton-sets' },
+  safe: { label: 'Safes', color: '#facc15', short: 'Safes' },
+  bridge: { label: 'Under the Bridge', color: '#22d3ee', short: 'Bridges', linkedChecklistId: 'stunts' },
+  clothing: { label: 'Clothing Pickups', color: '#f472b6', short: 'Clothing', linkedChecklistId: 'styles-discovered' },
+  tow_atm: { label: 'Towable ATMs', color: '#4ade80', short: 'Tow ATMs', linkedChecklistId: 'fenced-narcotics' },
+  hoop: { label: 'Basketball Hoops', color: '#fb923c', short: 'Hoops', linkedChecklistId: 'basketball-hoops' },
+  basejump: { label: 'BASE Jumps & Parachuting', color: '#60a5fa', short: 'BASE', linkedChecklistId: 'stunts' },
+  watch: { label: 'Luxury Watches', color: '#fde68a', short: 'Watches' },
+  treasure: { label: 'Treasures', color: '#f59e0b', short: 'Treasure', linkedChecklistId: 'kenton-sets' },
+  smash: { label: 'Smash and Grabs', color: '#f87171', short: 'Smash', linkedChecklistId: 'smash-n-grabs' },
+  kittylab: { label: 'Kitty Litter Labs', color: '#c084fc', short: 'Kitty Labs', linkedChecklistId: 'gang-operations' },
+  target_deck: { label: 'Bret Target Decks', color: '#fda4af', short: 'Target Decks', linkedChecklistId: 'bret-target-decks' },
+  arcade: { label: 'Arcade, Pool & Mini Golf', color: '#818cf8', short: 'Arcade', linkedChecklistId: 'video-games' },
+  knife_flight: { label: 'Knife Flights', color: '#94a3b8', short: 'Knife Flights', linkedChecklistId: 'stunts' },
+  fishing: { label: 'Fishing Spots', color: '#2dd4bf', short: 'Fishing' },
+  custom: { label: 'Custom Pins', color: '#14b8a6', short: 'Custom' },
 };
 
 export interface PinCategoryGroup {
@@ -89,9 +88,12 @@ export const PIN_CATEGORY_GROUPS: PinCategoryGroup[] = [
   { id: 'custom', label: 'Personal Markers', categories: ['custom'] },
 ];
 
-export const CUSTOM_PIN_ICONS = [
-  '📍', '★', '🏦', '💰', '🚗', '💀', '🎯', '🛸',
-  '📸', '🦩', '🃏', '🤿', '🔥', '🗝', '💎', '⚠',
+// Custom-pin icon choices are category keys rendered as original SVG glyphs
+// (see components/map/categoryIcons.tsx); legacy emoji values on old pins are
+// mapped to the nearest icon at render time.
+export const CUSTOM_PIN_ICONS: MapPinCategory[] = [
+  'custom', 'secret', 'vault', 'payday', 'vehicle', 'gang', 'shooting', 'drone',
+  'waink', 'flamingo', 'card', 'underwater', 'smash', 'treasure', 'encounter', 'safehouse',
 ];
 
 export const CUSTOM_PIN_COLORS = [
