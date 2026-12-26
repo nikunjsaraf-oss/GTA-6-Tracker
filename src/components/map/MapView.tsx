@@ -81,6 +81,12 @@ import type { BoundingBox, Quadtree } from '../../utils/spatialIndex';
 import { prefetchBaseTiles, prefetchRegionAndAdjacentZoom } from '../../utils/tilePrefetch';
 import type { ClusterWorkerResponse } from '../../workers/cluster.worker';
 import { MapRoutePanel } from './MapRoutePanel';
+import {
+  CategoryIcon,
+  categoryGlyphSvgMarkup,
+  drawCategoryGlyph,
+  resolveIconCategory,
+} from './categoryIcons';
 import { MapSidebar } from './MapSidebar';
 import { GlassBottomSheet, GlassChip, triggerHaptic } from '../ui/LiquidGlass';
 
@@ -184,6 +190,98 @@ function escapeHtml(str: string): string {
 
 function safeHexColor(val: string | undefined, fallback: string): string {
   return val && /^#[0-9a-fA-F]{3,8}$/.test(val.trim()) ? val.trim() : fallback;
+}
+
+interface GlyphMarkerOptions extends L.CircleMarkerOptions {
+  glyphCategory: MapPinCategory;
+  glyphDone: boolean;
+  glyphMasked: boolean;
+}
+
+/**
+ * Canvas pin: coloured disc + white ring + original SVG glyph, drawn with
+ * cached Path2D strokes on Leaflet's shared canvas renderer. Keeps the
+ * 9,011-pin map DOM-free (clustering + canvas) while every single pin shows
+ * its category icon at constant screen size. Click/tolerance behaviour is
+ * inherited from CircleMarker.
+ */
+class GlyphCircleMarker extends L.CircleMarker {
+  declare options: GlyphMarkerOptions;
+
+  constructor(latlng: L.LatLngExpression, options: GlyphMarkerOptions) {
+    super(latlng, options);
+  }
+
+  // Leaflet internal: called by the canvas renderer on every redraw.
+  _updatePath(): void {
+    const renderer = (this as unknown as { _renderer?: { _ctx?: CanvasRenderingContext2D } })
+      ._renderer;
+    const ctx = renderer?._ctx;
+    const point = (this as unknown as { _point?: L.Point })._point;
+    if (!ctx || !point) return;
+    const r = this.getRadius();
+    const { glyphCategory, glyphDone, glyphMasked } = this.options;
+    const opacity = this.options.fillOpacity ?? 1;
+
+    ctx.save();
+    ctx.globalAlpha = opacity;
+    // soft shadow
+    ctx.beginPath();
+    ctx.arc(point.x, point.y + 1.6, r, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(0,0,0,0.38)';
+    ctx.fill();
+    // disc
+    ctx.beginPath();
+    ctx.arc(point.x, point.y, r, 0, Math.PI * 2);
+    ctx.fillStyle = this.options.fillColor ?? '#64748b';
+    ctx.fill();
+    // white inner ring + dark outer ring
+    ctx.lineWidth = 1.6;
+    ctx.strokeStyle = 'rgba(255,255,255,0.92)';
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(point.x, point.y, r + 1.1, 0, Math.PI * 2);
+    ctx.lineWidth = 1.4;
+    ctx.strokeStyle = 'rgba(13,15,23,0.85)';
+    ctx.stroke();
+    // glyph (or spoiler ?)
+    if (glyphMasked) {
+      ctx.fillStyle = '#ffffff';
+      ctx.font = `800 ${Math.round(r * 1.15)}px system-ui, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('?', point.x, point.y + 0.5);
+    } else if (r >= 6) {
+      drawCategoryGlyph(ctx, glyphCategory, point.x, point.y, r * 1.42);
+    }
+    ctx.restore();
+
+    if (glyphDone) {
+      // green check badge, bottom-right
+      const br = Math.max(4.2, r * 0.42);
+      const bx = point.x + r * 0.78;
+      const by = point.y + r * 0.78;
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, opacity + 0.25);
+      ctx.beginPath();
+      ctx.arc(bx, by, br, 0, Math.PI * 2);
+      ctx.fillStyle = '#10b981';
+      ctx.fill();
+      ctx.lineWidth = 1.4;
+      ctx.strokeStyle = '#ffffff';
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(bx - br * 0.48, by + br * 0.02);
+      ctx.lineTo(bx - br * 0.14, by + br * 0.38);
+      ctx.lineTo(bx + br * 0.52, by - br * 0.4);
+      ctx.lineWidth = Math.max(1.6, br * 0.34);
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = '#ffffff';
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
 }
 
 function isPinCompleted(pin: MapPinType, state: TrackerState): boolean {
@@ -371,7 +469,7 @@ export function MapView({
   const [newTitle, setNewTitle] = useState('');
   const [newCategory, setNewCategory] = useState<MapPinCategory>('custom');
   const [newNotes, setNewNotes] = useState('');
-  const [newIcon, setNewIcon] = useState('📍');
+  const [newIcon, setNewIcon] = useState<MapPinCategory>('custom');
   const [newColor, setNewColor] = useState('#14b8a6');
   const [newShape, setNewShape] = useState<MapPinShape>('circle');
   const [newScale, setNewScale] = useState(1.0);
@@ -1294,7 +1392,7 @@ export function MapView({
       const isNextStop = pin.id === nextRouteStopId;
       const isSelected = selectedPinId === pin.id;
       const meta = PIN_CATEGORY_META[pin.category];
-      const baseColor = done ? '#10b981' : safeHexColor(pin.color, meta.color);
+      const baseColor = safeHexColor(pin.color, meta.color);
       const color = isNextStop
         ? '#f43f5e'
         : routeNum
@@ -1310,13 +1408,16 @@ export function MapView({
       const needsDom = moveMode || isSelected || isNextStop || Boolean(routeNum);
 
       if (!needsDom && canvasRendererRef.current) {
-        const cm = L.circleMarker(toLatLng(dx, dy), {
+        const cm = new GlyphCircleMarker(toLatLng(dx, dy), {
           renderer: canvasRendererRef.current,
-          radius: Math.max(5, Math.round(size * 0.38)),
+          radius: Math.max(6.5, size / 2),
           fillColor: color,
-          fillOpacity: (done ? 0.55 : 0.94) * prefs.markerOpacity,
+          fillOpacity: (done ? 0.62 : 0.97) * prefs.markerOpacity,
           color: '#0d0f17',
           weight: 1.6,
+          glyphCategory: resolveIconCategory(pin.icon, pin.category),
+          glyphDone: done,
+          glyphMasked: masked,
         });
         if (showCompactLabels && labelBudget > 0) {
           labelBudget -= 1;
@@ -1343,19 +1444,16 @@ export function MapView({
       const transform = shape === 'diamond' ? 'rotate(45deg)' : 'none';
       const innerTransform = shape === 'diamond' ? 'rotate(-45deg)' : 'none';
 
-      const glyph = routeNum
-        ? routeDone
-          ? '✓'
-          : String(routeNum)
-        : done
-          ? '✓'
-          : masked
-            ? '?'
-            : pin.icon ?? (size >= 20 ? meta.glyph : '');
+      const glyphHtml = routeNum
+        ? `<span style="transform:${innerTransform};line-height:1;">${escapeHtml(routeDone ? '✓' : String(routeNum))}</span>`
+        : masked
+          ? `<span style="transform:${innerTransform};line-height:1;">?</span>`
+          : `<span style="transform:${innerTransform};line-height:1;display:flex;">${categoryGlyphSvgMarkup(resolveIconCategory(pin.icon, pin.category), Math.max(11, Math.round(size * 0.72)))}</span>${done ? '<span aria-hidden="true" style="position:absolute;right:-3px;bottom:-3px;width:11px;height:11px;border-radius:9999px;background:#10b981;border:1.5px solid #fff;display:flex;align-items:center;justify-content:center;"><svg width="7" height="7" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="#fff" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>' : ''}`;
 
       const icon = L.divIcon({
         className: 'gta6-map-pin-wrapper',
         html: `<div style="
+          position:relative;
           width:${size}px;
           height:${size}px;
           border-radius:${borderRadius};
@@ -1367,9 +1465,9 @@ export function MapView({
           color:#fff;
           font-size:${routeNum ? Math.max(9, Math.round(size * 0.44)) : Math.max(8, Math.round(size * 0.46))}px;
           font-weight:800;
-          opacity:${(done && !routeNum ? 0.65 : routeDone ? 0.6 : 1) * prefs.markerOpacity};
+          opacity:${(done && !routeNum ? 0.72 : routeDone ? 0.6 : 1) * prefs.markerOpacity};
           cursor:${moveMode ? 'grab' : 'pointer'};
-        "><span style="transform:${innerTransform};line-height:1;">${escapeHtml(glyph)}</span></div>`,
+        }">${glyphHtml}</div>`,
         iconSize: [size, size],
         iconAnchor: [size / 2, size / 2],
       });
@@ -1884,7 +1982,7 @@ export function MapView({
                     }}
                     className="flex w-full min-h-[44px] items-center gap-2.5 px-3.5 py-2 text-left hover:bg-[var(--hover-btn-bg)] transition"
                   >
-                    <span className="text-sm leading-none shrink-0">{meta.glyph}</span>
+                    <CategoryIcon category={pin.category} size={26} done={done} />
                     <span className="min-w-0 flex-1">
                       <span className={`block truncate text-xs font-semibold ${done ? 'line-through text-[var(--text-muted)]' : ''}`}>
                         {pin.title}
@@ -1929,7 +2027,7 @@ export function MapView({
                 active={active && activeCategories.length < ALL_CATEGORIES.length}
                 label={meta.short}
                 count={count}
-                icon={<span className="text-[12px] leading-none">{meta.glyph}</span>}
+                icon={<CategoryIcon category={cat} size={20} />}
                 onClick={() => toggleCategory(cat)}
                 onLongPress={() => {
                   setActiveCategories([cat]);
@@ -2330,7 +2428,7 @@ export function MapView({
                     color: PIN_CATEGORY_META[selectedPin.category].color,
                   }}
                 >
-                  {PIN_CATEGORY_META[selectedPin.category].glyph}{' '}
+                  <CategoryIcon category={selectedPin.category} size={18} />
                   {PIN_CATEGORY_META[selectedPin.category].short}
                 </span>
                 {selectedPin.confidence === 'verified' && !selectedPin.isApprox ? (
@@ -2583,7 +2681,9 @@ export function MapView({
                     transform: newShape === 'diamond' ? `rotate(45deg) scale(${0.8 + newScale * 0.2})` : `scale(${0.8 + newScale * 0.2})`,
                   }}
                 >
-                  <span style={{ transform: newShape === 'diamond' ? 'rotate(-45deg)' : 'none' }}>{newIcon}</span>
+                  <span style={{ transform: newShape === 'diamond' ? 'rotate(-45deg)' : 'none', display: 'flex' }}>
+                    <CategoryIcon category={newIcon} size={26} color={newColor} />
+                  </span>
                 </div>
                 <div className="min-w-0">
                   <div className="truncate text-sm font-bold">{newTitle.trim() || 'Pin Preview'}</div>
@@ -2607,7 +2707,7 @@ export function MapView({
               >
                 {ALL_CATEGORIES.map((cat) => (
                   <option key={cat} value={cat}>
-                    {PIN_CATEGORY_META[cat].glyph} {PIN_CATEGORY_META[cat].label}
+                    {PIN_CATEGORY_META[cat].label}
                   </option>
                 ))}
               </select>
@@ -2628,11 +2728,13 @@ export function MapView({
                       type="button"
                       key={ic}
                       onClick={() => setNewIcon(ic)}
-                      className={`rounded-xl py-1.5 text-sm transition ${
+                      aria-label={`${PIN_CATEGORY_META[ic].short} icon`}
+                      aria-pressed={newIcon === ic}
+                      className={`flex items-center justify-center rounded-xl py-1.5 transition ${
                         newIcon === ic ? 'bg-[var(--accent-soft-primary)] ring-1 ring-[var(--accent-primary)]' : 'glass-well'
                       }`}
                     >
-                      {ic}
+                      <CategoryIcon category={ic} size={24} />
                     </button>
                   ))}
                 </div>

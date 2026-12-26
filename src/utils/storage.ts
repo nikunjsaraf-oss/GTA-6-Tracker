@@ -133,9 +133,11 @@ export function sanitizeCustomPins(raw: unknown): TrackerState['customPins'] {
       typeof obj.color === 'string' && HEX_COLOR_RE.test(obj.color.trim())
         ? obj.color.trim()
         : undefined;
+    // Icon is a category key for the SVG marker set (legacy emoji values are
+    // kept as-is and mapped to the nearest icon at render time).
     const icon =
       typeof obj.icon === 'string' && obj.icon.trim().length > 0
-        ? obj.icon.trim().slice(0, 4)
+        ? obj.icon.trim().slice(0, 32)
         : undefined;
     out.push({
       id: obj.id.slice(0, 120),

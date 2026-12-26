@@ -4,10 +4,11 @@
  * ============================================================================
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { BookOpen, CheckSquare, Clock, ExternalLink, MapPin, Search, ShieldAlert, Trophy, X } from 'lucide-react';
+import { BookOpen, CheckSquare, Clock, ExternalLink, Search, ShieldAlert, Trophy, X } from 'lucide-react';
 import { CHECKLIST_ITEMS } from '../../data/checklist';
 import { PLATINUM_GUIDE, STORY_100_GUIDE } from '../../data/guides';
 import { DEFAULT_MAP_PINS, PIN_CATEGORY_META } from '../../data/mapPins';
+import { CategoryIcon } from '../map/categoryIcons';
 import { MISSABLE_ENTRIES } from '../../data/missables';
 import { RESEARCH_SOURCES } from '../../data/sources';
 import { TROPHIES } from '../../data/trophies';
@@ -304,7 +305,7 @@ export function SearchModal({
                     }}
                     className="w-full flex items-center gap-3 rounded-2xl px-3 py-2.5 text-left hover:bg-[var(--hover-btn-bg)] transition"
                   >
-                    <MapPin className="h-4 w-4 text-[var(--accent-secondary-ink)] shrink-0" />
+                    <CategoryIcon category={p.category} size={28} />
                     <div className="min-w-0">
                       <div className="text-sm font-medium truncate">{p.title}</div>
                       <div className="text-xs text-[var(--text-muted)] truncate">
