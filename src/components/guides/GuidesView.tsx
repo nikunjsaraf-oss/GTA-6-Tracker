@@ -20,6 +20,9 @@ import { TROPHY_MAP } from '../../data/trophies';
 import type { GuideSection, TrackerState } from '../../types';
 import { CONFIDENCE_META } from '../../utils/format';
 import { GlassBadge } from '../common/GlassBadge';
+import { MissablesView } from '../missables/MissablesView';
+import { CHEAT_SHEET_CARDS } from '../../data/companion';
+import type { TrackerAnalytics } from '../../utils/progress';
 import { SourceChips } from '../common/SourceChips';
 import { GlassBottomSheet, GlassChip, GlassSegmentedControl, triggerHaptic } from '../ui/LiquidGlass';
 
@@ -31,6 +34,8 @@ interface GuidesViewProps {
   onToggleBookmark: (guideId: string, title: string) => void;
   onJumpToTrophy: (trophyId: string) => void;
   onJumpToChecklist: (checklistId: string) => void;
+  analytics: TrackerAnalytics;
+  onToggleSaveSlot: (slotKey: string) => void;
 }
 
 export function GuidesView({
@@ -41,8 +46,10 @@ export function GuidesView({
   onToggleBookmark,
   onJumpToTrophy,
   onJumpToChecklist,
+  analytics,
+  onToggleSaveSlot,
 }: GuidesViewProps) {
-  const [tab, setTab] = useState<'story_100' | 'platinum' | 'community'>(initialTrack);
+  const [tab, setTab] = useState<'story_100' | 'platinum' | 'community' | 'saves' | 'reference'>(initialTrack);
   const [bookmarkedOnly, setBookmarkedOnly] = useState(false);
   const [activeGuide, setActiveGuide] = useState<GuideSection | null>(null);
 
@@ -75,9 +82,11 @@ export function GuidesView({
             { value: 'story_100', label: 'Story 100%' },
             { value: 'platinum', label: 'Platinum' },
             { value: 'community', label: 'Community' },
+            { value: 'saves', label: 'Saves' },
+            { value: 'reference', label: 'Reference' },
           ]}
         />
-        {tab !== 'community' && (
+        {(tab === 'story_100' || tab === 'platinum') && (
           <GlassChip
             active={bookmarkedOnly}
             icon={<Bookmark className="h-3.5 w-3.5" />}
@@ -88,7 +97,25 @@ export function GuidesView({
         )}
       </div>
 
-      {tab !== 'community' ? (
+      {tab === 'saves' ? (
+        <MissablesView state={state} analytics={analytics} onToggleSaveSlot={onToggleSaveSlot} onJumpToTrophy={onJumpToTrophy} onJumpToChecklist={onJumpToChecklist} />
+      ) : tab === 'reference' ? (
+        <div className="space-y-3">
+          {CHEAT_SHEET_CARDS.map((card) => (
+            <div key={card.id} className="glass-card p-4 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-sm font-bold tracking-tight">{card.title}</h3>
+                <GlassBadge tone={card.tone}>{card.badge}</GlassBadge>
+              </div>
+              <ul className="space-y-1.5 text-xs text-[var(--text-secondary)] leading-relaxed">
+                {card.points.map((pt, i) => (
+                  <li key={i} className="flex items-start gap-2"><span className="text-[var(--text-muted)] mt-0.5">•</span><span>{pt}</span></li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
+      ) : tab !== 'community' ? (
         <div className="space-y-3">
           {visibleSections.length === 0 ? (
             <div className="glass-card p-10 text-center text-sm text-[var(--text-muted)]">

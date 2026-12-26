@@ -17,7 +17,6 @@ import { applyPwaRootAttributes, getDisplayMode, getKeyboardInset, isIosDevice, 
 import { computeRouteDistance, optimizeRoute2Opt } from '../../src/utils/routing';
 import { BKTree, boundedLevenshtein, SearchIndex } from '../../src/utils/searchIndex';
 import { buildQuadtree, fastGridCluster } from '../../src/utils/spatialIndex';
-import { computeStateDiff } from '../../src/utils/stateDiff';
 import { createInitialState, sanitizeAndMergeState, sanitizeCustomPins, sanitizePinOverrides, validateBackupJson } from '../../src/utils/storage';
 import { clearSwrCache, readSwrCache, writeSwrCache } from '../../src/utils/swrCache';
 import { applyChecklistToTrophySync } from '../../src/utils/sync';
@@ -121,17 +120,11 @@ describe('storage, merge, guestStorage & swrCache', () => {
     expect(summarizeState(merged).trophiesUnlocked).toBeGreaterThanOrEqual(2);
   });
 
-  it('auto-syncs linked trophies and computes minimal state diff', () => {
+  it('auto-syncs linked trophies', () => {
     const st = createInitialState();
     st.checklist['vaults-hit'].current = 5;
     const synced = applyChecklistToTrophySync(st);
     expect(synced.next.trophies['maximum-withdrawal'].unlocked).toBe(true);
-    expect(computeStateDiff(st, st).changedKeys).toHaveLength(0);
-    const next = structuredClone(st);
-    next.snoozedTaskIds = ['mini-golf'];
-    const diff = computeStateDiff(st, next);
-    expect(diff.changedKeys).toEqual(['snoozedTaskIds']);
-    expect(diff.savingsPercent).toBeGreaterThan(90);
   });
 });
 

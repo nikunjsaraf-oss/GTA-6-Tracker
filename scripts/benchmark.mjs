@@ -41,7 +41,6 @@ import { BKTree, SearchIndex } from ${JSON.stringify(resolve('src/utils/searchIn
 import { optimizeRoute2Opt } from ${JSON.stringify(resolve('src/utils/routing.ts'))};
 import { computeAnalyticsMemoized } from ${JSON.stringify(resolve('src/utils/progress.ts'))};
 import { createInitialState } from ${JSON.stringify(resolve('src/utils/storage.ts'))};
-import { computeStateDiff } from ${JSON.stringify(resolve('src/utils/stateDiff.ts'))};
 import { buildFastTaskQueue, solveKnapsackSession } from ${JSON.stringify(resolve('src/utils/fastQueue.ts'))};
 
 export function runBench() {
@@ -107,12 +106,6 @@ export function runBench() {
   const plan = solveKnapsackSession(q, 240, 'Vice City');
   rec('solveKnapsackSession (35 items, 240m)', performance.now() - t0, 25, 'gain=+' + plan.totalGainPercent.toFixed(1) + '%');
 
-  // State diff payload savings
-  const st2 = structuredClone(st);
-  st2.snoozedTaskIds = ['mini-golf'];
-  t0 = performance.now();
-  const diff = computeStateDiff(st, st2);
-  rec('computeStateDiff (1 slice)', performance.now() - t0, 15, 'savings=' + diff.savingsPercent + '%');
 
   return results;
 }

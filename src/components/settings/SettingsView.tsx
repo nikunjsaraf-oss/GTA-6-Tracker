@@ -5,30 +5,21 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import {
-  Check,
   Download,
   HardDrive,
   Monitor,
   Moon,
-  Palette,
   Printer,
   RefreshCw,
   RotateCcw,
   Scale,
-  Sparkles,
   Sun,
   Trash2,
   Undo2,
   Upload,
   Volume2,
 } from 'lucide-react';
-import type { NavSection, ThemeMode, TrackerState, VisualThemeId } from '../../types';
-import {
-  DEFAULT_VISUAL_THEME,
-  VISUAL_THEME_MAP,
-  VISUAL_THEMES,
-  type VisualThemeMeta,
-} from '../../constants/themes';
+import type { NavSection, ThemeMode, TrackerState } from '../../types';
 import { APP_VERSION, SW_CACHE_NAME } from '../../constants/version';
 import { playSfx } from '../../utils/sfx';
 import { CHECKLIST_ITEMS } from '../../data/checklist';
@@ -38,10 +29,8 @@ import { exportStateAsJson, validateBackupJson } from '../../utils/storage';
 import { ConfirmModal } from '../common/ConfirmModal';
 import { GlassBadge } from '../common/GlassBadge';
 import {
-  GlassChip,
   GlassSegmentedControl,
   GlassToggle,
-  triggerHaptic,
 } from '../ui/LiquidGlass';
 import { CloudSyncCard } from './CloudSyncCard';
 import type { CloudSyncStatus } from '../../hooks/useCloudSync';
@@ -89,7 +78,6 @@ export function SettingsView({
   onNavigate,
 }: SettingsViewProps) {
   const fileRef = useRef<HTMLInputElement>(null);
-  const [themeFilter, setThemeFilter] = useState<'All' | VisualThemeMeta['group']>('All');
   const [tileCacheStats, setTileCacheStats] = useState<{ count: number; max: number } | null>(null);
   const [resetTarget, setResetTarget] = useState<'checklist' | 'trophies' | 'journal' | 'all' | null>(null);
   const [pendingImport, setPendingImport] = useState<{
@@ -128,15 +116,6 @@ export function SettingsView({
     }
   };
 
-  const activeVisualTheme: VisualThemeId = state.settings.visualTheme ?? DEFAULT_VISUAL_THEME;
-  const activeThemeMeta = VISUAL_THEME_MAP[activeVisualTheme] ?? VISUAL_THEMES[0];
-  const isDarkActive =
-    state.settings.theme === 'dark' ||
-    (state.settings.theme === 'system' &&
-      typeof window !== 'undefined' &&
-      window.matchMedia('(prefers-color-scheme: dark)').matches);
-  const filteredThemes =
-    themeFilter === 'All' ? VISUAL_THEMES : VISUAL_THEMES.filter((t) => t.group === themeFilter);
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -272,7 +251,7 @@ ${remainingTrophies.map((t) => `<tr><td><span class="box"></span></td><td style=
         </div>
       </section>
 
-      {/* Appearance & Glass Tint Presets */}
+      {/* Appearance */}
       <section className="glass-card p-5 space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -299,104 +278,6 @@ ${remainingTrophies.map((t) => `<tr><td><span class="box"></span></td><td style=
             { value: 'system', label: 'System', icon: <Monitor className="h-3.5 w-3.5" /> },
           ]}
         />
-
-        {/* Gradient / Tint Presets */}
-        <div className="pt-3 border-t border-[var(--border-hairline)] space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <Palette className="h-4 w-4 text-[var(--accent-primary-ink)]" />
-              <span className="text-sm font-semibold">Glass Tint Preset</span>
-            </div>
-            <GlassBadge tone="platinum">
-              <Check className="h-3 w-3" /> {activeThemeMeta.name}
-            </GlassBadge>
-          </div>
-
-          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
-            {(['All', 'Vibrant', 'Warm', 'Minimal'] as const).map((grp) => (
-              <GlassChip
-                key={grp}
-                active={themeFilter === grp}
-                label={grp}
-                count={grp === 'All' ? VISUAL_THEMES.length : VISUAL_THEMES.filter((t) => t.group === grp).length}
-                onClick={() => setThemeFilter(grp)}
-              />
-            ))}
-          </div>
-
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3" role="radiogroup" aria-label="Glass Tint Presets">
-            {filteredThemes.map((t) => {
-              const active = activeVisualTheme === t.id;
-              const p = t.preview;
-              const bg = isDarkActive ? p.bgDark : p.bgLight;
-              const mesh = isDarkActive ? p.meshDark : p.meshLight;
-              const border = isDarkActive ? p.borderDark : p.borderLight;
-
-              return (
-                <button
-                  key={t.id}
-                  type="button"
-                  role="radio"
-                  aria-checked={active}
-                  onClick={() => {
-                    triggerHaptic('light');
-                    playSfx('toggleOn');
-                    onUpdateSettings({ visualTheme: t.id });
-                    onNotify(`Preset: ${t.name}`, t.tagline, 'info');
-                  }}
-                  className={`group text-left p-2 rounded-[22px] border transition-all active:scale-[0.97] ${
-                    active
-                      ? 'border-[var(--border-strong)] bg-[var(--accent-soft-primary)] shadow-sm'
-                      : 'border-[var(--border-hairline)] bg-[var(--glass-well-bg)] hover:border-[var(--border-strong)]'
-                  }`}
-                >
-                  <div
-                    className="relative h-20 w-full overflow-hidden rounded-[16px] p-2.5 flex flex-col justify-between"
-                    style={{
-                      backgroundColor: bg,
-                      backgroundImage: mesh,
-                      border: `1px solid ${border}`,
-                    }}
-                  >
-                    <div className="flex items-center justify-between">
-                      <span
-                        className="h-5 w-5 rounded-full shadow-sm border border-white/40"
-                        style={{ background: p.primary }}
-                      />
-                      <div className="flex -space-x-1">
-                        <span className="h-3.5 w-3.5 rounded-full border border-white/40" style={{ background: p.secondary }} />
-                        <span className="h-3.5 w-3.5 rounded-full border border-white/40" style={{ background: p.accent }} />
-                      </div>
-                    </div>
-                    <div
-                      className="h-6 rounded-xl backdrop-blur-md px-2 flex items-center justify-between"
-                      style={{
-                        background: isDarkActive ? p.surfaceDark : p.surfaceLight,
-                        border: `1px solid ${border}`,
-                      }}
-                    >
-                      <span
-                        className="text-[11px] font-semibold truncate"
-                        style={{ color: isDarkActive ? '#f8fafc' : '#0f172a' }}
-                      >
-                        {t.name}
-                      </span>
-                      {active && (
-                        <Check
-                          className="h-3 w-3 shrink-0"
-                          style={{ color: isDarkActive ? '#ffffff' : p.primary }}
-                        />
-                      )}
-                    </div>
-                  </div>
-                  <div className="mt-1.5 px-1">
-                    <div className="text-[11px] text-[var(--text-muted)] line-clamp-1">{t.tagline}</div>
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-        </div>
 
         {/* Preferences Toggles */}
         <div className="divide-y divide-[var(--border-hairline)] pt-1 border-t border-[var(--border-hairline)]">
@@ -466,9 +347,6 @@ ${remainingTrophies.map((t) => `<tr><td><span class="box"></span></td><td style=
         <div className="flex flex-wrap gap-2 pt-1">
           {onNavigate && (
             <>
-              <button onClick={() => onNavigate('gallery')} className="glass-pill inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold">
-                <Sparkles className="h-3.5 w-3.5" /> Design System
-              </button>
               <button onClick={() => onNavigate('legal')} className="glass-pill inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold">
                 <Scale className="h-3.5 w-3.5" /> Legal &amp; Privacy
               </button>
@@ -560,7 +438,7 @@ ${remainingTrophies.map((t) => `<tr><td><span class="box"></span></td><td style=
       </section>
 
       <div className="text-center space-y-1 py-2 text-xs text-[var(--text-muted)]">
-        <div>GTA VI Tracker · v{APP_VERSION} · {activeThemeMeta.name} · {SW_CACHE_NAME}</div>
+        <div>GTA VI Tracker · v{APP_VERSION} · {SW_CACHE_NAME}</div>
         <div className="flex flex-wrap items-center justify-center gap-3">
           <span>Created by <strong className="text-[var(--text-primary)] font-semibold">Nikunj Saraf</strong></span>
           <a href="https://www.instagram.com/nikunj.saraf.22/" target="_blank" rel="noopener noreferrer" className="text-[var(--accent-primary-ink)] hover:underline">Instagram</a>

@@ -21,25 +21,17 @@ import {
   CloudOff,
   Eye,
   EyeOff,
-  KeyRound,
   LayoutDashboard,
   Loader2,
   Map as MapIcon,
   Minimize2,
   Maximize2,
   Moon,
-  NotebookPen,
-  Palette,
   RefreshCw,
-  Save,
   Scale,
   Search,
   Settings,
-  Smartphone,
-  Sparkles,
   Sun,
-  Timer,
-  TrendingUp,
   Trophy,
   Route,
   Volume2,
@@ -66,18 +58,12 @@ interface AppShellProps {
   activeSection: NavSection;
   onNavigate: (section: NavSection) => void;
   onOpenSearch: () => void;
-  onOpenCheatSheet: () => void;
-  onOpenSession: () => void;
-  sessionActive: boolean;
   spoilerFree: boolean;
   onToggleSpoilerFree: () => void;
   compactMode: boolean;
   onToggleCompact: () => void;
   theme: ThemeMode;
-  visualThemeName: string;
-  isCyberpunkTheme?: boolean;
   onCycleTheme: () => void;
-  onCycleVisualTheme: () => void;
   soundEnabled: boolean;
   onToggleSound: () => void;
   analytics: TrackerAnalytics;
@@ -101,16 +87,11 @@ const NAV_ITEMS: {
 }[] = [
   { id: 'dashboard', label: 'Overview', shortLabel: 'Home', subtitle: 'Progress & daily highlights', group: 'core', icon: LayoutDashboard },
   { id: 'fast', label: 'Fast 100%', shortLabel: 'Fast', subtitle: 'Highest % per minute optimizer', group: 'core', icon: Zap },
-  { id: 'play', label: 'Play Mode', shortLabel: 'Play', subtitle: 'One-hand companion', group: 'core', icon: Smartphone },
   { id: 'checklist', label: 'Story 100%', shortLabel: '100%', subtitle: '35 weighted completion goals', group: 'core', icon: CheckSquare },
   { id: 'trophies', label: 'Trophies', shortLabel: 'Trophies', subtitle: 'All 55 PS5 trophies', group: 'core', icon: Trophy },
   { id: 'sweep', label: 'County Sweep', shortLabel: 'Sweep', subtitle: 'County-by-county, south to north', group: 'core', icon: Route },
   { id: 'map', label: 'Map', shortLabel: 'Map', subtitle: 'Interactive Leonida atlas', group: 'explore', icon: MapIcon },
-  { id: 'planner', label: 'Planner', shortLabel: 'Planner', subtitle: 'Fastest path to completion', group: 'explore', icon: TrendingUp },
-  { id: 'guides', label: 'Guides', shortLabel: 'Guides', subtitle: 'Story & trophy walkthroughs', group: 'explore', icon: BookOpen },
-  { id: 'missables', label: 'Save Strategy', shortLabel: 'Saves', subtitle: '15-slot manual save plan', group: 'system', icon: Save },
-  { id: 'journal', label: 'Journal', shortLabel: 'Journal', subtitle: 'Notes, history & bookmarks', group: 'system', icon: NotebookPen },
-  { id: 'gallery', label: 'Design System', shortLabel: 'Gallery', subtitle: 'Liquid glass components', group: 'system', icon: Sparkles },
+  { id: 'guides', label: 'Guides', shortLabel: 'Guides', subtitle: 'Walkthroughs, saves & reference', group: 'explore', icon: BookOpen },
   { id: 'legal', label: 'Legal', shortLabel: 'Legal', subtitle: 'Privacy, licences & info', group: 'system', icon: Scale },
   { id: 'settings', label: 'Settings', shortLabel: 'Settings', subtitle: 'Themes, sync & backups', group: 'system', icon: Settings },
 ];
@@ -118,7 +99,6 @@ const NAV_ITEMS: {
 const MOBILE_TABS: GlassTabItem<NavSection>[] = [
   { id: 'dashboard', label: 'Home', icon: LayoutDashboard },
   { id: 'fast', label: 'Fast', icon: Zap },
-  { id: 'play', label: 'Play', icon: Smartphone },
   { id: 'checklist', label: '100%', icon: CheckSquare },
   { id: 'trophies', label: 'Trophy', icon: Trophy },
   { id: 'sweep', label: 'Sweep', icon: Route },
@@ -129,17 +109,12 @@ export function AppShell({
   activeSection,
   onNavigate,
   onOpenSearch,
-  onOpenCheatSheet,
-  onOpenSession,
-  sessionActive,
   spoilerFree,
   onToggleSpoilerFree,
   compactMode,
   onToggleCompact,
   theme,
-  visualThemeName,
   onCycleTheme,
-  onCycleVisualTheme,
   soundEnabled,
   onToggleSound,
   analytics,
@@ -300,30 +275,6 @@ export function AppShell({
               <div className="grid grid-cols-2 gap-2">
                 <button
                   onClick={() => {
-                    setMobileDrawerOpen(false);
-                    onOpenCheatSheet();
-                  }}
-                  className="glass-well min-h-[48px] rounded-2xl flex items-center gap-2 px-3 py-2.5 text-xs font-semibold text-amber-600 dark:text-amber-300"
-                >
-                  <KeyRound className="h-4 w-4 shrink-0" />
-                  Reference
-                </button>
-                <button
-                  onClick={() => {
-                    setMobileDrawerOpen(false);
-                    onOpenSession();
-                  }}
-                  className={`min-h-[48px] rounded-2xl border flex items-center gap-2 px-3 py-2.5 text-xs font-semibold ${
-                    sessionActive
-                      ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-600 dark:text-emerald-300'
-                      : 'glass-well'
-                  }`}
-                >
-                  <Timer className="h-4 w-4 shrink-0" />
-                  {sessionActive ? 'Live' : 'Session'}
-                </button>
-                <button
-                  onClick={() => {
                     playSfx(spoilerFree ? 'toggleOff' : 'toggleOn');
                     onToggleSpoilerFree();
                   }}
@@ -367,16 +318,6 @@ export function AppShell({
                 >
                   {compactMode ? <Minimize2 className="h-4 w-4 shrink-0" /> : <Maximize2 className="h-4 w-4 shrink-0" />}
                   Compact
-                </button>
-                <button
-                  onClick={onCycleVisualTheme}
-                  className="col-span-2 min-h-[48px] glass-well rounded-2xl flex items-center justify-between gap-2 px-3.5 py-2.5 text-xs font-semibold text-[var(--accent-primary-ink)]"
-                >
-                  <span className="flex items-center gap-2 min-w-0">
-                    <Palette className="h-4 w-4 shrink-0" />
-                    <span className="truncate">Theme: {visualThemeName}</span>
-                  </span>
-                  <span className="text-[11px] font-medium opacity-70">Switch</span>
                 </button>
               </div>
             </div>
@@ -589,12 +530,6 @@ export function AppShell({
             <footer className="mt-10 pt-4 border-t border-[var(--border-hairline)] flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--text-muted)]">
               <span>Unofficial fan-made companion · Not affiliated with Rockstar Games.</span>
               <div className="flex items-center gap-4">
-                <button
-                  onClick={() => onNavigate('gallery')}
-                  className="font-medium hover:text-[var(--text-primary)] transition"
-                >
-                  Design System
-                </button>
                 <button
                   onClick={() => onNavigate('legal')}
                   className="font-medium hover:text-[var(--text-primary)] transition"

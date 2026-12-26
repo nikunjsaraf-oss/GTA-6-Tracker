@@ -14,7 +14,6 @@ import { triggerHaptic } from '../components/ui/LiquidGlass';
 export const SWIPE_TAB_ORDER: NavSection[] = [
   'dashboard',
   'fast',
-  'play',
   'checklist',
   'trophies',
   'sweep',

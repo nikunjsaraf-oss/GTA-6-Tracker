@@ -353,7 +353,7 @@ export function SearchModal({
                   <button
                     key={m.id}
                     onClick={() => {
-                      onNavigate('missables');
+                      onNavigate('guides');
                       onClose();
                     }}
                     className="w-full flex items-center gap-3 rounded-2xl px-3 py-2.5 text-left hover:bg-[var(--hover-btn-bg)] transition"
