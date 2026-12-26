@@ -1319,6 +1319,22 @@ textarea:focus-visible {
   background: #2f90ae !important;
   touch-action: none !important;
 }
+/* Map zoom isolation: gestures belong to Leaflet, never page zoom/scroll. */
+.map-zoom-isolated {
+  touch-action: none;
+  overscroll-behavior: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.map-zoom-isolated .leaflet-pane,
+.map-zoom-isolated .leaflet-tile {
+  touch-action: none;
+}
+/* Panels inside the map still scroll normally (single-finger pan-y). */
+.map-zoom-isolated .overflow-y-auto {
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+}
 .leaflet-tile {
   image-rendering: auto;
   backface-visibility: hidden;
