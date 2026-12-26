@@ -762,8 +762,8 @@ check(
 );
 check(
   'TC-MAP-GEN-04',
-  'Hard dedupe: complete-exact categories at game-files counts, total 14,343',
-  GTA6HELP_PINS.length === 14343 &&
+  'Hard dedupe: complete-exact categories at game-files counts, total 14,159',
+  GTA6HELP_PINS.length === 14159 &&
     GTA6HELP_PINS.filter((p) => p.category === 'card').length === 481 &&
     GTA6HELP_PINS.filter((p) => p.category === 'safe').length === 342 &&
     GTA6HELP_PINS.filter((p) => p.category === 'flamingo').length === 125 &&

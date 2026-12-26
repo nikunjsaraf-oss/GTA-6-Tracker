@@ -96,7 +96,10 @@ for (const t of tuples) {
       bestOverlap = overlap; bestD = d; best = a;
     }
   }
-  if (COMPLETE_EXACT.has(t[2]) || (!COMPLETE_ONLY && bestD <= NEAR_UNITS)) {
+  // Near any-name merging only for spot categories; item categories
+  // (vehicle/weapon/collectible…) co-locate distinct items within 64 m.
+  const SPOT_NEAR_FIRST = new Set(['encounter', 'secret', 'landmark', 'kittylab', 'loot', 'hidden_package']);
+  if (COMPLETE_EXACT.has(t[2]) || (!COMPLETE_ONLY && SPOT_NEAR_FIRST.has(t[2]) && bestD <= NEAR_UNITS)) {
     candidates.push({ loser: t, survivor: best, d: bestD, complete: COMPLETE_EXACT.has(t[2]), nameMatched: bestOverlap > 0 });
   }
 }
@@ -128,6 +131,112 @@ for (const { loser, survivor: nearest, d, complete, nameMatched } of candidates)
   merges.push({ loser: loser[0], survivor: survivor[0], category: loser[2], metres: Math.round(d * 32), complete });
 }
 
+/* ------------------------------------------------------------------ */
+/* Category audit pass (2026-12-26, all categories like yoga).        */
+/* Legacy pins are mostly genuine content GTA6Help lacks (vehicle     */
+/* spawns, weapon pickups, loot, stashes), so any-name near merging   */
+/* is wrong there (distinct items co-locate). Merge only:             */
+/*  - same distinctive name (exact normalised, or token containment)  */
+/*    legacy -> non-legacy, distance-capped per category type;        */
+/*  - unique named races/drone courses by exact name (legacy          */
+/*    positions can be kilometres off, name is the identity);         */
+/*  - spot categories (encounter/secret/landmark) within 64 m,        */
+/*    survivor reuse allowed (second duplicate ring);                 */
+/*  - kittylab legacy labs (same labs, renamed) nearest source lab;   */
+/*  - loot/hidden-package same-family titles within 64 m.             */
+/* ------------------------------------------------------------------ */
+const normTitle = (s) => String(s).toLowerCase().normalize('NFD')
+  .replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+const stripCourse = (s) => normTitle(s).replace(/^top fun drones /, '').replace(/^top fun /, '');
+const NAME_GENERIC = new Set(['the','and','near','box','yellow','loot','lab','labs','kitty','litter','synthetics','race','garage','shop','store','parachute','base','jump','top','fun','drones','drone','treasure','book','magazine','encounter','vehicle','spawn','pickup','gear','scuba','unique','animal','legendary','stash','package']);
+const nameToks = (s) => new Set(normTitle(s).split(' ').filter((t) => t.length > 2 && !NAME_GENERIC.has(t)));
+const containment = (a, b) => {
+  const ta = nameToks(a); const tb = nameToks(b);
+  if (!ta.size || !tb.size) return 0;
+  const inter = [...ta].filter((x) => tb.has(x)).length;
+  return inter === Math.min(ta.size, tb.size) ? inter : 0;
+};
+// Distance caps (metres) for name-matched legacy duplicates.
+const NAME_CAP = {
+  garage: 640, treasure: 640, secret: 640, landmark: 640, shop: 640,
+  vehicle: 640, weapon: 640,
+  // Multi-copy categories: same title can be a different copy/spawn.
+  collectible: 256, legendary_animal: 256, hidden_package: 256, encounter: 256,
+};
+const SPOT_NEAR = new Set(['encounter', 'secret', 'landmark']); // <=64 m any-name
+const GENERIC_SURVIVOR = new Set(['unnamed building', 'landmark', 'bridge', 'building', 'lake', 'parking lot']);
+const auditMerges = [];
+{
+  const alive = () => tuples.filter((t) => !removed.has(t[0]));
+  const nonLegacyByCat = new Map();
+  for (const t of alive()) {
+    if (t[12] === 1) continue;
+    if (!nonLegacyByCat.has(t[2])) nonLegacyByCat.set(t[2], []);
+    nonLegacyByCat.get(t[2]).push(t);
+  }
+  const doMerge = (loser, survivor, metres, why) => {
+    if (removed.has(loser[0]) || removed.has(survivor[0]) || loser[0] === survivor[0]) return;
+    removed.add(loser[0]);
+    aliases[loser[0]] = survivor[0];
+    for (const idx of [8, 9, 10]) if (!survivor[idx] && loser[idx]) survivor[idx] = loser[idx];
+    // Named legacy landmark beats a generic gtadb survivor title.
+    if (loser[2] === 'landmark' && GENERIC_SURVIVOR.has(normTitle(survivor[1]))) survivor[1] = loser[1];
+    merges.push({ loser: loser[0], survivor: survivor[0], category: loser[2], metres: Math.round(metres), complete: false });
+    auditMerges.push({ loser: loser[0], loserTitle: loser[1], survivor: survivor[0], survivorTitle: survivor[1], category: loser[2], metres: Math.round(metres), why });
+  };
+  const distM = (a, b) => Math.hypot(a[3] - b[3], a[4] - b[4]) * 32;
+  for (const loser of alive().filter((t) => t[12] === 1)) {
+    const anchors = nonLegacyByCat.get(loser[2]) ?? [];
+    if (!anchors.length) continue;
+    const cat = loser[2];
+    // Unique named races / drone courses: exact name is identity.
+    if (cat === 'race' || cat === 'drone') {
+      const same = anchors.filter((a) => stripCourse(a[1]) === stripCourse(loser[1]))
+        .sort((a, b) => distM(loser, a) - distM(loser, b))[0];
+      if (same && distM(loser, same) <= 6000) { doMerge(loser, same, distM(loser, same), 'exact course name'); continue; }
+    }
+    // Kitty Litter labs are the source Synthetics labs renamed.
+    if (cat === 'kittylab') {
+      const sorted = [...anchors].sort((a, b) => distM(loser, a) - distM(loser, b));
+      const near = sorted[0];
+      const area = anchors.filter((a) => containment(loser[1], a[1]) >= 1)
+        .sort((a, b) => distM(loser, a) - distM(loser, b))[0];
+      const pick = near && distM(loser, near) <= 128 ? near : area;
+      if (pick && distM(loser, pick) <= 640) { doMerge(loser, pick, distM(loser, pick), 'same lab renamed'); continue; }
+    }
+    // Name-matched duplicate within cap.
+    const cap = NAME_CAP[cat];
+    if (cap) {
+      let best = null; let bestD = Infinity;
+      for (const a of anchors) {
+        const d = distM(loser, a);
+        if (d > cap || d >= bestD) continue;
+        if (normTitle(loser[1]) === normTitle(a[1]) || containment(loser[1], a[1]) >= 2) { best = a; bestD = d; }
+      }
+      if (best) { doMerge(loser, best, bestD, 'distinctive name match'); continue; }
+    }
+    // Spot categories: second duplicate ring within 64 m.
+    if (SPOT_NEAR.has(cat)) {
+      const near = [...anchors].sort((a, b) => distM(loser, a) - distM(loser, b))[0];
+      if (near && distM(loser, near) <= 64) { doMerge(loser, near, distM(loser, near), 'same spot <=64m'); continue; }
+    }
+    // Loot / hidden packages: same-family title within 64 m.
+    if (cat === 'loot' || cat === 'hidden_package') {
+      let best = null; let bestD = Infinity;
+      for (const a of anchors) {
+        const d = distM(loser, a);
+        if (d > 64 || d >= bestD) continue;
+        const lt = normTitle(loser[1]); const at = normTitle(a[1]);
+        const family = (lt.includes('yellow') && at.includes('yellow'))
+          || (lt.includes('mailbox') && at.includes('mailbox'))
+          || containment(loser[1], a[1]) >= 1 || d <= 16;
+        if (family) { best = a; bestD = d; }
+      }
+      if (best) doMerge(loser, best, bestD, 'same-family <=64m');
+    }
+  }
+}
+
 const kept = tuples.filter((t) => !removed.has(t[0]));
 /* Resolve alias chains (old alias -> removed pin -> survivor). */
 for (const [from, to] of Object.entries(aliases)) {
@@ -157,35 +266,48 @@ out = out.replace(/plus \d+ unmatched legacy pins kept flagged approximate\./,
   `hard-deduped 2026-12-26 (scripts/dedupe-pins.mjs): legacy/approximate\n * duplicates merged into nearest game-files exact pin via PIN_ID_ALIASES.`);
 writeFileSync(dataPath, out);
 
-const catRows = Object.keys(before).sort((a, b) => before[b] - before[a])
-  .map((c) => `| ${c} | ${before[c]} | ${after[c] ?? 0} | ${before[c] - (after[c] ?? 0)} |`).join('\n');
-writeFileSync(resolve(repoRoot, 'docs/pin-dedupe-hard.md'), `# Hard Pin Dedupe (2026-12-26)
+const statsFor = (arr) => {
+  const m = {};
+  for (const t of arr) {
+    const c = m[t[2]] ??= { total: 0, exact: 0, approx: 0, legacy: 0 };
+    c.total++; if (isExact(t)) c.exact++; else c.approx++; if (t[12] === 1) c.legacy++;
+  }
+  return m;
+};
+const bStats = statsFor(tuples); const aStats = statsFor(kept);
+const catRows = Object.keys(bStats).sort((a, b) => bStats[b].total - bStats[a].total)
+  .map((c) => { const b = bStats[c]; const a = aStats[c] ?? { total: 0, exact: 0, approx: 0, legacy: 0 };
+    return `| ${c} | ${b.total} | ${b.exact} | ${b.approx} | ${b.legacy} | ${a.total} | ${a.exact} | ${a.approx} | ${a.legacy} | ${b.total - a.total} |`; }).join('\n');
+const whyCounts = {};
+for (const m of auditMerges) whyCounts[m.why] = (whyCounts[m.why] ?? 0) + 1;
+if (merges.length) writeFileSync(resolve(repoRoot, 'docs/pin-category-audit.md'), `# Pin Category Audit — All Categories (2026-12-26)
 
-Owner-approved. Exact game-files pins are anchors; legacy/approximate
-duplicates merge into the nearest exact pin in the same category.
+Every category audited like yoga. Sources: GTA6Help places.json
+(CC BY 4.0; upstream Open GTA 6 Map / gtadb CC BY 4.0, GTAVIMap
+reuse terms). No GTAbase pins or assets used. Exact = game-files
+verification; approximate = source-flagged approximate; legacy =
+pre-GTA6Help dataset kept to preserve found ticks.
 
-- Complete-exact categories (${[...COMPLETE_EXACT].join(', ')}):
-  every legacy/approximate pin merges (the exact set is the full
-  finite set, e.g. cards 481, safes 342, flamingos 125, WAiNK 108).
-- Other categories: merge only within 64 game metres of an exact pin,
-  one-to-one greedy by distance.
-- Categories with no exact pins are untouched; approximate pins with
-  no exact counterpart stay flagged Approximate.
-- Removed pins become \`PIN_ID_ALIASES\`; stored found-ticks,
-  favourites and pin overrides rewrite through aliases on map load,
-  and checklist/trophy/sub-item links transfer to the survivor.
+Findings: complete-exact categories (card 481, safe 342, flamingo
+125, scoop 309, meteorite 305, waink 108, bridge 202, stunt 130,
+watch 39, underwater 33, fishing 34, gang 40, dropoff 21,
+street_art 117, arcade 72, yoga 11) were already exact-only.
+Legacy pins elsewhere are mostly genuine content the source lacks
+(vehicle spawns, weapon pickups, loot, stashes, scuba gear), and
+distinct items co-locate within 64 m, so any-name near merging is
+wrong there. Duplicates merged only by distinctive name + distance
+cap, exact course name (race/drone), same-lab rename (kittylab),
+spot-category <=64 m (encounter/secret/landmark), or same-family
+<=64 m (loot/hidden_package). Removed pins alias to survivors;
+found ticks/favourites/checklist links preserved.
 
-| | Pins |
-| --- | ---: |
-| Before | ${tuples.length} |
-| Merged duplicates | ${merges.length} |
-| **After** | **${kept.length}** |
-| Exact (game-files) | ${exactCount} |
-| Approximate (incl. ${legacyCount} legacy) | ${approxCount} |
-| Aliases total | ${Object.keys(aliases).length} |
+Merges this pass: ${merges.length} (${Object.entries(whyCounts).map(([k, v]) => `${k}: ${v}`).join('; ') || 'none'}).
+Total ${tuples.length} -> ${kept.length}; exact ${exactCount};
+approximate ${approxCount} (incl. ${legacyCount} legacy);
+aliases ${Object.keys(aliases).length}.
 
-| Category | Before | After | Merged |
-| --- | ---: | ---: | ---: |
+| Category | Before | Exact | Approx | Legacy | After | Exact | Approx | Legacy | Merged |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 ${catRows}
 `);
 console.log(JSON.stringify({

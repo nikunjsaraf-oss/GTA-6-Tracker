@@ -86,3 +86,9 @@ Yoga follow-up: 10 meditation spots + 1 alternate = 11 exact pins;
 for 2 spots) merged by distinctive name into their exact spot.
 Found ticks/favourites/overrides rewrite through aliases; no tick
 deleted.
+
+All-category follow-up (2026-12-26, `docs/pin-category-audit.md`):
+184 legacy duplicates merged by distinctive name + distance cap,
+exact course name (race/drone), same-lab rename (kittylab),
+spot-category <=64 m, same-family <=64 m. Final total **14,159**
+(5,147 exact, 9,012 approximate incl. 3,399 legacy), 964 aliases.
